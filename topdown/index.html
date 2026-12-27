@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ruins arena prototype</title>
+<meta name="claude:search" content="A top-down 3v3 arena shooter prototype painted in watercolour. Pick one of three classes, the Warden, Stalker or Weaver, then capture zones in a ruined garden against bots using guns, cast-time spells, cooldowns, and light, heavy and parry melee. Also known as a class-based PvP shooter, hero arena game or zone control game. Played with mouse and keyboard.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+</head>
+<body>
+<canvas id="view" aria-label="Arena seen from above"></canvas>
+<div id="hud" hidden>
+  <div id="score"><b id="s0">0</b><div id="zones"><i>A</i><i>B</i><i>C</i></div><b id="s1">0</b><span id="clock"></span></div>
+  <div id="feed" aria-live="polite"></div>
+  <p id="msg"></p>
+  <div id="cast" hidden><i></i><span></span></div>
+  <div id="dock"><div id="vitals"><div class="bar sh"><i></i></div><div class="bar hp"><i></i><span></span></div><div class="bar rs"><i></i><span></span></div></div><div id="keys"></div><div id="ammo"><b></b><span></span></div></div>
+</div>
+<section id="lobby" class="panel">
+  <h1>Ruins arena</h1>
+  <p id="lead">Three against three. Hold the zones, and be first to 40 points.</p>
+  <div id="classes"><p>Painting the arena…</p></div>
+  <div id="row"><label>Bots <select id="skill"><option value="0.15">Easy</option><option value="0.45" selected>Normal</option><option value="0.85">Hard</option></select></label><button id="play" type="button" disabled>Start match</button><button id="mute" type="button">Sound on</button></div>
+  <p id="how"><b>WASD</b> move, <b>mouse</b> aim and shoot, <b>Shift</b> dash, <b>X</b> reload. <b>Right mouse</b> or <b>V</b>: tap for light melee, hold for heavy. <b>F</b> parry. <b>Q E R</b> abilities, <b>C</b> ultimate, <b>Tab</b> scores, <b>Esc</b> pause.</p>
+</section>
+<section id="pause" class="panel small" hidden><h2>Paused</h2><button id="resume" type="button">Keep playing</button><button id="swap" type="button">Change class</button></section>
+<section id="board" class="panel small" hidden><h2 id="result">Scores</h2><table><thead><tr><th>Fighter</th><th>Class</th><th>Kills</th><th>Deaths</th></tr></thead><tbody id="rows"></tbody></table><div id="after" hidden><button id="again" type="button">Play again</button><button id="back" type="button">Change class</button></div></section>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

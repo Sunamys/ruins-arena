@@ -1,0 +1,33 @@
+let ctx: AudioContext | undefined, out: GainNode, noise: AudioBuffer, hall: ConvolverNode, muted = false;
+export function unlock() { try { if (!ctx) { ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = muted ? 0 : 0.5; { const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; c.attack.value = 0.004; c.release.value = 0.16; out.connect(c).connect(ctx.destination); } noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  // A stone hall: three seconds of fading noise that darkens as it dies away.
+  const ir = ctx.createBuffer(2, ctx.sampleRate * 3, ctx.sampleRate); for (let c = 0; c < 2; c++) { const h = ir.getChannelData(c); let low = 0; for (let i = 0; i < h.length; i++) { const q = i / h.length; low += (Math.random() * 2 - 1 - low) * (0.6 - 0.5 * q); h[i] = low * (1 - q) ** 3.2; } } hall = ctx.createConvolver(); hall.buffer = ir; hall.connect(out); } if (ctx.state === 'suspended') void ctx.resume().catch(() => {}); } catch { ctx = undefined; } }
+export function setMuted(m: boolean) { muted = m; if (ctx) out.gain.value = m ? 0 : 0.5; }
+function tone(a: number, b: number, len: number, vol: number, type: OscillatorType = 'sine', wait = 0) { if (!ctx || vol < 0.01) return; const t = ctx.currentTime + wait, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len); }
+function rush(f0: number, len: number, vol: number, rise = 0.004) { if (!ctx || vol < 0.01) return; const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; f.type = 'lowpass'; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(100, t + len); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(vol, t + rise); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(f).connect(g).connect(out); s.start(t, Math.random() * 0.4, len); }
+/** A gunshot built from the bottom up: sub drop, chest thump, crushed low blast, rolling tail. */
+function boom(sub: number, len: number, bright: number, vol: number, tail: number) {
+  if (!ctx || vol < 0.01) return; const t = ctx.currentTime, body = ctx.createGain(), drive = ctx.createWaveShaper(), lp = ctx.createBiquadFilter(), curve = new Float32Array(257); for (let i = 0; i < 257; i++) curve[i] = Math.tanh((i / 128 - 1) * 5); drive.curve = curve; lp.type = 'lowpass'; lp.frequency.value = bright; body.gain.value = vol; drive.connect(lp).connect(body).connect(out);
+  const osc = (f: number, to: number, l: number, v: number) => { const o = ctx!.createOscillator(), g = ctx!.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + l * 0.7); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + l); o.connect(g).connect(drive); o.start(t); o.stop(t + l); };
+  osc(sub * 2.6, sub, len, 1); osc(sub * 7, sub * 3, len * 0.45, 0.85);
+  const air = (f0: number, f1: number, l: number, v: number, to: AudioNode) => { const s = ctx!.createBufferSource(), f = ctx!.createBiquadFilter(), g = ctx!.createGain(); s.buffer = noise; f.type = 'lowpass'; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + l); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + l); s.connect(f).connect(g).connect(to); s.start(t, Math.random() * 0.4, l); };
+  air(bright * 2, 130, len * 0.6, 1.5, drive); if (tail) air(420, 60, tail, 0.5, body);
+}
+/** Steel caught on a shield: a hard crack, a hollow boom under it, and a bell-like ring that hangs in the hall. */
+function clang(vol: number) {
+  if (!ctx || vol < 0.01) return; const c = ctx, t = c.currentTime, dry = c.createGain(), wet = c.createGain(); dry.gain.value = vol; wet.gain.value = vol * 1.05; dry.connect(out); dry.connect(wet).connect(hall);
+  const part = (f: number, to: number, len: number, v: number) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + Math.min(len, 0.25)); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0005, t + len); o.connect(g).connect(dry); o.start(t); o.stop(t + len); };
+  part(170, 52, 1.1, 0.85); part(98, 86, 1.7, 0.36);
+  // Uneven overtones make it metal rather than a musical note; near-pairs beat against each other. High ones die first.
+  for (const [f, len, v] of [[294, 2.7, 0.36], [298, 2.6, 0.28], [501, 2.2, 0.28], [812, 1.8, 0.24], [818, 1.7, 0.17], [1290, 1.3, 0.27], [1940, 0.9, 0.32], [2900, 0.55, 0.3], [4400, 0.3, 0.26]] as const) part(f * 1.012, f, len, v);
+  const s = c.createBufferSource(), hp = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise; hp.type = 'highpass'; hp.frequency.value = 1500; g.gain.setValueAtTime(2.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09); s.connect(hp).connect(g).connect(dry); s.start(t, Math.random() * 0.4, 0.09);
+}
+export const sfx = {
+  shot(c: string, v: number) { if (c === 'warden') boom(36, 0.5, 1500, 1.7 * v, 1.5); else if (c === 'stalker') boom(44, 0.4, 1900, 1.5 * v, 1.2); else boom(56, 0.14, 1300, 0.8 * v, 0); },
+  deflect(v: number) { tone(980, 620, 0.12, 0.28 * v, 'triangle'); tone(190, 90, 0.1, 0.4 * v); },
+  swing(h: boolean, v: number) { rush(h ? 800 : 1700, h ? 0.45 : 0.18, (h ? 0.5 : 0.3) * v, h ? 0.2 : 0.05); },
+  hit(melee: boolean, v: number) { if (melee) { tone(130, 32, 0.22, 0.9 * v); rush(1300, 0.13, 0.7 * v); } else rush(1900, 0.05, 0.22 * v); },
+  mark() { tone(1150, 900, 0.045, 0.13, 'triangle'); }, kill() { tone(520, 520, 0.09, 0.25, 'triangle'); tone(780, 780, 0.16, 0.25, 'triangle', 0.08); }, dead() { tone(300, 90, 0.6, 0.4, 'triangle'); },
+  parry(v: number) { clang(v); }, cast(v: number) { tone(330, 700, 0.22, 0.25 * v, 'triangle'); }, big(v: number) { tone(80, 30, 0.6, 1 * v); rush(900, 0.5, 0.7 * v); },
+  zone(us: boolean) { (us ? [392, 523, 659] : [392, 330, 262]).forEach((f, i) => tone(f, f, 0.18, 0.25, 'triangle', i * 0.1)); }, deny() { tone(190, 150, 0.09, 0.2, 'square'); }, broke() { tone(620, 160, 0.2, 0.3, 'sawtooth'); },
+};

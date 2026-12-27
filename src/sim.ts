@@ -1,0 +1,245 @@
+// Match rules: 60 fixed steps a second, seeded randomness, driven only by each unit's Input.
+// A server can run this file unchanged for online play.
+export type Cls = 'warden' | 'stalker' | 'weaver';
+export type Slot = 'q' | 'e' | 'r' | 'c';
+export interface Input { mx: number; my: number; aim: number; tx: number; ty: number; fire: boolean; melee: boolean; parry: boolean; dash: boolean; reload: boolean; q: boolean; e: boolean; r: boolean; c: boolean }
+export const idle = (): Input => ({ mx: 0, my: 0, aim: 0, tx: 0, ty: 0, fire: false, melee: false, parry: false, dash: false, reload: false, q: false, e: false, r: false, c: false });
+
+export const W = 2400, H = 1500, DT = 1 / 60, R = 24, LIMIT = 40, MATCH = 360;
+export interface Rect { x: number; y: number; w: number; h: number }
+const half: [number, number, number, number][] = [[380, 560, 50, 380], [620, 220, 300, 55], [620, 220, 55, 260], [760, 660, 55, 190], [540, 1010, 55, 250], [880, 1190, 240, 55], [1000, 480, 200, 50], [1000, 960, 90, 90], [1080, 640, 50, 50]];
+export const WALLS: Rect[] = [...half.map(([x, y, w, h]) => ({ x, y, w, h })), ...half.map(([x, y, w, h]) => ({ x: W - x - w, y: H - y - h, w, h })), { x: 0, y: 0, w: W, h: 40 }, { x: 0, y: H - 40, w: W, h: 40 }, { x: 0, y: 0, w: 40, h: H }, { x: W - 40, y: 0, w: 40, h: H }];
+export const ZONE_R = 120;
+export const ZONES = [{ name: 'A', x: 740, y: 1100 }, { name: 'B', x: W / 2, y: H / 2 }, { name: 'C', x: W - 740, y: H - 1100 }];
+
+export interface Ability { name: string; text: string; cost: number; cd: number; cast: number }
+export interface ClassDef { name: string; role: string; hp: number; speed: number; resource: 'Rage' | 'Energy' | 'Mana'; gun: { name: string; dmg: number; n: number; cd: number; range: number; speed: number; spread: number; mag: number; reload: number }; kit: Record<Slot, Ability> }
+export const CLASSES: Record<Cls, ClassDef> = {
+  warden: { name: 'Warden', role: 'Armoured bruiser who closes in and holds ground', hp: 140, speed: 270, resource: 'Rage',
+    gun: { name: 'Scattergun', dmg: 9, n: 7, cd: 0.85, range: 330, speed: 1150, spread: 0.17, mag: 6, reload: 1.6 },
+    kit: { q: { name: 'Charge', text: 'Rush forward. Roots the first enemy you hit.', cost: 0, cd: 11, cast: 0 }, e: { name: 'Long reach', text: 'Your melee reaches 70% further for 5 seconds.', cost: 25, cd: 14, cast: 0 }, r: { name: 'Ground slam', text: 'Hit and slow everyone around you.', cost: 30, cd: 8, cast: 0.35 }, c: { name: 'Earthbreaker', text: 'Ultimate. For 8 seconds your melee hits all around you, much harder.', cost: 0, cd: 0, cast: 0.5 } } },
+  stalker: { name: 'Stalker', role: 'Long-range hunter who picks when to fight', hp: 95, speed: 305, resource: 'Energy',
+    gun: { name: 'Long rifle', dmg: 41, n: 1, cd: 0.7, range: 980, speed: 2100, spread: 0.012, mag: 8, reload: 1.7 },
+    kit: { q: { name: 'Vanish', text: 'Go unseen for 4 seconds. Melee from hiding hits 60% harder.', cost: 40, cd: 16, cast: 0 }, e: { name: 'Venom shot', text: 'Poisons the target for 8 seconds.', cost: 30, cd: 7, cast: 0 }, r: { name: 'Snare trap', text: 'Place a hidden trap that roots.', cost: 30, cd: 12, cast: 0.4 }, c: { name: 'Starfall', text: 'Ultimate. Loose a fan of piercing bolts.', cost: 0, cd: 0, cast: 0.6 } } },
+  weaver: { name: 'Weaver', role: 'Spellcaster who heals, slows and disables', hp: 95, speed: 285, resource: 'Mana',
+    gun: { name: 'Repeater', dmg: 9.5, n: 1, cd: 0.115, range: 620, speed: 1350, spread: 0.055, mag: 32, reload: 1.8 },
+    kit: { q: { name: 'Rime bolt', text: 'Heavy bolt that slows by half.', cost: 18, cd: 2.5, cast: 1.1 }, e: { name: 'Mend', text: 'Heal the ally nearest your cursor, or yourself.', cost: 26, cd: 3, cast: 1.4 }, r: { name: 'Hex', text: 'Disable an enemy for 3 seconds. Any damage breaks it.', cost: 24, cd: 15, cast: 1.2 }, c: { name: 'Tempest', text: 'Ultimate. Call a storm that burns and slows an area.', cost: 0, cd: 0, cast: 0.9 } } },
+};
+export const MELEE = { light: { wind: 0.17, rec: 0.3, dmg: 42, reach: 84, arc: 0.95 }, heavy: { wind: 0.5, rec: 0.55, dmg: 95, reach: 104, arc: 0.8, lunge: 620, dash: 0.2 }, hold: 0.2, parryStun: 1.9 };
+export const REACH = { time: 5, mult: 1.7 };
+/** How far a melee swing lands right now, with every bonus counted. */
+export const meleeReach = (u: Unit, kind: 'light' | 'heavy') => MELEE[kind].reach * (u.reach > 0 ? REACH.mult : 1) + (u.ultT > 0 ? 55 : 0);
+/** Held parry: `time` seconds of stamina, an arc (half-angle: 320 degrees in all, open at the back), and a short step to `gap` from whoever it catches. */
+export const PARRY = { time: 3, min: 0.16, refill: 3.4, arc: 160 * Math.PI / 180, broken: 4, again: 0.4, perDmg: 0.0022, perMelee: 0.12, gap: 58, bounce: 0.75 };
+/** Momentum: builds while running, fills at once on a dash, and lengthens the next dash. */
+export const FLOW = { build: 1.7, fade: 1.1, speed: 0.32, dash: 640, dashFlow: 300, dashCd: 4 };
+const SHIELD = 100, GCD = 0.7;
+
+export interface Unit {
+  id: number; team: 0 | 1; cls: Cls; bot: boolean; name: string; x: number; y: number; vx: number; vy: number; aim: number;
+  hp: number; sh: number; res: number; ult: number; calm: number; alive: boolean; respawn: number; safe: number;
+  cd: Record<'q' | 'e' | 'r' | 'dash' | 'parry', number>; gcd: number; lock: number;
+  cast: { slot: Slot; t: number; dur: number; tx: number; ty: number } | null;
+  melee: { kind: 'light' | 'heavy'; phase: 'wind' | 'strike' | 'rec'; t: number; hit: number[] } | null; hold: number;
+  parry: number; pOn: boolean; pT: number; stam: number; flow: number; stun: number; root: number; slow: number; hex: number; stealth: number; reach: number; ultT: number; rush: number; rushDir: number; dashT: number;
+  venom: number; venomBy: number; drN: number; drT: number; ammo: number; reload: number; fireCd: number; k: number; d: number; prev: Input;
+}
+export interface Shot { x: number; y: number; vx: number; vy: number; left: number; dmg: number; team: 0 | 1; by: number; kind: 'gun' | 'rime' | 'venom' | 'star'; hit: number[] }
+export interface Field { kind: 'trap' | 'tempest'; x: number; y: number; r: number; t: number; team: 0 | 1; by: number; arm: number }
+export interface Zone { owner: -1 | 0 | 1; prog: number } // prog runs from -1 (team 0) to 1 (team 1)
+export type Ev = { type: 'shot'; id: number; x: number; y: number; aim: number } | { type: 'dmg'; id: number; by: number; n: number; x: number; y: number; melee: boolean } | { type: 'heal'; id: number; n: number } | { type: 'kill'; id: number; by: number } | { type: 'swing'; id: number; heavy: boolean } | { type: 'parried'; id: number; by: number; x: number; y: number } | { type: 'deflect'; id: number; x: number; y: number } | { type: 'broken'; id: number } | { type: 'cc'; id: number; kind: string } | { type: 'interrupt'; id: number } | { type: 'cast'; id: number; slot: Slot } | { type: 'slam'; x: number; y: number; r: number } | { type: 'zone'; i: number; team: 0 | 1 } | { type: 'deny'; id: number; why: string } | { type: 'spawn'; id: number } | { type: 'over' };
+
+const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+export const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+/** First distance along a ray that meets a wall, or `max`. */
+export function ray(x: number, y: number, dx: number, dy: number, max: number, pad = 0): number {
+  let best = max;
+  for (const w of WALLS) { const x0 = w.x - pad, x1 = w.x + w.w + pad, y0 = w.y - pad, y1 = w.y + w.h + pad; let a = 0, b = best, ok = true;
+    for (const [p, d, lo, hi] of [[x, dx, x0, x1], [y, dy, y0, y1]] as const) { if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) ok = false; } else { const t1 = (lo - p) / d, t2 = (hi - p) / d; a = Math.max(a, Math.min(t1, t2)); b = Math.min(b, Math.max(t1, t2)); } }
+    if (ok && a <= b) best = Math.min(best, a); }
+  return best;
+}
+export function sees(a: { x: number; y: number }, b: { x: number; y: number }) { const d = dist(a, b); return d < 1 || ray(a.x, a.y, (b.x - a.x) / d, (b.y - a.y) / d, d) >= d - 0.01; }
+
+export class Match {
+  units: Unit[] = []; shots: Shot[] = []; fields: Field[] = []; zones: Zone[] = ZONES.map(() => ({ owner: -1, prog: 0 })); score: [number, number] = [0, 0]; time = 0; over = false; events: Ev[] = []; private seed: number;
+  constructor(seed = 1) { this.seed = seed; }
+  rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
+
+  add(team: 0 | 1, cls: Cls, name: string, bot: boolean): Unit {
+    const u = { id: this.units.length, team, cls, bot, name, k: 0, d: 0, ult: 0 } as Unit; this.units.push(u); this.spawn(u); return u;
+  }
+  spawn(u: Unit) {
+    const c = CLASSES[u.cls], i = this.units.filter(o => o.team === u.team).indexOf(u), y = H / 2 + (i - 1) * 90;
+    Object.assign(u, { x: u.team ? W - 170 : 170, y, vx: 0, vy: 0, aim: u.team ? Math.PI : 0, hp: c.hp, sh: SHIELD, res: u.cls === 'warden' ? 30 : 100, calm: 9, alive: true, respawn: 0, safe: 1.5, cd: { q: 0, e: 0, r: 0, dash: 0, parry: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, parry: 0, pOn: false, pT: 0, stam: 1, flow: 0, stun: 0, root: 0, slow: 0, hex: 0, stealth: 0, reach: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, venom: 0, venomBy: -1, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
+    this.events.push({ type: 'spawn', id: u.id });
+  }
+
+  step(inputs: Input[]) {
+    if (this.over) return; this.time += DT;
+    const order = Math.round(this.time / DT) % 2 ? this.units : [...this.units].reverse(); // take turns going first, so neither team gets an edge
+    for (const u of order) { const i = inputs[u.id] ?? u.prev; if (!u.alive) { u.respawn -= DT; if (u.respawn <= 0) this.spawn(u); u.prev = { ...i }; continue; } this.tick(u, i); u.prev = { ...i }; }
+    this.stepShots(); this.stepFields(); this.stepZones();
+    if (this.score[0] >= LIMIT || this.score[1] >= LIMIT || this.time >= MATCH) { this.over = true; this.events.push({ type: 'over' }); }
+  }
+  /** Can this unit act at all right now? */
+  free(u: Unit) { return u.stun <= 0 && u.hex <= 0; }
+
+  private tick(u: Unit, i: Input) {
+    const c = CLASSES[u.cls], down = (v: number) => Math.max(0, v - DT);
+    for (const k of ['q', 'e', 'r', 'dash', 'parry'] as const) u.cd[k] = down(u.cd[k]);
+    for (const k of ['gcd', 'lock', 'stun', 'root', 'slow', 'hex', 'stealth', 'reach', 'ultT', 'fireCd', 'dashT', 'parry', 'safe'] as const) u[k] = down(u[k]);
+    if ((u.drT = down(u.drT)) === 0) u.drN = 0;
+    u.calm += DT; if (u.calm > 4.5) { u.sh = Math.min(SHIELD, u.sh + 42 * DT); if (u.calm > 8) u.hp = Math.min(c.hp, u.hp + 12 * DT); }
+    u.res = Math.max(0, Math.min(100, u.res + (u.cls === 'warden' ? (u.calm > 5 ? -1.5 : 2) : u.cls === 'stalker' ? 12 : 4.5) * DT)); u.ult = Math.min(100, u.ult + 0.85 * DT);
+    if (u.venom > 0) { const was = Math.floor(u.venom); u.venom = down(u.venom); if (Math.floor(u.venom) < was) { this.hurt(u, u.venomBy, 7, false, true); if (!u.alive) return; } }
+    const free = this.free(u), edge = (k: keyof Input) => !!i[k] && !u.prev[k];
+    if (free) u.aim += turn(u.aim, i.aim) * (u.melee && u.melee.phase !== 'wind' ? 0.04 : u.cast ? 0.3 : 0.55);
+    if (!free) { u.pOn = false; u.parry = 0; u.flow = 0; u.cast = null; u.hold = 0; if (u.melee) u.melee = null; }
+    if (free) this.act(u, i, edge);
+    this.move(u, i, free);
+    if (u.melee) this.stepMelee(u);
+  }
+
+  private act(u: Unit, i: Input, edge: (k: keyof Input) => boolean) {
+    const c = CLASSES[u.cls];
+    // Parry: held for as long as stamina lasts. Running dry leaves you without it for a while.
+    if (edge('parry') && !u.melee && !u.rush) { if (u.cd.parry > 0) this.deny(u, 'Parry not ready'); else { u.pOn = true; u.pT = 0; u.cast = null; u.hold = 0; } }
+    if (u.pOn) { u.pT += DT; u.stam -= DT / PARRY.time; if (u.stam <= 0) { u.stam = 0; u.pOn = false; u.parry = 0; u.cd.parry = PARRY.broken; this.events.push({ type: 'broken', id: u.id }); } else if (!i.parry && u.pT >= PARRY.min) { u.pOn = false; u.parry = 0; u.cd.parry = PARRY.again; } else { u.parry = 0.05; u.stealth = 0; } }
+    else u.stam = Math.min(1, u.stam + DT / PARRY.refill);
+    if (edge('dash') && !u.rush) { if (u.cd.dash > 0) this.deny(u, 'Dash not ready'); else if (u.root > 0) this.deny(u, 'Rooted'); else if (!u.melee) { const l = Math.hypot(i.mx, i.my), dx = l ? i.mx / l : Math.cos(u.aim), dy = l ? i.my / l : Math.sin(u.aim); const v = FLOW.dash + FLOW.dashFlow * u.flow; u.vx = dx * v; u.vy = dy * v; u.dashT = 0.2; u.flow = 1; u.cd.dash = FLOW.dashCd; u.cast = null; u.pOn = false; u.parry = 0; } }
+    // Melee: tap for light, hold for heavy.
+    if (!u.melee && u.parry <= 0 && !u.rush) {
+      if (i.melee && (u.hold > 0 || edge('melee'))) { u.hold += DT; u.cast = null; if (u.hold >= MELEE.hold) this.swing(u, 'heavy'); }
+      else if (u.hold > 0) this.swing(u, 'light');
+    }
+    const busy = !!u.melee || u.parry > 0 || u.rush > 0 || u.hold > 0;
+    if (!busy) for (const s of ['q', 'e', 'r', 'c'] as const) if (edge(s)) { this.begin(u, s, i); break; }
+    if (u.cast) { u.cast.t += DT; u.cast.tx = i.tx; u.cast.ty = i.ty; if (u.cast.t >= u.cast.dur) { const k = u.cast; u.cast = null; this.resolve(u, k.slot, k.tx, k.ty); } }
+    // Gun
+    if (u.reload > 0) { u.reload -= DT; if (u.reload <= 0) { u.reload = 0; u.ammo = c.gun.mag; } }
+    else if ((edge('reload') && u.ammo < c.gun.mag) || u.ammo <= 0) u.reload = c.gun.reload;
+    if (i.fire && !busy && !u.cast && !u.melee && u.reload <= 0 && u.fireCd <= 0 && u.ammo > 0) {
+      const g = c.gun, sp = Math.hypot(u.vx, u.vy); u.ammo--; u.fireCd = g.cd; u.stealth = 0; u.safe = 0;
+      for (let n = 0; n < g.n; n++) { const a = u.aim + (this.rnd() + this.rnd() - 1) * g.spread * (1 + sp / 380) + (g.n > 1 ? (n / (g.n - 1) - 0.5) * g.spread * 1.3 : 0); this.shoot(u, 'gun', a, g.speed * (0.96 + this.rnd() * 0.08), g.range, g.dmg); }
+      if (u.cls === 'warden') { u.vx -= Math.cos(u.aim) * 110; u.vy -= Math.sin(u.aim) * 110; } else if (u.cls === 'stalker') { u.vx -= Math.cos(u.aim) * 60; u.vy -= Math.sin(u.aim) * 60; }
+      this.events.push({ type: 'shot', id: u.id, x: u.x + Math.cos(u.aim) * 46, y: u.y + Math.sin(u.aim) * 46, aim: u.aim });
+    }
+  }
+  private deny(u: Unit, why: string) { if (!u.bot) this.events.push({ type: 'deny', id: u.id, why }); }
+  private shoot(u: Unit, kind: Shot['kind'], a: number, speed: number, range: number, dmg: number) {
+    // Start inside the body so a muzzle poking through a wall cannot shoot past it.
+    this.shots.push({ x: u.x, y: u.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, left: range, dmg, team: u.team, by: u.id, kind, hit: [] });
+  }
+
+  private begin(u: Unit, s: Slot, i: Input) {
+    const a = CLASSES[u.cls].kit[s];
+    if (u.lock > 0) return this.deny(u, 'Interrupted'); if (u.cast || u.gcd > 0) return;
+    if (s === 'c') { if (u.ult < 100) return this.deny(u, 'Ultimate not ready'); } else if (u.cd[s] > 0) return this.deny(u, `${a.name} not ready`);
+    if (u.res < a.cost) return this.deny(u, `Not enough ${CLASSES[u.cls].resource.toLowerCase()}`);
+    if (s === 'q' && u.cls === 'warden' && u.root > 0) return this.deny(u, 'Rooted');
+    if (s === 'r' && u.cls === 'weaver' && !this.pick(u, i.tx, i.ty)) return this.deny(u, 'Aim at an enemy');
+    u.gcd = GCD; if (a.cast) { u.cast = { slot: s, t: 0, dur: a.cast, tx: i.tx, ty: i.ty }; u.stealth = 0; } else this.resolve(u, s, i.tx, i.ty);
+  }
+  /** Enemy closest to the cursor, in range and in sight. */
+  private pick(u: Unit, x: number, y: number) { return this.units.filter(o => o.team !== u.team && o.alive && o.stealth <= 0 && dist(o, { x, y }) < 130 && dist(o, u) < 560 && sees(u, o)).sort((a, b) => dist(a, { x, y }) - dist(b, { x, y }))[0]; }
+
+  private resolve(u: Unit, s: Slot, tx: number, ty: number) {
+    const a = CLASSES[u.cls].kit[s]; let hexed: Unit | undefined;
+    if (u.cls === 'weaver' && s === 'r' && !(hexed = this.pick(u, tx, ty))) return this.deny(u, 'Target lost');
+    if (s === 'c') u.ult = 0; else { u.cd[s] = a.cd; u.res -= a.cost; } u.safe = 0; this.events.push({ type: 'cast', id: u.id, slot: s });
+    const foes = (r: number) => this.units.filter(o => o.team !== u.team && o.alive && dist(o, u) < r + R && sees(u, o));
+    if (u.cls === 'warden') {
+      if (s === 'q') { u.rush = 0.5; u.rushDir = u.aim; } else if (s === 'e') u.reach = REACH.time; else if (s === 'c') { u.ultT = 8; u.sh = SHIELD; }
+      else { this.events.push({ type: 'slam', x: u.x, y: u.y, r: 170 }); for (const o of foes(170)) { this.hurt(o, u.id, 38, false); this.cc(o, 'slow', 3); } }
+    } else if (u.cls === 'stalker') {
+      if (s === 'q') { u.stealth = 4; u.venom = 0; } else if (s === 'e') this.shoot(u, 'venom', u.aim, 1300, 800, 18);
+      else if (s === 'r') this.fields.push({ kind: 'trap', x: u.x, y: u.y, r: 46, t: 30, team: u.team, by: u.id, arm: 0.8 });
+      else for (let n = -4; n <= 4; n++) this.shoot(u, 'star', u.aim + n * 0.075, 1150, 1100, 58);
+    } else if (s === 'q') this.shoot(u, 'rime', u.aim, 900, 760, 48);
+    else if (s === 'e') { const o = this.units.filter(q => q.team === u.team && q.alive && q !== u && dist(q, { x: tx, y: ty }) < 130 && dist(q, u) < 620 && sees(u, q)).sort((p, q) => dist(p, { x: tx, y: ty }) - dist(q, { x: tx, y: ty }))[0] ?? u, c = CLASSES[o.cls]; let n = 80; const h = Math.min(n, c.hp - o.hp); o.hp += h; n -= h; o.sh = Math.min(SHIELD, o.sh + n); this.events.push({ type: 'heal', id: o.id, n: 80 }); }
+    else if (s === 'r') this.cc(hexed!, 'hex', 3);
+    else { const d = Math.min(620, Math.hypot(tx - u.x, ty - u.y)), a2 = Math.atan2(ty - u.y, tx - u.x), l = Math.max(0, ray(u.x, u.y, Math.cos(a2), Math.sin(a2), d) - 5); this.fields.push({ kind: 'tempest', x: u.x + Math.cos(a2) * l, y: u.y + Math.sin(a2) * l, r: 190, t: 6, team: u.team, by: u.id, arm: 0 }); }
+  }
+
+  /** Crowd control wears off faster each time it lands within 12 seconds, so nobody is locked down forever. */
+  private cc(u: Unit, kind: 'stun' | 'root' | 'slow' | 'hex', dur: number) {
+    if (u.safe > 0) return;
+    if (kind !== 'slow') { const m = [1, 0.5, 0.25, 0][Math.min(3, u.drN)]!; u.drN++; u.drT = 12; dur *= m; if (!dur) { this.events.push({ type: 'cc', id: u.id, kind: 'Immune' }); return; } }
+    u[kind] = Math.max(u[kind], dur); if (kind === 'stun' || kind === 'hex') { u.cast = null; u.melee = null; u.hold = 0; u.rush = 0; } u.stealth = 0;
+    this.events.push({ type: 'cc', id: u.id, kind: { stun: 'Stunned', root: 'Rooted', slow: 'Slowed', hex: 'Hexed' }[kind] });
+  }
+
+  private hurt(o: Unit, by: number, n: number, melee: boolean, tick = false) {
+    if (!o.alive || o.safe > 0) return; const s = this.units[by]!;
+    if (o.ultT > 0) n *= 0.65; if (s.ultT > 0 && !melee) n *= 1.1;
+    o.calm = 0; o.stealth = 0; o.hex = 0; const a = Math.min(o.sh, n); o.sh -= a; o.hp -= n - a;
+    if (s.team !== o.team) { s.ult = Math.min(100, s.ult + n * 0.045); if (s.cls === 'warden') s.res = Math.min(100, s.res + n * 0.22); } if (o.cls === 'warden') o.res = Math.min(100, o.res + n * 0.16);
+    if (melee && o.cast) { o.cast = null; o.lock = 2; this.events.push({ type: 'interrupt', id: o.id }); }
+    this.events.push({ type: 'dmg', id: o.id, by, n: Math.max(1, Math.round(n)), x: o.x, y: o.y, melee: melee && !tick });
+    if (o.hp <= 0) { o.hp = 0; o.alive = false; o.respawn = 4.5; o.d++; s.k++; s.ult = Math.min(100, s.ult + 10); const held = this.zones.filter(z => z.owner === s.team).length; this.score[s.team] += held >= 2 ? 2 : 1; this.events.push({ type: 'kill', id: o.id, by }); }
+  }
+
+  private swing(u: Unit, kind: 'light' | 'heavy') { u.hold = 0; u.melee = { kind, phase: 'wind', t: 0, hit: [] }; u.reload = 0; this.events.push({ type: 'swing', id: u.id, heavy: kind === 'heavy' }); }
+  private stepMelee(u: Unit) {
+    const m = u.melee!, d = MELEE[m.kind]; m.t += DT;
+    if (m.phase === 'wind' && m.t >= d.wind) { m.phase = 'strike'; m.t = 0; if (u.root <= 0) { const s = m.kind === 'heavy' ? MELEE.heavy.lunge : 190; u.vx += Math.cos(u.aim) * s; u.vy += Math.sin(u.aim) * s; } }
+    else if (m.phase === 'strike') {
+      const ult = u.ultT > 0, reach = meleeReach(u, m.kind);
+      for (const o of this.units) {
+        if (o.team === u.team || !o.alive || m.hit.includes(o.id) || dist(o, u) > reach + R * 0.5 || !sees(u, o) || (!ult && dist(o, u) > 30 && Math.abs(turn(u.aim, Math.atan2(o.y - u.y, o.x - u.x))) > d.arc)) continue;
+        m.hit.push(o.id);
+        if (o.parry > 0 && o.safe <= 0 && Math.abs(turn(o.aim, Math.atan2(u.y - o.y, u.x - o.x))) < PARRY.arc) { o.stam -= PARRY.perMelee; const gx = u.x - o.x, gy = u.y - o.y, gd = Math.hypot(gx, gy) || 1, need = gd - PARRY.gap; if (need > 0 && o.root <= 0) { const v = Math.min(760, need / 0.1); o.vx = gx / gd * v; o.vy = gy / gd * v; o.dashT = 0.1; } o.ult = Math.min(100, o.ult + 5); this.events.push({ type: 'parried', id: u.id, by: o.id, x: (u.x + o.x) / 2, y: (u.y + o.y) / 2 }); u.vx = u.vy = 0; u.stun = MELEE.parryStun; u.stealth = 0; u.melee = null; return; }
+        const back = m.kind === 'heavy' ? 420 : 150, a = Math.atan2(o.y - u.y, o.x - u.x), hid = u.stealth > 0; o.vx += Math.cos(a) * back; o.vy += Math.sin(a) * back; this.hurt(o, u.id, d.dmg * (hid ? 1.6 : 1) * (ult ? 1.5 : 1), true);
+        if (m.kind === 'heavy') { u.vx *= 0.3; u.vy *= 0.3; }
+      }
+      if (m.t >= (m.kind === 'heavy' ? MELEE.heavy.dash : 0.08)) { m.phase = 'rec'; m.t = 0; u.stealth = 0; }
+    } else if (m.phase === 'rec' && m.t >= d.rec) u.melee = null;
+  }
+
+  private move(u: Unit, i: Input, free: boolean) {
+    const c = CLASSES[u.cls], l = Math.hypot(i.mx, i.my), dx = l > 0.1 ? i.mx / l : 0, dy = l > 0.1 ? i.my / l : 0;
+    if (u.rush > 0) {
+      u.rush -= DT; u.vx = Math.cos(u.rushDir) * 860; u.vy = Math.sin(u.rushDir) * 860; if (u.rush <= 0) { u.rush = 0; u.vx *= 0.3; u.vy *= 0.3; }
+      const o = this.units.find(q => q.team !== u.team && q.alive && dist(q, u) < R * 2 + 14); if (o && u.rush > 0) { u.rush = 0; u.vx *= 0.1; u.vy *= 0.1; this.hurt(o, u.id, 28, false); if (o.alive) this.cc(o, 'root', 1.2); }
+    } else {
+      let sp = free && u.root <= 0 && l > 0.1 ? c.speed : 0; const along = dx * Math.cos(u.aim) + dy * Math.sin(u.aim);
+      sp *= 0.84 + 0.16 * along; // walking backwards is slower
+      const running = free && sp > 0 && along > -0.3 && !u.cast && !u.melee && u.parry <= 0 && u.slow <= 0; u.flow = running ? Math.min(1, u.flow + DT / FLOW.build) : Math.max(0, u.flow - DT * FLOW.fade); if (u.fireCd > 0) u.flow = Math.max(0, u.flow - DT * 0.9); sp *= 1 + FLOW.speed * u.flow;
+      if (u.slow > 0) sp *= 0.5; if (u.cast) sp *= 0.35; if (u.parry > 0) sp *= 0.5; if (u.melee) sp *= u.melee.kind === 'heavy' ? 0.35 : 0.7; if (u.stealth > 0) sp *= 1.2; if (u.ultT > 0) sp *= 1.25; if (u.fireCd > 0 && c.gun.cd < 0.2) sp *= 0.85;
+      const v = Math.hypot(u.vx, u.vy), rate = u.dashT > 0 ? 300 : v > sp + 30 ? (sp && u.flow > 0.3 ? 900 : 2000) : sp ? 1250 : 1500, tx = dx * sp, ty = dy * sp, ex = tx - u.vx, ey = ty - u.vy, e = Math.hypot(ex, ey), k = Math.min(1, rate * DT / (e || 1)); u.vx += ex * k; u.vy += ey * k;
+    }
+    u.x += u.vx * DT; u.y += u.vy * DT;
+    for (const o of this.units) if (o !== u && o.alive) { const d = dist(o, u) || 1, g = R * 2 - 6 - d; if (g > 0) { u.x += (u.x - o.x) / d * g * 0.3; u.y += (u.y - o.y) / d * g * 0.3; } }
+    for (const w of WALLS) { const nx = Math.max(w.x, Math.min(u.x, w.x + w.w)), ny = Math.max(w.y, Math.min(u.y, w.y + w.h)), ox = u.x - nx, oy = u.y - ny, d = Math.hypot(ox, oy);
+      if (d >= R) continue; if (d > 0.001) { u.x = nx + ox / d * R; u.y = ny + oy / d * R; const vn = (u.vx * ox + u.vy * oy) / d; if (vn < 0) { u.vx -= vn * ox / d; u.vy -= vn * oy / d; if (u.rush > 0 && vn < -500) u.rush = 0; } }
+      else { const s = [u.x - w.x, w.x + w.w - u.x, u.y - w.y, w.y + w.h - u.y], m = s.indexOf(Math.min(...s)); if (m === 0) u.x = w.x - R; else if (m === 1) u.x = w.x + w.w + R; else if (m === 2) u.y = w.y - R; else u.y = w.y + w.h + R; } }
+    u.x = Math.max(40 + R, Math.min(W - 40 - R, u.x)); u.y = Math.max(40 + R, Math.min(H - 40 - R, u.y));
+  }
+
+  private stepShots() {
+    next: for (const s of this.shots) {
+      const v = Math.hypot(s.vx, s.vy), dx = s.vx / v, dy = s.vy / v, go = Math.min(v * DT, s.left), wall = ray(s.x, s.y, dx, dy, go), size = R + (s.kind === 'gun' ? 0 : 7);
+      const hits = this.units.filter(o => o.alive && o.team !== s.team && !s.hit.includes(o.id)).map(o => { const t = Math.max(0, Math.min(wall, (o.x - s.x) * dx + (o.y - s.y) * dy)); return { o, t, d: Math.hypot(s.x + dx * t - o.x, s.y + dy * t - o.y) }; }).filter(h => h.d < size).sort((a, b) => a.t - b.t);
+      let stop = wall < go - 0.001;
+      for (const { o, t } of hits) {
+        // Bullets that meet a parry fly back at the shooter, or where the defender is looking if that is elsewhere. Spells pass through.
+        if (s.kind === 'gun' && o.parry > 0 && o.safe <= 0 && Math.abs(turn(o.aim, Math.atan2(-dy, -dx))) < PARRY.arc) { const from = this.units[s.by]!, back = Math.atan2(from.y - o.y, from.x - o.x), a = (from.alive && from.stealth <= 0 && Math.abs(turn(o.aim, back)) < 0.5 && sees(o, from) ? back : o.aim) + (this.rnd() - 0.5) * 0.06; o.stam -= s.dmg * PARRY.perDmg; Object.assign(s, { x: o.x + Math.cos(a) * 20, y: o.y + Math.sin(a) * 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v, left: 760, dmg: s.dmg * PARRY.bounce, team: o.team, by: o.id, hit: [o.id] }); if (ray(o.x, o.y, Math.cos(a), Math.sin(a), 21) < 20.9) s.left = 0; o.ult = Math.min(100, o.ult + 0.3); this.events.push({ type: 'deflect', id: o.id, x: o.x - dx * 54, y: o.y - dy * 54 }); continue next; }
+        s.hit.push(o.id); this.hurt(o, s.by, s.dmg, false); if (o.alive && s.kind === 'rime') this.cc(o, 'slow', 2.5); if (o.alive && s.kind === 'venom' && o.safe <= 0) { o.venom = 8; o.venomBy = s.by; } if (s.kind !== 'star') { s.x += dx * t; s.y += dy * t; stop = true; s.left = 0; break; } }
+      if (s.left > 0) { s.x += dx * wall; s.y += dy * wall; s.left -= go; } if (stop) s.left = 0;
+    }
+    this.shots = this.shots.filter(s => s.left > 0);
+  }
+  private stepFields() {
+    for (const f of this.fields) { const was = Math.floor(f.t * 2); f.t -= DT; f.arm = Math.max(0, f.arm - DT); if (f.arm > 0) continue;
+      const inside = this.units.filter(o => o.alive && o.team !== f.team && dist(o, f) < f.r + R * 0.6);
+      if (f.kind === 'trap') { const o = inside[0]; if (o) { f.t = 0; this.hurt(o, f.by, 20, false); if (o.alive) this.cc(o, 'root', 2); } }
+      else if (Math.floor(f.t * 2) < was) for (const o of inside) if (sees(f, o)) { this.hurt(o, f.by, 21, false); if (o.alive) this.cc(o, 'slow', 0.7); } }
+    this.fields = this.fields.filter(f => f.t > 0);
+  }
+  private stepZones() {
+    this.zones.forEach((z, i) => { const n = [0, 0]; for (const u of this.units) if (u.alive && dist(u, ZONES[i]!) < ZONE_R) n[u.team]!++;
+      if (!!n[0] === !!n[1]) return; const t = n[0] ? 0 : 1, to = t ? 1 : -1; z.prog = Math.max(-1, Math.min(1, z.prog + to * DT * (0.32 + 0.12 * (n[t]! - 1))));
+      if (z.owner === 1 - t && z.prog * to >= 0) z.owner = -1; if (z.owner !== t && z.prog === to) { z.owner = t as 0 | 1; this.events.push({ type: 'zone', i, team: z.owner }); } });
+  }
+}

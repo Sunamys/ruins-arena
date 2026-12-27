@@ -1,1 +1,39 @@
-# ruins-arena
+# Ruins arena
+
+A 3v3 arena game for the browser with a watercolor look and a camera behind the player. Three classes (Warden, Stalker, Weaver) fight over three zones with guns, abilities, and light, heavy and parry melee. This is a prototype: you play with and against bots.
+
+## Run it
+
+Needs Node.js 22.18 or newer.
+
+- `npm install`
+- `npm run dev` to play locally
+- `npm test` for the rules tests and bot matches
+- `npm run build` to make the single-file page, `dist/index.html`
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| WASD | Move |
+| Mouse | Look and shoot |
+| Right mouse or V | Tap for light melee, hold for heavy |
+| F (hold) | Parry: 320 degrees, open at the back |
+| Shift or Space | Dash, further when already running |
+| Q, E, R | Abilities |
+| C | Ultimate |
+| X | Reload |
+| Tab | Scores |
+| Esc | Pause and settings |
+
+## Code
+
+- `src/sim.ts`: every rule and number. No graphics, so a server could run it.
+- `src/bots.ts`: bots, using the same inputs as players.
+- `src/world.ts`, `src/art.ts`, `src/paint.ts`: 3D arena, characters and painted textures.
+- `src/view.ts`: camera, effects and radar.
+- `src/audio.ts`: sounds, all generated in code.
+- `src/main.ts`: menus, HUD and controls.
+- `topdown/`: files from the earlier top-down view, kept for reference. They are not part of the build.
+
+Not built yet: online play, gamepad and touch controls.

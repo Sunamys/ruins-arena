@@ -1,0 +1,60 @@
+import { PARRY, CLASSES, H, MELEE, R, WALLS, W, ZONES, ZONE_R, idle, meleeReach, sees, turn, type Input, type Match, type Unit } from './sim.ts';
+const C = 40, GW = W / C, GH = Math.ceil(H / C);
+const open = Array.from({ length: GW * GH }, (_, i) => { const x = (i % GW + 0.5) * C, y = ((i / GW | 0) + 0.5) * C; return !WALLS.some(w => x > w.x - R + 2 && x < w.x + w.w + R - 2 && y > w.y - R + 2 && y < w.y + w.h + R - 2); });
+const cell = (x: number, y: number) => Math.min(GW - 1, Math.max(0, x / C | 0)) + Math.min(GH - 1, Math.max(0, y / C | 0)) * GW;
+/** Steps to a goal from every cell, walking around walls. */
+export function flow(x: number, y: number): Int16Array {
+  const d = new Int16Array(GW * GH).fill(-1); let q = [cell(x, y)]; d[q[0]!] = 0;
+  while (q.length) { const n: number[] = []; for (const c of q) for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const cx = c % GW + ax, cy = (c / GW | 0) + ay, k = cx + cy * GW; if (cx < 0 || cy < 0 || cx >= GW || cy >= GH || d[k]! >= 0 || !open[k]) continue; d[k] = d[c]! + 1; n.push(k); } q = n; }
+  return d;
+}
+const zoneFlow = ZONES.map(z => flow(z.x, z.y));
+function follow(u: Unit, f: Int16Array): [number, number] {
+  const cx = u.x / C | 0, cy = u.y / C | 0; let best = 1e9, bx = 0, by = 0;
+  for (let ay = -1; ay <= 1; ay++) for (let ax = -1; ax <= 1; ax++) { const x = cx + ax, y = cy + ay, k = x + y * GW; if (x < 0 || y < 0 || x >= GW || y >= GH || !open[k] || f[k]! < 0 || (ax && ay && (!open[cx + ax + cy * GW] || !open[cx + y * GW]))) continue; const v = f[k]! + (ax && ay ? 0.4 : 0); if (v < best) { best = v; bx = (x + 0.5) * C - u.x; by = (y + 0.5) * C - u.y; } }
+  return [bx, by];
+}
+
+/** Plays with the same inputs a person has: it aims with error, reacts late and misses parries. */
+export class Brain {
+  private zone = -1; private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private chase: Int16Array | null = null; private out = idle(); private parryRoll = false; private guard = 0; skill: number;
+  constructor(skill = 0.5) { this.skill = skill; }
+  decide(m: Match, u: Unit): Input {
+    const i = this.out = { ...idle(), aim: u.aim }; if (!u.alive) { this.zone = -1; return i; } const dt = 1 / 60;
+    const D = (o: { x: number; y: number }) => Math.hypot(o.x - u.x, o.y - u.y), foes = m.units.filter(o => o.team !== u.team && o.alive && o.stealth <= 0 && o.safe <= 0 && D(o) < 860 && sees(u, o)), kit = CLASSES[u.cls].kit;
+    const foe = foes.sort((a, b) => D(a) + (a.hp + a.sh) * 1.2 - D(b) - (b.hp + b.sh) * 1.2)[0];
+    if ((this.think -= dt) <= 0) {
+      this.think = 0.5 + m.rnd() * 0.5; this.side = m.rnd() < 0.3 ? -this.side : this.side; this.err = (m.rnd() + m.rnd() - 1) * (0.26 - this.skill * 0.2); this.parryRoll = m.rnd() < 0.15 + this.skill * 0.45;
+      const need = ZONES.map((z, k) => ({ k, v: D(z) + (m.zones[k]!.owner === u.team ? 1300 : 0) + m.units.filter(o => o !== u && o.team === u.team && o.alive && Math.hypot(o.x - z.x, o.y - z.y) < 200).length * 420 + (this.zone === k ? -250 : 0) })).sort((a, b) => a.v - b.v)[0]!; this.zone = need.k; this.chase = foe ? flow(foe.x, foe.y) : null;
+    }
+    const z = ZONES[Math.max(0, this.zone)]!, inZone = D(z) < ZONE_R * 0.7; let mx = 0, my = 0;
+    if (!inZone) [mx, my] = follow(u, zoneFlow[Math.max(0, this.zone)]!);
+    if (!foe) { this.react = 0; const l = Math.hypot(mx, my); if (l > 5) i.aim = Math.atan2(my, mx); else i.aim = u.aim + 0.02 * this.side; i.reload = u.ammo < CLASSES[u.cls].gun.mag * 0.5; const n = l || 1; i.mx = mx / n; i.my = my / n; this.heal(m, u, i); return i; }
+    this.react += dt; const d = D(foe), lead = d / CLASSES[u.cls].gun.speed, to = Math.atan2(foe.y + foe.vy * lead - u.y, foe.x + foe.vx * lead - u.x); i.aim = to + this.err; i.tx = foe.x; i.ty = foe.y;
+    const weak = u.hp + u.sh < 75, want = u.ultT > 0 ? 40 : { warden: 70, stalker: 480, weaver: 360 }[u.cls] + (weak ? 200 : 0), ax = (foe.x - u.x) / d, ay = (foe.y - u.y) / d;
+    if (d > want + 60 && this.chase && (u.cls === 'warden' || !inZone)) { const [a, b] = u.cls === 'warden' ? follow(u, this.chase) : [mx, my]; const l = Math.hypot(a, b) || 1; mx = a / l - ay * this.side * 0.5; my = b / l + ax * this.side * 0.5; }
+    else { const p = d < want - 50 ? -1 : 0; mx = ax * p - ay * this.side; my = ay * p + ax * this.side; }
+    const l = Math.hypot(mx, my) || 1; i.mx = mx / l; i.my = my / l;
+    if (this.react < 0.38 - this.skill * 0.2 || !m.free(u)) return i;
+    // Parry what is winding up nearby; heavies are easier to read than lights.
+    const threat = m.units.find(o => o.team !== u.team && o.alive && o.stealth <= 0 && o.melee?.phase === 'wind' && D(o) < meleeReach(o, o.melee.kind) + 80 && Math.abs(turn(o.aim, Math.atan2(u.y - o.y, u.x - o.x))) < 0.7);
+    if (threat && this.parryRoll && u.cd.parry <= 0 && threat.melee!.t > (threat.melee!.kind === 'heavy' ? 0.28 : 0.13)) this.guard = 0.35 + m.rnd() * 0.3;
+    // Under fire with shields down, sometimes turn bullets back instead of trading.
+    if (this.guard <= 0 && u.cd.parry <= 0 && u.stam > 0.7 && !u.cast && !u.melee && u.calm < 0.3 && u.sh < 45 && foe.fireCd > 0 && m.rnd() < 0.012 * this.skill) this.guard = 0.7 + m.rnd() * 0.8;
+    if (this.guard > 0) { this.guard -= dt; i.parry = u.stam > 0.08; i.aim = to; return i; }
+    const guarded = foe.parry > 0 && Math.abs(turn(foe.aim, Math.atan2(u.y - foe.y, u.x - foe.x))) < PARRY.arc;
+    this.wait -= dt;
+    if (this.melee > 0) { this.melee -= dt; i.melee = true; return i; }
+    if (d < meleeReach(u, 'light') + 38 && !u.melee && u.parry <= 0 && this.wait <= 0 && foe.parry <= 0) { this.wait = 0.5 + m.rnd() * 0.9; this.melee = m.rnd() < (foe.stun > 0 || foe.root > 0 ? 0.9 : 0.35) ? MELEE.hold + 0.08 : 0.05; i.melee = true; return i; }
+    if (foe.hex > 0 && foes.length > 1) return i;
+    if (weak && u.cd.dash <= 0 && d < 300 && m.rnd() < 0.03) { i.dash = true; i.mx = -ax; i.my = -ay; }
+    const ok = (s: 'q' | 'e' | 'r') => u.cd[s] <= 0 && u.res >= kit[s].cost && u.gcd <= 0 && !u.cast && u.lock <= 0; const p = m.rnd() < 0.05;
+    if (p && u.ult >= 100 && !u.cast && (u.cls === 'warden' ? d < 260 : d < 560)) i.c = true;
+    else if (p && u.cls === 'warden') { if (ok('q') && d > 130 && d < 400) i.q = true; else if (ok('r') && d < 160) i.r = true; else if (ok('e') && d < 230) i.e = true; }
+    else if (p && u.cls === 'stalker') { if (ok('e') && foe.venom <= 0) i.e = true; else if (ok('q') && weak) i.q = true; else if (ok('r') && (d < 260 || inZone)) i.r = true; }
+    else if (p && u.cls === 'weaver') { if (weak && ok('e')) { i.e = true; i.tx = u.x; i.ty = u.y; } else if (ok('r') && d < 540 && d > 130 && foe.drN === 0) i.r = true; else if (ok('q') && d > 130) i.q = true; }
+    if (!u.cast && !i.q && !i.e && !i.r && !i.c && !(guarded && m.rnd() < 0.4 + this.skill * 0.6) && Math.abs(turn(u.aim, to)) < 0.3 && d < CLASSES[u.cls].gun.range * 0.95) i.fire = true;
+    return i;
+  }
+  private heal(m: Match, u: Unit, i: Input) { if (u.cls !== 'weaver' || u.cd.e > 0 || u.cast || u.res < 45) { if (u.cast) { i.tx = u.cast.tx; i.ty = u.cast.ty; } return; } const o = m.units.filter(q => q.team === u.team && q.alive && q.hp < CLASSES[q.cls].hp * 0.75 && Math.hypot(q.x - u.x, q.y - u.y) < 560 && sees(u, q))[0]; if (o) { i.e = !u.prev.e; i.tx = o.x; i.ty = o.y; } }
+}
