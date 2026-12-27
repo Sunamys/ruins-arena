@@ -25,12 +25,13 @@ export const CLASSES: Record<Cls, ClassDef> = {
     gun: { name: 'Repeater', dmg: 9.5, n: 1, cd: 0.115, range: 620, speed: 1350, spread: 0.055, mag: 32, reload: 1.8 },
     kit: { q: { name: 'Rime bolt', text: 'Heavy bolt that slows by half.', cost: 18, cd: 2.5, cast: 1.1 }, e: { name: 'Mend', text: 'Heal the ally nearest your cursor, or yourself.', cost: 26, cd: 3, cast: 1.4 }, r: { name: 'Hex', text: 'Disable an enemy for 3 seconds. Any damage breaks it.', cost: 24, cd: 15, cast: 1.2 }, c: { name: 'Tempest', text: 'Ultimate. Call a storm that burns and slows an area.', cost: 0, cd: 0, cast: 0.9 } } },
 };
-export const MELEE = { light: { wind: 0.17, rec: 0.3, dmg: 42, reach: 84, arc: 0.95 }, heavy: { wind: 0.5, rec: 0.55, dmg: 95, reach: 104, arc: 0.8, lunge: 620, dash: 0.2 }, hold: 0.2, parryStun: 1.9 };
+export const MELEE = { light: { wind: 0.17, rec: 0.3, dmg: 42, reach: 62, arc: 0.9, lunge: 105, speed: 900 }, heavy: { wind: 0.5, rec: 0.55, dmg: 95, reach: 70, arc: 0.75, lunge: 205, speed: 980 }, assist: 0.55, stop: 52, hold: 0.2, parryStun: 1.9 };
 export const REACH = { time: 5, mult: 1.7 };
 /** How far a melee swing lands right now, with every bonus counted. */
+export const meleeLunge = (u: Unit, kind: 'light' | 'heavy') => MELEE[kind].lunge * (u.reach > 0 ? REACH.mult : 1);
 export const meleeReach = (u: Unit, kind: 'light' | 'heavy') => MELEE[kind].reach * (u.reach > 0 ? REACH.mult : 1) + (u.ultT > 0 ? 55 : 0);
-/** Held parry: `time` seconds of stamina, an arc (half-angle: 320 degrees in all, open at the back), and a short step to `gap` from whoever it catches. */
-export const PARRY = { time: 3, min: 0.16, refill: 3.4, arc: 160 * Math.PI / 180, broken: 4, again: 0.4, perDmg: 0.0022, perMelee: 0.12, gap: 58, bounce: 0.75 };
+/** Held parry: `time` seconds of stamina and a full circle that turns bullets and covers teammates within `cover` of the swing's path. `weak` is the half-angle of the weak spot in the back, which only counts for melee aimed at the parrier. */
+export const PARRY = { time: 3, min: 0.16, refill: 3.4, weak: 40 * Math.PI / 180, cover: 58, broken: 4, again: 0.4, perDmg: 0.0022, perMelee: 0.12, gap: 58, bounce: 0.2 };
 /** Momentum: builds while running, fills at once on a dash, and lengthens the next dash. */
 export const FLOW = { build: 1.7, fade: 1.1, speed: 0.32, dash: 640, dashFlow: 300, dashCd: 4 };
 const SHIELD = 100, GCD = 0.7;
@@ -40,7 +41,7 @@ export interface Unit {
   hp: number; sh: number; res: number; ult: number; calm: number; alive: boolean; respawn: number; safe: number;
   cd: Record<'q' | 'e' | 'r' | 'dash' | 'parry', number>; gcd: number; lock: number;
   cast: { slot: Slot; t: number; dur: number; tx: number; ty: number } | null;
-  melee: { kind: 'light' | 'heavy'; phase: 'wind' | 'strike' | 'rec'; t: number; hit: number[] } | null; hold: number;
+  melee: { kind: 'light' | 'heavy'; phase: 'wind' | 'strike' | 'rec'; t: number; hit: number[]; tgt?: number; dir?: number; v?: number; len?: number } | null; hold: number;
   parry: number; pOn: boolean; pT: number; stam: number; flow: number; stun: number; root: number; slow: number; hex: number; stealth: number; reach: number; ultT: number; rush: number; rushDir: number; dashT: number;
   venom: number; venomBy: number; drN: number; drT: number; ammo: number; reload: number; fireCd: number; k: number; d: number; prev: Input;
 }
@@ -59,6 +60,8 @@ export function ray(x: number, y: number, dx: number, dy: number, max: number, p
     if (ok && a <= b) best = Math.min(best, a); }
   return best;
 }
+/** True when `from` stands in the weak spot behind a parrying unit. */
+export const weakSide = (o: Unit, from: { x: number; y: number }) => Math.abs(turn(o.aim, Math.atan2(from.y - o.y, from.x - o.x))) > Math.PI - PARRY.weak;
 export function sees(a: { x: number; y: number }, b: { x: number; y: number }) { const d = dist(a, b); return d < 1 || ray(a.x, a.y, (b.x - a.x) / d, (b.y - a.y) / d, d) >= d - 0.01; }
 
 export class Match {
@@ -107,7 +110,7 @@ export class Match {
     if (edge('parry') && !u.melee && !u.rush) { if (u.cd.parry > 0) this.deny(u, 'Parry not ready'); else { u.pOn = true; u.pT = 0; u.cast = null; u.hold = 0; } }
     if (u.pOn) { u.pT += DT; u.stam -= DT / PARRY.time; if (u.stam <= 0) { u.stam = 0; u.pOn = false; u.parry = 0; u.cd.parry = PARRY.broken; this.events.push({ type: 'broken', id: u.id }); } else if (!i.parry && u.pT >= PARRY.min) { u.pOn = false; u.parry = 0; u.cd.parry = PARRY.again; } else { u.parry = 0.05; u.stealth = 0; } }
     else u.stam = Math.min(1, u.stam + DT / PARRY.refill);
-    if (edge('dash') && !u.rush) { if (u.cd.dash > 0) this.deny(u, 'Dash not ready'); else if (u.root > 0) this.deny(u, 'Rooted'); else if (!u.melee) { const l = Math.hypot(i.mx, i.my), dx = l ? i.mx / l : Math.cos(u.aim), dy = l ? i.my / l : Math.sin(u.aim); const v = FLOW.dash + FLOW.dashFlow * u.flow; u.vx = dx * v; u.vy = dy * v; u.dashT = 0.2; u.flow = 1; u.cd.dash = FLOW.dashCd; u.cast = null; u.pOn = false; u.parry = 0; } }
+    if (edge('dash') && !u.rush) { if (u.cd.dash > 0) this.deny(u, 'Dash not ready'); else if (u.root > 0) this.deny(u, 'Rooted'); else if (!u.melee) { const l = Math.hypot(i.mx, i.my), dx = l ? i.mx / l : Math.cos(u.aim), dy = l ? i.my / l : Math.sin(u.aim); const v = FLOW.dash + FLOW.dashFlow * u.flow; u.vx = dx * v; u.vy = dy * v; u.dashT = 0.2; u.flow = 1; u.cd.dash = FLOW.dashCd; u.cast = null; } }
     // Melee: tap for light, hold for heavy.
     if (!u.melee && u.parry <= 0 && !u.rush) {
       if (i.melee && (u.hold > 0 || edge('melee'))) { u.hold += DT; u.cast = null; if (u.hold >= MELEE.hold) this.swing(u, 'heavy'); }
@@ -180,21 +183,46 @@ export class Match {
     if (o.hp <= 0) { o.hp = 0; o.alive = false; o.respawn = 4.5; o.d++; s.k++; s.ult = Math.min(100, s.ult + 10); const held = this.zones.filter(z => z.owner === s.team).length; this.score[s.team] += held >= 2 ? 2 : 1; this.events.push({ type: 'kill', id: o.id, by }); }
   }
 
-  private swing(u: Unit, kind: 'light' | 'heavy') { u.hold = 0; u.melee = { kind, phase: 'wind', t: 0, hit: [] }; u.reload = 0; this.events.push({ type: 'swing', id: u.id, heavy: kind === 'heavy' }); }
+  private swing(u: Unit, kind: 'light' | 'heavy') { u.hold = 0; u.melee = { kind, phase: 'wind', t: 0, hit: [] }; u.melee.tgt = this.foeAhead(u, 90); u.reload = 0; this.events.push({ type: 'swing', id: u.id, heavy: kind === 'heavy' }); }
   private stepMelee(u: Unit) {
     const m = u.melee!, d = MELEE[m.kind]; m.t += DT;
-    if (m.phase === 'wind' && m.t >= d.wind) { m.phase = 'strike'; m.t = 0; if (u.root <= 0) { const s = m.kind === 'heavy' ? MELEE.heavy.lunge : 190; u.vx += Math.cos(u.aim) * s; u.vy += Math.sin(u.aim) * s; } }
-    else if (m.phase === 'strike') {
-      const ult = u.ultT > 0, reach = meleeReach(u, m.kind);
-      for (const o of this.units) {
-        if (o.team === u.team || !o.alive || m.hit.includes(o.id) || dist(o, u) > reach + R * 0.5 || !sees(u, o) || (!ult && dist(o, u) > 30 && Math.abs(turn(u.aim, Math.atan2(o.y - u.y, o.x - u.x))) > d.arc)) continue;
-        m.hit.push(o.id);
-        if (o.parry > 0 && o.safe <= 0 && Math.abs(turn(o.aim, Math.atan2(u.y - o.y, u.x - o.x))) < PARRY.arc) { o.stam -= PARRY.perMelee; const gx = u.x - o.x, gy = u.y - o.y, gd = Math.hypot(gx, gy) || 1, need = gd - PARRY.gap; if (need > 0 && o.root <= 0) { const v = Math.min(760, need / 0.1); o.vx = gx / gd * v; o.vy = gy / gd * v; o.dashT = 0.1; } o.ult = Math.min(100, o.ult + 5); this.events.push({ type: 'parried', id: u.id, by: o.id, x: (u.x + o.x) / 2, y: (u.y + o.y) / 2 }); u.vx = u.vy = 0; u.stun = MELEE.parryStun; u.stealth = 0; u.melee = null; return; }
-        const back = m.kind === 'heavy' ? 420 : 150, a = Math.atan2(o.y - u.y, o.x - u.x), hid = u.stealth > 0; o.vx += Math.cos(a) * back; o.vy += Math.sin(a) * back; this.hurt(o, u.id, d.dmg * (hid ? 1.6 : 1) * (ult ? 1.5 : 1), true);
-        if (m.kind === 'heavy') { u.vx *= 0.3; u.vy *= 0.3; }
-      }
-      if (m.t >= (m.kind === 'heavy' ? MELEE.heavy.dash : 0.08)) { m.phase = 'rec'; m.t = 0; u.stealth = 0; }
-    } else if (m.phase === 'rec' && m.t >= d.rec) u.melee = null;
+    if (m.phase === 'wind' && m.t >= d.wind) this.lunge(u);
+    else if (m.phase === 'strike') this.strike(u);
+    else if (m.phase === 'rec' && m.t >= d.rec) u.melee = null;
+  }
+  /** The enemy a swing is meant for. `extra` allows for ground covered during the wind-up. */
+  private foeAhead(u: Unit, extra: number, only?: number): number | undefined {
+    const m = u.melee!, far = (u.root > 0 ? 0 : meleeLunge(u, m.kind)) + meleeReach(u, m.kind) + R * 0.5 + extra; let best = Infinity, id: number | undefined;
+    for (const o of this.units) { if (o.team === u.team || !o.alive || o.stealth > 0 || (only !== undefined && o.id !== only)) continue; const q = dist(o, u), off = Math.abs(turn(u.aim, Math.atan2(o.y - u.y, o.x - u.x))); if (q > far || (off > MELEE.assist && q > 60) || off > 1.2 || !sees(u, o)) continue; const score = q + off * 120; if (score < best) { best = score; id = o.id; } } return id;
+  }
+  /** Commit to a direction: step toward the target, just far enough to connect. The step does not track, so it can be dodged.
+   *  The target is chosen when the wind-up starts, so someone who jumps in front is an interceptor and not the new target. */
+  private lunge(u: Unit) {
+    const m = u.melee!, d = MELEE[m.kind], max = u.root > 0 ? 0 : meleeLunge(u, m.kind); m.phase = 'strike'; m.t = 0; m.dir = u.aim; m.tgt = (m.tgt === undefined ? undefined : this.foeAhead(u, 0, m.tgt)) ?? this.foeAhead(u, 0);
+    const o = m.tgt === undefined ? null : this.units[m.tgt]!; if (o) m.dir = Math.atan2(o.y - u.y, o.x - u.x);
+    const go = o ? Math.max(0, Math.min(max, dist(o, u) - MELEE.stop)) : max * 0.5; m.v = go > 0 ? d.speed : 0; m.len = Math.max(0.08, go / d.speed);
+  }
+  /** Who stops this swing before it lands on `o`: a teammate whose raised shield is in the way, whichever way they face, or `o` unless struck in the back. */
+  private blocker(u: Unit, o: Unit): Unit | null {
+    const l = dist(o, u) || 1, dx = (o.x - u.x) / l, dy = (o.y - u.y) / l; let first: Unit | null = null, at = l;
+    for (const p of this.units) { if (p === o || p.team !== o.team || !p.alive || p.parry <= 0 || p.safe > 0) continue; const x = p.x - u.x, y = p.y - u.y, t = x * dx + y * dy; if (t > 0 && t < at && Math.abs(x * dy - y * dx) < PARRY.cover && sees(u, p)) { first = p; at = t; } }
+    return first ?? (o.parry > 0 && o.safe <= 0 && !weakSide(o, u) ? o : null);
+  }
+  private strike(u: Unit) {
+    const m = u.melee!, d = MELEE[m.kind], ult = u.ultT > 0, reach = meleeReach(u, m.kind) + R * 0.5, dir = m.dir ?? u.aim;
+    const near = this.units.filter(o => o.team !== u.team && o.alive && !m.hit.includes(o.id) && dist(o, u) <= reach && sees(u, o) && (ult || dist(o, u) < 30 || Math.abs(turn(dir, Math.atan2(o.y - u.y, o.x - u.x))) <= d.arc));
+    // Settle every parry before any damage. The lunge itself also stops on a shield standing in front of its target.
+    const tgt = m.tgt === undefined ? null : this.units[m.tgt]!, aimed = tgt?.alive && !m.hit.includes(tgt.id) && !near.includes(tgt) ? this.blocker(u, tgt) : null;
+    const by = (aimed && aimed !== tgt && dist(aimed, u) <= reach ? aimed : null) ?? near.map(o => this.blocker(u, o)).find(p => p); if (by) { this.parried(u, by); return; }
+    for (const o of near) {
+      m.hit.push(o.id); const back = m.kind === 'heavy' ? 420 : 150, a = Math.atan2(o.y - u.y, o.x - u.x), hid = u.stealth > 0; o.vx += Math.cos(a) * back; o.vy += Math.sin(a) * back; this.hurt(o, u.id, d.dmg * (hid ? 1.6 : 1) * (ult ? 1.5 : 1), true);
+    }
+    if (tgt && dist(tgt, u) <= MELEE.stop) m.v = 0;
+    if (m.t >= (m.len ?? 0.08)) { m.phase = 'rec'; m.t = 0; m.v = 0; u.vx *= 0.35; u.vy *= 0.35; u.stealth = 0; }
+  }
+  private parried(u: Unit, o: Unit) {
+    o.stam -= PARRY.perMelee; const gx = u.x - o.x, gy = u.y - o.y, gd = Math.hypot(gx, gy) || 1, need = gd - PARRY.gap; if (need > 0 && o.root <= 0) { const v = Math.min(760, need / 0.1); o.vx = gx / gd * v; o.vy = gy / gd * v; o.dashT = 0.1; }
+    o.ult = Math.min(100, o.ult + 5); this.events.push({ type: 'parried', id: u.id, by: o.id, x: (u.x + o.x) / 2, y: (u.y + o.y) / 2 }); u.vx = u.vy = 0; u.stun = MELEE.parryStun; u.stealth = 0; u.melee = null;
   }
 
   private move(u: Unit, i: Input, free: boolean) {
@@ -202,7 +230,8 @@ export class Match {
     if (u.rush > 0) {
       u.rush -= DT; u.vx = Math.cos(u.rushDir) * 860; u.vy = Math.sin(u.rushDir) * 860; if (u.rush <= 0) { u.rush = 0; u.vx *= 0.3; u.vy *= 0.3; }
       const o = this.units.find(q => q.team !== u.team && q.alive && dist(q, u) < R * 2 + 14); if (o && u.rush > 0) { u.rush = 0; u.vx *= 0.1; u.vy *= 0.1; this.hurt(o, u.id, 28, false); if (o.alive) this.cc(o, 'root', 1.2); }
-    } else {
+    } else if (u.melee?.phase === 'strike' && u.melee.v) { u.vx = Math.cos(u.melee.dir!) * u.melee.v; u.vy = Math.sin(u.melee.dir!) * u.melee.v; }
+    else {
       let sp = free && u.root <= 0 && l > 0.1 ? c.speed : 0; const along = dx * Math.cos(u.aim) + dy * Math.sin(u.aim);
       sp *= 0.84 + 0.16 * along; // walking backwards is slower
       const running = free && sp > 0 && along > -0.3 && !u.cast && !u.melee && u.parry <= 0 && u.slow <= 0; u.flow = running ? Math.min(1, u.flow + DT / FLOW.build) : Math.max(0, u.flow - DT * FLOW.fade); if (u.fireCd > 0) u.flow = Math.max(0, u.flow - DT * 0.9); sp *= 1 + FLOW.speed * u.flow;
@@ -224,7 +253,7 @@ export class Match {
       let stop = wall < go - 0.001;
       for (const { o, t } of hits) {
         // Bullets that meet a parry fly back at the shooter, or where the defender is looking if that is elsewhere. Spells pass through.
-        if (s.kind === 'gun' && o.parry > 0 && o.safe <= 0 && Math.abs(turn(o.aim, Math.atan2(-dy, -dx))) < PARRY.arc) { const from = this.units[s.by]!, back = Math.atan2(from.y - o.y, from.x - o.x), a = (from.alive && from.stealth <= 0 && Math.abs(turn(o.aim, back)) < 0.5 && sees(o, from) ? back : o.aim) + (this.rnd() - 0.5) * 0.06; o.stam -= s.dmg * PARRY.perDmg; Object.assign(s, { x: o.x + Math.cos(a) * 20, y: o.y + Math.sin(a) * 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v, left: 760, dmg: s.dmg * PARRY.bounce, team: o.team, by: o.id, hit: [o.id] }); if (ray(o.x, o.y, Math.cos(a), Math.sin(a), 21) < 20.9) s.left = 0; o.ult = Math.min(100, o.ult + 0.3); this.events.push({ type: 'deflect', id: o.id, x: o.x - dx * 54, y: o.y - dy * 54 }); continue next; }
+        if (s.kind === 'gun' && o.parry > 0 && o.safe <= 0) { const from = this.units[s.by]!, back = Math.atan2(from.y - o.y, from.x - o.x), a = (from.alive && from.stealth <= 0 && Math.abs(turn(o.aim, back)) < 0.5 && sees(o, from) ? back : o.aim) + (this.rnd() - 0.5) * 0.06; o.stam -= s.dmg * PARRY.perDmg; Object.assign(s, { x: o.x + Math.cos(a) * 20, y: o.y + Math.sin(a) * 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v, left: 760, dmg: s.dmg * PARRY.bounce, team: o.team, by: o.id, hit: [o.id] }); if (ray(o.x, o.y, Math.cos(a), Math.sin(a), 21) < 20.9) s.left = 0; o.ult = Math.min(100, o.ult + 0.3); this.events.push({ type: 'deflect', id: o.id, x: o.x - dx * 54, y: o.y - dy * 54 }); continue next; }
         s.hit.push(o.id); this.hurt(o, s.by, s.dmg, false); if (o.alive && s.kind === 'rime') this.cc(o, 'slow', 2.5); if (o.alive && s.kind === 'venom' && o.safe <= 0) { o.venom = 8; o.venomBy = s.by; } if (s.kind !== 'star') { s.x += dx * t; s.y += dy * t; stop = true; s.left = 0; break; } }
       if (s.left > 0) { s.x += dx * wall; s.y += dy * wall; s.left -= go; } if (stop) s.left = 0;
     }

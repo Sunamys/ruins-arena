@@ -18,7 +18,7 @@ Needs Node.js 22.18 or newer.
 | WASD | Move |
 | Mouse | Look and shoot |
 | Right mouse or V | Tap for light melee, hold for heavy |
-| F (hold) | Parry: 320 degrees, open at the back |
+| F (hold) | Parry: blocks for teammates behind it, with a weak spot in your back |
 | Shift or Space | Dash, further when already running |
 | Q, E, R | Abilities |
 | C | Ultimate |

@@ -1,4 +1,4 @@
-import { PARRY, CLASSES, H, MELEE, R, WALLS, W, ZONES, ZONE_R, idle, meleeReach, sees, turn, type Input, type Match, type Unit } from './sim.ts';
+import { CLASSES, H, MELEE, R, WALLS, W, ZONES, ZONE_R, idle, meleeLunge, meleeReach, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
 const C = 40, GW = W / C, GH = Math.ceil(H / C);
 const open = Array.from({ length: GW * GH }, (_, i) => { const x = (i % GW + 0.5) * C, y = ((i / GW | 0) + 0.5) * C; return !WALLS.some(w => x > w.x - R + 2 && x < w.x + w.w + R - 2 && y > w.y - R + 2 && y < w.y + w.h + R - 2); });
 const cell = (x: number, y: number) => Math.min(GW - 1, Math.max(0, x / C | 0)) + Math.min(GH - 1, Math.max(0, y / C | 0)) * GW;
@@ -37,15 +37,15 @@ export class Brain {
     const l = Math.hypot(mx, my) || 1; i.mx = mx / l; i.my = my / l;
     if (this.react < 0.38 - this.skill * 0.2 || !m.free(u)) return i;
     // Parry what is winding up nearby; heavies are easier to read than lights.
-    const threat = m.units.find(o => o.team !== u.team && o.alive && o.stealth <= 0 && o.melee?.phase === 'wind' && D(o) < meleeReach(o, o.melee.kind) + 80 && Math.abs(turn(o.aim, Math.atan2(u.y - o.y, u.x - o.x))) < 0.7);
+    const threat = m.units.find(o => o.team !== u.team && o.alive && o.stealth <= 0 && o.melee?.phase === 'wind' && D(o) < meleeReach(o, o.melee.kind) + meleeLunge(o, o.melee.kind) + 30 && Math.abs(turn(o.aim, Math.atan2(u.y - o.y, u.x - o.x))) < 0.7);
     if (threat && this.parryRoll && u.cd.parry <= 0 && threat.melee!.t > (threat.melee!.kind === 'heavy' ? 0.28 : 0.13)) this.guard = 0.35 + m.rnd() * 0.3;
     // Under fire with shields down, sometimes turn bullets back instead of trading.
     if (this.guard <= 0 && u.cd.parry <= 0 && u.stam > 0.7 && !u.cast && !u.melee && u.calm < 0.3 && u.sh < 45 && foe.fireCd > 0 && m.rnd() < 0.012 * this.skill) this.guard = 0.7 + m.rnd() * 0.8;
     if (this.guard > 0) { this.guard -= dt; i.parry = u.stam > 0.08; i.aim = to; return i; }
-    const guarded = foe.parry > 0 && Math.abs(turn(foe.aim, Math.atan2(u.y - foe.y, u.x - foe.x))) < PARRY.arc;
+    const guarded = foe.parry > 0;
     this.wait -= dt;
     if (this.melee > 0) { this.melee -= dt; i.melee = true; return i; }
-    if (d < meleeReach(u, 'light') + 38 && !u.melee && u.parry <= 0 && this.wait <= 0 && foe.parry <= 0) { this.wait = 0.5 + m.rnd() * 0.9; this.melee = m.rnd() < (foe.stun > 0 || foe.root > 0 ? 0.9 : 0.35) ? MELEE.hold + 0.08 : 0.05; i.melee = true; return i; }
+    if (d < meleeReach(u, 'light') + meleeLunge(u, 'light') * 0.7 && !u.melee && u.parry <= 0 && this.wait <= 0 && (!guarded || weakSide(foe, u))) { this.wait = 0.5 + m.rnd() * 0.9; this.melee = m.rnd() < (foe.stun > 0 || foe.root > 0 ? 0.9 : 0.35) ? MELEE.hold + 0.08 : 0.05; i.melee = true; return i; }
     if (foe.hex > 0 && foes.length > 1) return i;
     if (weak && u.cd.dash <= 0 && d < 300 && m.rnd() < 0.03) { i.dash = true; i.mx = -ax; i.my = -ay; }
     const ok = (s: 'q' | 'e' | 'r') => u.cd[s] <= 0 && u.res >= kit[s].cost && u.gcd <= 0 && !u.cast && u.lock <= 0; const p = m.rnd() < 0.05;
