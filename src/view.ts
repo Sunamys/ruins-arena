@@ -47,7 +47,7 @@ export class View {
       case 'heal': this.note(u.x, u.y, `+${e.n}`, '#2f7a45', 23); for (let i = 0; i < 9; i++) this.puff(u.x + Math.random() * 50 - 25, u.y + Math.random() * 50 - 25, 20 + Math.random() * 40, '#c9dd7f', 8, { vy: 60, life: 0.8 }); sfx.cast(v); break;
       case 'kill': this.burst(u.x, u.y, 55, 26, 300, [TEAM[u.team], '#fff1cf', '#5a4356'], 17); if (e.by === me.id) sfx.kill(); if (u === me) sfx.dead(); break;
       case 'swing': if (!hid) sfx.swing(e.heavy, v); break;
-      case 'parried': sfx.parry(vol(e)); this.ring(e.x, e.y, 120, '#fff6d2'); this.burst(e.x, e.y, 66, 20, 430, ['#fffbe8', '#f4cd62'], 8); this.note(e.x, e.y, 'Parried', '#8a5a00', 32); this.shake = Math.max(this.shake, 8 * vol(e)); break;
+      case 'parried': sfx.parry(vol(e)); this.ring(e.x, e.y, 120, '#fff6d2'); this.burst(e.x, e.y, 66, 20, 430, ['#fffbe8', '#f4cd62'], 8); this.note(e.x, e.y, e.saved < 0 ? 'Parried' : 'Intercepted', '#8a5a00', 32); this.shake = Math.max(this.shake, 8 * vol(e)); break;
       case 'deflect': sfx.deflect(v); this.burst(e.x, e.y, 58, 6, 330, ['#fffbe8', '#f4cd62'], 6); if (u === me) this.shake = Math.max(this.shake, 3); break;
       case 'broken': sfx.broke(); this.note(u.x, u.y, 'Guard broken', '#a13a1a', 25, 138); this.burst(u.x, u.y, 60, 14, 260, ['#fff0b0', '#c9a04a'], 9); break;
       case 'cc': this.note(u.x, u.y, e.kind, '#5b3b8c', 21, 138); break;
