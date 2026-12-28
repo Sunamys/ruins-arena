@@ -180,5 +180,4 @@ hurl(v: number, hit: boolean) { if (!ctx || v < 0.02) return; const t = ctx.curr
   jump(again: boolean, v: number) { rush(again ? 1500 : 700, again ? 0.2 : 0.14, 0.3 * v, 0.03); if (again) tone(240, 420, 0.12, 0.1 * v); }, land(hard: number, v: number) { tone(95, 38, 0.13, (0.25 + hard * 0.4) * v); rush(500, 0.12, 0.35 * hard * v); },
   shatter(v: number) { tone(150, 34, 0.7, 0.9 * v); rush(5200, 0.4, 0.9 * v); [2300, 1720, 1380, 960, 640].forEach((f, i) => tone(f, f * 0.55, 0.32, 0.17 * v, 'triangle', i * 0.055)); },
   /** A rumble that climbs, higher with each level. */
-  power(n: number, v: number) { tone(42, 60 + n * 22, 1, 0.8 * v); tone(84, 150 + n * 45, 0.85, 0.3 * v, 'sawtooth'); rush(1500 + n * 500, 1.1, 0.55 * v, 0.3); },
 };

@@ -32,7 +32,7 @@ export function hew(s: Stone, k: number): T.BufferGeometry {
   g.rotateY(-s.a); g.translate(s.x, s.lo + h / 2, s.y); return g;
 }
 
-export interface World { /** The pillars of the pit: how much is left of each, and a knock on one. */ piers?: { set: (left: number[], dt: number) => void; hit: (k: number) => void }; /** Turn the flat trees toward the camera. */ face: (c: T.Vector3) => void; wind: { aura: { value: T.Vector3[] }; time: { value: number } }; ground: HTMLCanvasElement; /** What its stones are made of. */ stone: T.Material; /** Darken the sky: how far the black sun is out, 0 to 1, and how hard it burns. */ omen?: (out: number, burn: number, t: number) => void }
+export interface World { /** The pillars of the pit: how much is left of each, and a knock on one. */ piers?: { set: (left: number[], dt: number) => void; hit: (k: number) => void }; /** Turn the flat trees toward the camera. */ face: (c: T.Vector3) => void; ground: HTMLCanvasElement; /** What its stones are made of. */ stone: T.Material; /** Darken the sky: how far the black sun is out, 0 to 1, and how hard it burns. */ omen?: (out: number, burn: number, t: number) => void }
 export function buildWorld(scene: T.Object3D): World {
   const ground = paintGround(), gt = tex(ground.c, false), gm = new T.Mesh(new T.PlaneGeometry(W + M * 2, H + M * 2), new T.MeshLambertMaterial({ map: gt })); gm.rotation.x = -Math.PI / 2; gm.position.set(W / 2, 0, H / 2); gm.receiveShadow = true; scene.add(gm);
   const outer = new T.Mesh(new T.CircleGeometry(5200, 40), new T.MeshLambertMaterial({ color: '#8fae72' })); outer.rotation.x = -Math.PI / 2; outer.position.set(W / 2, -3, H / 2); scene.add(outer);
@@ -52,11 +52,7 @@ export function buildWorld(scene: T.Object3D): World {
   const tg = new T.PlaneGeometry(40, 28); tg.translate(0, 13, 0); const N = 3400, tm = new T.InstancedMesh(tg, new T.MeshBasicMaterial({ map: tex(tuft(), false), alphaTest: 0.4, side: T.DoubleSide, color: '#eef0da' }), N); let k = 0; const sow = (x: number, z: number, s: number) => { if (k < N) tm.setMatrixAt(k++, mat.compose(p.set(x, 0, z), q.setFromAxisAngle(up, rnd() * 6.283), sc.set(s, s, s))); }, free = (x: number, z: number, m: number) => STONES.every(o => { if (o.lo) return true; const e = edgeOf(o, x, z); return Math.hypot(e.x - x, e.y - z) > m; });
   for (const o of STONES) if (!o.lo) for (let i = (o.w + o.d) / 9 | 0; i > 0; i--) { const e = edgeOf(o, o.x + (rnd() - 0.5) * 400, o.y + (rnd() - 0.5) * 400), a = Math.atan2(e.y - o.y, e.x - o.x), x = e.x + Math.cos(a) * 5, z = e.y + Math.sin(a) * 5; if (free(x, z, 1)) sow(x, z, 0.6 + rnd() * 0.45); } // long grass where nobody can mow or tread
   for (let i = 0; i < 9000; i++) { const r = Math.sqrt(rnd()) * (RIM - 8), a = rnd() * 6.283, x = W / 2 + Math.cos(a) * r, z = H / 2 + Math.sin(a) * r; if (free(x, z, 4)) sow(x, z, 0.5 + rnd() * 0.5); } tm.count = k; scene.add(tm);
-  // Grass bends away from anyone who is powered up. Each entry is x, z and strength.
-  const wind = { aura: { value: Array.from({ length: 12 }, () => new T.Vector3()) }, time: { value: 0 } }; (tm.material as T.Material).onBeforeCompile = s => { Object.assign(s.uniforms, wind); s.vertexShader = 'uniform vec3 aura[12];uniform float time;\n' + s.vertexShader.replace('#include <project_vertex>', `vec4 wp = instanceMatrix * vec4(transformed, 1.); vec2 root = instanceMatrix[3].xz; float up = position.y / 28.;
-    for (int i = 0; i < 12; i++) { vec2 d = root - aura[i].xy; float l = length(d), f = aura[i].z * smoothstep(230., 30., l) * up; wp.xz += d / max(l, 1.) * f * (15. + 5. * sin(time * 24. - l * .09)); wp.y -= f * 6.; }
-    vec4 mvPosition = modelViewMatrix * wp; gl_Position = projectionMatrix * mvPosition;`); };
-  return { stone, face, wind, ground: ground.c };
+  return { stone, face, ground: ground.c };
 }
 
 export interface Figure { root: T.Group; bones: Bones; ring: T.Mesh; mats: T.MeshToonMaterial[]; skin: T.Skeleton }

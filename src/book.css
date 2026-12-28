@@ -36,12 +36,12 @@ th { font: 400 16px/1.2 var(--hand); color: var(--lapis); } th, td { border-bott
 #wisp { background: linear-gradient(225deg, #fff4d2 calc(100% - var(--n)), transparent 0), var(--w-bright) center / 90px 40px; }
 
 .hp { background: var(--w-dark) center / 100% 100%; border: 5px solid transparent; border-image: var(--frame) 26 / 9px / 1px stretch; border-radius: 0 !important; overflow: visible; } .hp b { line-height: 30px; } #guard b { line-height: 18px; }
-.hp > i, .hp > u, .bar i, #cast i, #pow i, #foes i, #meter i { -webkit-mask: linear-gradient(#000 0 0) left / calc(100% - 7px) 100% no-repeat, var(--tear) right / 8px 100% no-repeat; mask: linear-gradient(#000 0 0) left / calc(100% - 7px) 100% no-repeat, var(--tear) right / 8px 100% no-repeat; }
+.hp > i, .hp > u, .bar i, #cast i, #foes i, #meter i { -webkit-mask: linear-gradient(#000 0 0) left / calc(100% - 7px) 100% no-repeat, var(--tear) right / 8px 100% no-repeat; mask: linear-gradient(#000 0 0) left / calc(100% - 7px) 100% no-repeat, var(--tear) right / 8px 100% no-repeat; }
 .hp > u { background: var(--w-pale) left / 480px 100%; }
 #life i { background: var(--w-green) left / 480px 100%; } #life.hurt i { background: var(--w-red) left / 480px 100%; }
 #guard i { background: var(--w-gold) left / 480px 100%; } #guard.held i { background: var(--w-bright) left / 480px 100%; box-shadow: none; } #guard.perfect i { background: var(--w-pale) left / 480px 100%; } #guard.broke i { background: var(--w-rust) left / 480px 100%; }
 .bar, #meter div, #foes .line { background: var(--w-sand) center / 480px 100%; border-radius: 0; } .rs i { background: var(--w-gold) left / 480px 100%; } #dock .rs { overflow: visible; outline: 1.5px solid #5a3a22; }
-#cast, #pow { background: var(--w-dark) center / 100% 100%; border: 4px solid transparent; border-image: var(--frame) 26 / 8px / 1px stretch; border-radius: 0; height: 32px; } #cast i { background: var(--w-gold) left / 480px 100%; } #pow i { background: var(--w-red) left / 480px 100%; } #cast span, #pow span { line-height: 23px; }
+#cast { background: var(--w-dark) center / 100% 100%; border: 4px solid transparent; border-image: var(--frame) 26 / 8px / 1px stretch; border-radius: 0; height: 32px; } #cast i { background: var(--w-gold) left / 480px 100%; } #cast span { line-height: 23px; }
 #foes .line { background: var(--w-dark) center / 480px 100%; } #foes i { background: var(--w-rust) left / 480px 100%; } #foes .rage i { background: var(--w-red) left / 480px 100%; } #foes .held i { background: var(--w-violet) left / 480px 100%; }
 #meter { left: 18px; } #meter h3 { font-size: 14px; } #meter i { background: var(--w-red) left / 480px 100%; opacity: .55; } #meter .them i { background: var(--w-blue) left / 480px 100%; } #meter .mine i { background: var(--w-gold) left / 480px 100%; opacity: .9; }
 
