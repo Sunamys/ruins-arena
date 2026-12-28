@@ -3,7 +3,7 @@ import '@fontsource/alegreya-sans/latin-700.css';
 import '@fontsource/alegreya-sans/latin-800.css';
 import '@fontsource/alegreya-sans-sc/latin-800.css';
 import './style.css';
-import { AIRDASH, CLASSES, DT, FLOW, MATCH, Match, PARRY, POWER, SHIELD, TEAM_SIZE, idle, level, type Cls, type Ev, type Input, type Slot, type Unit } from './sim';
+import { AIRDASH, CLASSES, DT, FLOW, MATCH, Match, BLOCK, POWER, SHIELD, TEAM_SIZE, idle, level, type Cls, type Ev, type Input, type Slot, type Unit } from './sim';
 import { Brain } from './bots';
 import { EVERY, GuestGame, HostGame, NAMES, PROTO, cleanName, fill, isCls, lean, type Bots, type Player, type Seat } from './net';
 import { canPlay, host, inviteCode, inviteLink, join, newCode, type Wire } from './link';
@@ -37,7 +37,7 @@ const grab = async () => { await keys?.lock?.([...new Set(['ControlLeft', 'Contr
 async function full() { try { if (document.fullscreenElement) { await document.exitFullscreen(); return; } await document.documentElement.requestFullscreen(); await grab(); } catch { /* not allowed here: the window stays as it is */ } }
 function read(): Input {
   const i = idle(), t = view.target(match!, me, look), f = +on('up') - +on('down'), d = +on('right') - +on('left'), c = Math.cos(look.yaw), n = Math.sin(look.yaw); i.mx = c * f - n * d; i.my = n * f + c * d; i.aim = t.aim; i.tx = t.x; i.ty = t.y; i.slope = t.slope;
-  for (const a of ['fire', 'melee', 'parry', 'dash', 'crouch', 'jump', 'reload', 'q', 'e', 'r', 'c'] as const) i[a] = on(a); taps.clear(); /* Aim swings in to meet whatever the crosshair rests on. A raised shield just faces where you look. */ if (me.pOn) i.aim = look.yaw; return i;
+  for (const a of ['fire', 'melee', 'block', 'dash', 'crouch', 'jump', 'reload', 'q', 'e', 'r', 'c'] as const) i[a] = on(a); taps.clear(); /* Aim swings in to meet whatever the crosshair rests on. A raised shield just faces where you look. */ if (me.pOn) i.aim = look.yaw; return i;
 }
 const go = (v: boolean) => { live = v; $('info').hidden = true; held.clear(); taps.clear(); document.body.classList.toggle('live', v); };
 function stop() { go(false); if (locked()) document.exitPointerLock(); $('board').hidden = true; $('pause').hidden = false; $('resume').focus(); } function resume() { $('pause').hidden = true; go(true); void capture(); (document.activeElement as HTMLElement | null)?.blur(); }
@@ -80,16 +80,16 @@ for (const id of ['lobby', 'pause']) $(id).querySelector<HTMLElement>('.tobinds'
 // ---- HUD
 interface KeyBox { el: HTMLElement; shade: HTMLElement; num: HTMLElement; get: () => [left: number, total: number, ok: boolean] } let boxes: KeyBox[] = [];
 function dock() {
-  const k = CLASSES[me.cls].kit, slot = (s: 'q' | 'e' | 'r') => () => [me.cd[s], k[s].cd, me.res >= k[s].cost && me.lock <= 0] as [number, number, boolean], defs: ['q' | 'e' | 'r' | 'c' | 'parry' | 'dash', string, string, KeyBox['get']][] = [['q', k.q.name, k.q.text, slot('q')], ['e', k.e.name, k.e.text, slot('e')], ['r', k.r.name, k.r.text, slot('r')], ['c', k.c.name, k.c.text, () => [0, 1, me.ult >= 100]], ['parry', 'Shield', 'Hold to block melee and turn bullets back. What it soaks up heals you, but it breaks when its charge runs out.', () => [me.broken, PARRY.stun, true]], ['dash', 'Dash', 'A short burst of speed, on the ground or in the air. Tap it just as you jump to wavedash.', () => [me.cd.dash, FLOW.dashCd, me.root <= 0]]];
+  const k = CLASSES[me.cls].kit, slot = (s: 'q' | 'e' | 'r') => () => [me.cd[s], k[s].cd, me.res >= k[s].cost && me.lock <= 0] as [number, number, boolean], defs: ['q' | 'e' | 'r' | 'c' | 'block' | 'dash', string, string, KeyBox['get']][] = [['q', k.q.name, k.q.text, slot('q')], ['e', k.e.name, k.e.text, slot('e')], ['r', k.r.name, k.r.text, slot('r')], ['c', k.c.name, k.c.text, () => [0, 1, me.ult >= 100]], ['block', 'Block', 'Hold to block melee and turn bullets back. What it soaks up heals you, but it breaks when its charge runs out.', () => [me.broken, BLOCK.stun, true]], ['dash', 'Dash', 'A short burst of speed, on the ground or in the air. Tap it just as you jump to wavedash.', () => [me.cd.dash, FLOW.dashCd, me.root <= 0]]];
   boxes = defs.map(([key, name, , get]) => { const el = document.createElement('div'), b = document.createElement('b'), shade = document.createElement('em'), num = document.createElement('s'); el.className = 'key'; el.setAttribute('role', 'img'); el.setAttribute('aria-label', name); b.dataset.k = key; b.textContent = binds.first(key); el.append(icon(me.cls, key), b, shade, num); return { el, shade, num, get }; });
   $('info').replaceChildren(...defs.map(([key, name, about]) => { const r = document.createElement('div'), b = document.createElement('b'), d = document.createElement('p'), n = document.createElement('strong'), c = document.createElement('small'), a = key === 'q' || key === 'e' || key === 'r' ? k[key] : null; b.dataset.k = key; b.textContent = binds.first(key); n.textContent = name; c.textContent = key === 'c' ? 'Ultimate: needs a full charge' : key === 'dash' ? `${FLOW.dashCd} s cooldown, ${AIRDASH.cd} s in the air` : a ? [a.cost ? `${a.cost} ${CLASSES[me.cls].resource.toLowerCase()}` : '', `${a.cd} s cooldown`, a.cast ? `${a.cast} s to cast` : ''].filter(Boolean).join(', ') : ''; d.append(n, ' ', c, document.createElement('br'), about.replace('Ultimate. ', '')); r.append(b, icon(me.cls, key), d); return r; })); $('keys').replaceChildren(...boxes.map(b => b.el));
 }
 const q1 = (s: string) => document.querySelector<HTMLElement>(s)!, sx = (s: string, v: number) => { q1(s).style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; }, text = (e: HTMLElement, s: string) => { if (e.textContent !== s) e.textContent = s; };
-/** One bar for everything that keeps you alive: health, then shield, then the parry charge as a gold overshield. They sit end to end, so its length is how much you can take. */
+/** One bar for everything that keeps you alive: health, then shield, then the block charge as a gold overshield. They sit end to end, so its length is how much you can take. */
 function life(max: number) {
-  const all = max + SHIELD + PARRY.hp, gold = me.alive ? me.stam * PARRY.hp : 0, box = $('life'), put = (s: string, from: number, n: number) => { const e = q1('#life ' + s); e.style.left = `${from / all * 100}%`; e.style.width = `${n / all * 100}%`; };
+  const all = max + SHIELD + BLOCK.hp, gold = me.alive ? me.stam * BLOCK.hp : 0, box = $('life'), put = (s: string, from: number, n: number) => { const e = q1('#life ' + s); e.style.left = `${from / all * 100}%`; e.style.width = `${n / all * 100}%`; };
   put('.h', 0, me.hp); put('.s', me.hp, me.sh); put('.g', me.hp + me.sh, gold); put('u', 0, me.hp + me.sh + gold); q1('#life em').style.backgroundSize = `${50 / all * 100}% 100%`;
-  text(q1('#life b'), String(Math.ceil(me.hp + me.sh))); text(q1('#life span'), me.broken > 0 ? 'Broken' : String(Math.ceil(gold))); box.classList.toggle('held', me.parry > 0); box.classList.toggle('broke', me.broken > 0); box.classList.toggle('hurt', me.alive && me.hp < max * 0.35);
+  text(q1('#life b'), String(Math.ceil(me.hp + me.sh))); text(q1('#life span'), me.broken > 0 ? 'Broken' : String(Math.ceil(gold))); box.classList.toggle('held', me.block > 0); box.classList.toggle('broke', me.broken > 0); box.classList.toggle('hurt', me.alive && me.hp < max * 0.35);
 }
 function hud(dt: number) {
   const m = match!, c = CLASSES[me.cls], left = Math.max(0, MATCH - m.time); text($('s0'), String(m.score[0])); text($('s1'), String(m.score[1])); text($('clock'), `${left / 60 | 0}:${String(left % 60 | 0).padStart(2, '0')}`); m.zones.forEach((z, i) => { ($('zones').children[i] as HTMLElement).className = z.owner < 0 ? '' : 't' + z.owner; });
@@ -98,7 +98,7 @@ function hud(dt: number) {
   const n = level(me); $('pow').hidden = !n; if (n) { sx('#pow i', me.pow / POWER.time); text(q1('#pow span'), `Power ${n}: deal ${Math.round(n * POWER.dmg * 100)}% more, take ${Math.round(n * POWER.guard * 100)}% less`); }
   text(q1('#ammo b'), me.reload > 0 ? '…' : String(me.ammo)); text(q1('#ammo span'), me.reload > 0 ? 'reloading' : `of ${c.gun.mag}`);
   $('cast').hidden = !me.cast; if (me.cast) { sx('#cast i', me.cast.t / me.cast.dur); text(q1('#cast span'), c.kit[me.cast.slot].name); }
-  if (!me.alive) say(`Back in ${Math.max(1, Math.ceil(me.respawn))}`, 0.1); else if (me.broken > 0) say('Shield broken', 0.1); else if (me.trip > 0) say('Knocked down', 0.1); else if (me.stun > 0) say('Stunned', 0.1); else if (me.hex > 0) say('Hexed', 0.1); else if ((msgT -= dt) <= 0) text($('msg'), '');
+  if (!me.alive) say(`Back in ${Math.max(1, Math.ceil(me.respawn))}`, 0.1); else if (me.broken > 0) say('Block broken', 0.1); else if (me.trip > 0) say('Knocked down', 0.1); else if (me.stun > 0) say('Stunned', 0.1); else if (me.hex > 0) say('Hexed', 0.1); else if ((msgT -= dt) <= 0) text($('msg'), '');
 }
 function events(m: Match) {
   for (const e of m.events) {

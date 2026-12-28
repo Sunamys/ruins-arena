@@ -1,74 +1,71 @@
-import { BRIDGE, CLASSES, DECK, FLOW, H, LEDGE, MELEE, RAMPS, PARRY, R, SWEEP, WALLS, W, ZONES, ZONE_R, floorAt, idle, inZone as holds, meleeLunge, meleeReach, muzzle, rampAt, sees, turn, weakSide, type Input, type Match, type Rect, type Unit } from './sim.ts';
-const C = 40, GW = W / C, GH = Math.ceil(H / C), N = GW * GH;
-// Two layers of walkable cells: 0 is the ground, 1 is the bridge and its ramps. NaN means nobody can stand there.
-const near = (r: Rect, x: number, y: number, m: number) => x > r.x - m && x < r.x + r.w + m && y > r.y - m && y < r.y + r.h + m;
-const high = new Float32Array(N * 2).fill(NaN);
-for (let i = 0; i < N; i++) {
-  const x = (i % GW + 0.5) * C, y = ((i / GW | 0) + 0.5) * C, r = RAMPS.find(q => near(q, x, y, 0)), up = near(BRIDGE, x, y, 0) ? DECK : r ? rampAt(r, x, y) : 0;
-  if (up > LEDGE) high[i + N] = up; if (r && up > LEDGE) continue;
-  const shut = WALLS.some(w => near(w, x, y, R - 2)) || RAMPS.some(q => near(q, x, y, R - 2) && rampAt(q, Math.max(q.x, Math.min(x, q.x + q.w)), Math.max(q.y, Math.min(y, q.y + q.h))) > LEDGE); if (!shut) high[i] = r ? up : 0;
-}
-const cell = (x: number, y: number, z: number) => { const i = Math.min(GW - 1, Math.max(0, x / C | 0)) + Math.min(GH - 1, Math.max(0, y / C | 0)) * GW, up = high[i + N]!; return up === up && (high[i] !== high[i] ? z > up - 60 : Math.abs(z - up) < Math.abs(z - high[i]!)) ? i + N : i; };
-/** Can someone walk from cell `a` to the next cell `b`? Small steps go both ways; a long drop only goes down, and only where nothing is overhead. */
-const walks = (a: number, b: number) => { const p = high[a]!, q = high[b]!; return p === p && q === q && (Math.abs(p - q) <= 30 || (p - q > 30 && b < N && high[b + N] !== high[b + N])); };
-/** Steps to a goal from every cell, walking around walls and up ramps. */
-export function flow(x: number, y: number, z = 0): Int16Array {
-  const d = new Int16Array(N * 2).fill(-1), from = cell(x, y, z); let q = [from]; d[from] = 0; if (high[from] !== high[from]) for (const k of [1, -1, GW, -GW]) if (high[from + k] === high[from + k]) { d[from + k] = 1; q.push(from + k); }
-  while (q.length) { const n: number[] = []; for (const c of q) for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const at = c % N, cx = at % GW + ax, cy = (at / GW | 0) + ay; if (cx < 0 || cy < 0 || cx >= GW || cy >= GH) continue; for (const k of [cx + cy * GW, cx + cy * GW + N]) { if (d[k]! >= 0 || !walks(k, c)) continue; d[k] = d[c]! + 1; n.push(k); } } q = n; }
+import { CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, SWEEP, W, ZONES, ZONE_R, edgeOf, idle, inZone as holds, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
+/** Bots plan on the ground, in cells this wide. Small enough to find the gaps between turned stones. */
+export const CELL = 20;
+const GW = W / CELL, GH = H / CELL, N = GW * GH, mid = (k: number) => (k + 0.5) * CELL;
+const open = new Uint8Array(N);
+for (let i = 0; i < N; i++) { const x = mid(i % GW), y = mid(i / GW | 0); open[i] = Math.hypot(x - W / 2, y - H / 2) < RIM - R - 4 && !STONES.some(s => { if (s.lo || s.top <= LEDGE) return false; const e = edgeOf(s, x, y); return Math.hypot(x - e.x, y - e.y) < R - 2; }) ? 1 : 0; }
+const cell = (x: number, y: number) => Math.min(GW - 1, Math.max(0, x / CELL | 0)) + Math.min(GH - 1, Math.max(0, y / CELL | 0)) * GW;
+const AROUND = [1, -1, GW, -GW, GW + 1, GW - 1, 1 - GW, -1 - GW], queue = new Int32Array(N);
+/** Steps to a goal from every cell, walking around the stones; -1 where there is no way. */
+export function flow(x: number, y: number): Int16Array {
+  const d = new Int16Array(N).fill(-1), from = cell(x, y); let head = 0, tail = 0; const add = (k: number, v: number) => { d[k] = v; queue[tail++] = k; };
+  if (open[from]) add(from, 0); else { d[from] = 0; for (let r = 1; r < 6 && !tail; r++) for (let ay = -r; ay <= r; ay++) for (let ax = -r; ax <= r; ax++) { const k = from + ax + ay * GW; if (open[k] && d[k]! < 0) add(k, r); } }
+  while (head < tail) { const c = queue[head++]!, v = d[c]! + 1; for (let n = 0; n < 4; n++) { const k = c + AROUND[n]!; if (open[k] && d[k]! < 0) add(k, v); } } // the bank is closed, so a neighbour never wraps round the grid
   return d;
 }
-const zoneFlow = ZONES.map(z => flow(z.x, z.y, z.z));
-/** Team 1 plans on the map turned half way round, so both teams take the same routes from their own side. */
-const seen = (team: 0 | 1, o: { x: number; y: number }) => team ? { x: W - o.x, y: H - o.y } : o;
+const zoneFlow = ZONES.map(z => flow(z.x, z.y));
+/** Team 1 plans on the reflected map, so both teams take the same routes from their own side. */
+const seen = (team: 0 | 1, o: { x: number; y: number }) => team ? { x: W - o.x, y: o.y } : o;
 const zoneWay = (team: 0 | 1, k: number) => zoneFlow[team ? ZONES.length - 1 - k : k]!;
 function follow(u: Unit, f: Int16Array): [number, number] {
-  const at = seen(u.team, u), here = cell(at.x, at.y, u.z), cx = at.x / C | 0, cy = at.y / C | 0, ok = (k: number) => high[here] !== high[here] ? high[k]! - u.z <= 30 : walks(here, k); let best = 1e9, bx = 0, by = 0;
-  for (let ay = -1; ay <= 1; ay++) for (let ax = -1; ax <= 1; ax++) for (const l of [0, N]) { const x = cx + ax, y = cy + ay, k = x + y * GW + l; if (x < 0 || y < 0 || x >= GW || y >= GH || f[k]! < 0 || high[k] !== high[k] || (k !== here && !ok(k))) continue; if (ax && ay && ![cx + ax + cy * GW, cx + y * GW].every(o => ok(o) || ok(o + N))) continue; const v = f[k]! + (ax && ay ? 0.4 : 0); if (v < best) { best = v; bx = (x + 0.5) * C - at.x; by = (y + 0.5) * C - at.y; } }
-  return u.team ? [-bx, -by] : [bx, by];
+  const at = seen(u.team, u); let k = cell(at.x, at.y), v = f[k]! < 0 ? 1e9 : f[k]!;
+  // Look a few cells ahead for a smooth line; a cell that is shut (someone pressed against a stone) looks for any way out.
+  for (let n = 0; n < 3; n++) { let best = v, to = k; for (const a of AROUND) { const o = k + a, w = f[o]!; if (!open[o] || w < 0 || w + (n ? 0 : 0.4) * +(Math.abs(a) !== 1 && Math.abs(a) !== GW) >= best) continue; if (Math.abs(a) !== 1 && Math.abs(a) !== GW && open[k] && !(open[k + (a > 0 ? GW : -GW)] && open[k + a - (a > 0 ? GW : -GW)])) continue; best = w; to = o; } if (to === k) break; k = to; v = f[k]!; }
+  const x = mid(k % GW) - at.x, y = mid(k / GW | 0) - at.y; return [u.team ? -x : x, y];
 }
 
-/** Plays with the same inputs a person has: it aims with error, reacts late and misses parries. */
+/** Plays with the same inputs a person has: it aims with error, reacts late and misses blocks. */
 export class Brain {
-  private zone = -1; private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private combo = false; private chase: Int16Array | null = null; private out = idle(); private parryRoll = false; private guard = 0; private coverRoll = false; private bait = false; private hop = 0; private wavy = 0; private spring = false; private still = 0; private push = 0; private spot = { x: 0, y: 0 }; private mend = -1; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
+  private zone = -1; private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private combo = false; private chase: Int16Array | null = null; private out = idle(); private blockRoll = false; private guard = 0; private coverRoll = false; private bait = false; private hop = 0; private wavy = 0; private spring = false; private still = 0; private push = 0; private spot = { x: 0, y: 0 }; private mend = -1; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
   constructor(skill = 0.5) { this.skill = skill; }
   decide(m: Match, u: Unit): Input {
     const i = this.out = { ...idle(), aim: u.aim, crouch: !this.cover && this.side > 0 && (u.slide > 0 || u.cd.dash > FLOW.dashCd - 0.35) }; if (!u.alive) { this.zone = -1; this.cover = null; return i; } const dt = 1 / 60; if (this.hop > 0) { this.hop -= dt; i.jump = true; } if (this.wavy > 0) { this.wavy--; if (this.wavy === 5) i.jump = true; if (this.wavy === 1) i.dash = true; }
     const D = (o: { x: number; y: number }) => Math.hypot(o.x - u.x, o.y - u.y), foes = m.units.filter(o => o.team !== u.team && o.alive && o.stealth <= 0 && o.safe <= 0 && D(o) < 860 && sees(u, o)), kit = CLASSES[u.cls].kit;
     const foe = foes.sort((a, b) => D(a) + (a.hp + a.sh) * 1.2 - D(b) - (b.hp + b.sh) * 1.2)[0];
     if ((this.think -= dt) <= 0) {
-      this.think = 0.5 + m.rnd() * 0.5; this.side = m.rnd() < 0.3 ? -this.side : this.side; this.err = (m.rnd() + m.rnd() - 1) * (0.26 - this.skill * 0.2); this.parryRoll = m.rnd() < 0.15 + this.skill * 0.45; this.coverRoll = m.rnd() < 0.2 + this.skill * 0.6; this.spring = m.rnd() < 0.15 + this.skill * 0.4; this.bait = this.skill < 0.45 && m.rnd() < 0.8;
-      const need = ZONES.map((z, k) => ({ k, v: D(z) + (m.zones[k]!.owner === u.team ? 1300 : 0) + m.units.filter(o => o !== u && o.team === u.team && o.alive && Math.hypot(o.x - z.x, o.y - z.y) < 200).length * 420 + (this.zone === k ? -250 : 0) })).sort((a, b) => a.v - b.v)[0]!; this.zone = need.k; this.chase = foe ? flow(seen(u.team, foe).x, seen(u.team, foe).y, floorAt(foe.x, foe.y, foe.z)) : null;
+      this.think = 0.5 + m.rnd() * 0.5; this.side = m.rnd() < 0.3 ? -this.side : this.side; this.err = (m.rnd() + m.rnd() - 1) * (0.26 - this.skill * 0.2); this.blockRoll = m.rnd() < 0.15 + this.skill * 0.45; this.coverRoll = m.rnd() < 0.2 + this.skill * 0.6; this.spring = m.rnd() < 0.15 + this.skill * 0.4; this.bait = this.skill < 0.45 && m.rnd() < 0.8;
+      const need = ZONES.map((z, k) => ({ k, v: D(z) + (m.zones[k]!.owner === u.team ? 1300 : 0) + m.units.filter(o => o !== u && o.team === u.team && o.alive && Math.hypot(o.x - z.x, o.y - z.y) < 200).length * 420 + (this.zone === k ? -250 : 0) })).sort((a, b) => a.v - b.v)[0]!; this.zone = need.k; this.chase = foe ? flow(seen(u.team, foe).x, foe.y) : null;
     }
-    const z = ZONES[Math.max(0, this.zone)]!, inZone = D(z) < ZONE_R * 0.7 && holds(u, Math.max(0, this.zone)); let mx = 0, my = 0;
+    const z = ZONES[Math.max(0, this.zone)]!, inZone = D(z) < ZONE_R * 0.7 && holds(u, Math.max(0, this.zone)); let mx = 0, my = 0; const hand = u.team ? -this.side : this.side; // which way to circle, reflected for team 1 like the map
     if (!inZone) [mx, my] = follow(u, zoneWay(u.team, Math.max(0, this.zone)));
     // Dithering on one spot (strafing into a wall, or stepping in and out of cover): give up the strafe and walk on toward the zone for a moment.
-    this.push = Math.max(0, this.push - dt); if (inZone || Math.hypot(u.x - this.spot.x, u.y - this.spot.y) > 40 || u.cast || u.parry > 0 || u.root > 0 || !m.free(u)) { this.spot.x = u.x; this.spot.y = u.y; this.still = 0; } else if ((this.still += dt) > 0.9) { this.still = 0; this.push = 1; this.side = -this.side; }
-    if (!foe) { this.react = 0; const l = Math.hypot(mx, my); if (l > 5) i.aim = Math.atan2(my, mx); else i.aim = u.aim + 0.02 * this.side; i.reload = u.ammo < CLASSES[u.cls].gun.mag * 0.5; const n = l || 1; i.mx = mx / n; i.my = my / n; this.heal(m, u, i); return i; }
+    this.push = Math.max(0, this.push - dt); if (inZone || Math.hypot(u.x - this.spot.x, u.y - this.spot.y) > 40 || u.cast || u.block > 0 || u.root > 0 || !m.free(u)) { this.spot.x = u.x; this.spot.y = u.y; this.still = 0; } else if ((this.still += dt) > 0.9) { this.still = 0; this.push = 1; this.side = -this.side; }
+    if (!foe) { this.react = 0; const l = Math.hypot(mx, my); if (l > 5) i.aim = Math.atan2(my, mx); else i.aim = u.aim + 0.02 * hand; i.reload = u.ammo < CLASSES[u.cls].gun.mag * 0.5; const n = l || 1; i.mx = mx / n; i.my = my / n; this.heal(m, u, i); return i; }
     this.react += dt; const d = D(foe), lead = d / CLASSES[u.cls].gun.speed, to = Math.atan2(foe.y + foe.vy * lead - u.y, foe.x + foe.vx * lead - u.x); i.aim = to + this.err; i.slope = (foe.z + (foe.slide > 0 ? 25 : foe.low ? 34 : 50) + foe.vz * lead * 0.5 - muzzle(u)) / Math.max(50, d) + this.err * 0.25; i.tx = foe.x; i.ty = foe.y; if (u.cast?.slot === 'e' && this.mend >= 0) { const o = m.units[this.mend]!; i.tx = o.x; i.ty = o.y; }
     const weak = u.hp + u.sh < 140, want = u.ultT > 0 ? 40 : { orc: 70, elf: 480, goblin: 360 }[u.cls] + (weak ? 200 : 0), ax = (foe.x - u.x) / (d || 1), ay = (foe.y - u.y) / (d || 1), apart = Math.abs(foe.z - u.z) > 62;
     if (this.push > 0 && !inZone && d > 110) { /* keep to the path */ }
-    else if ((d > want + 60 || (apart && u.cls === 'orc')) && this.chase && (u.cls === 'orc' || !inZone)) { const [a, b] = u.cls === 'orc' ? follow(u, this.chase) : [mx, my]; const l = Math.hypot(a, b) || 1; mx = a / l - ay * this.side * 0.5; my = b / l + ax * this.side * 0.5; }
-    else { const p = d < want - 50 ? -1 : 0; mx = ax * p - ay * this.side; my = ay * p + ax * this.side; }
+    else if ((d > want + 60 || (apart && u.cls === 'orc')) && this.chase && (u.cls === 'orc' || !inZone)) { const [a, b] = u.cls === 'orc' ? follow(u, this.chase) : [mx, my]; const l = Math.hypot(a, b) || 1; mx = a / l - ay * hand * 0.5; my = b / l + ax * hand * 0.5; }
+    else { const p = d < want - 50 ? -1 : 0; mx = ax * p - ay * hand; my = ay * p + ax * hand; }
     // Peel for a teammate with an enemy on top of them: close in enough to step between, people before bots.
     if (this.coverRoll && !weak) { let best = 520, by: Unit | null = null, who: Unit | null = null; for (const a of m.units) if (a !== u && a.team === u.team && a.alive && D(a) < 520) for (const o of foes) { const q = Math.hypot(o.x - a.x, o.y - a.y); if (q > 230 || Math.abs(o.z - a.z) > 62 || Math.abs(a.z - u.z) > 62) continue; const v = D(a) - (a.bot ? 0 : 200); if (v < best) { best = v; by = o; who = a; } }
       if (by && who) { const gx = who.x - u.x, gy = who.y - u.y, g = Math.hypot(gx, gy) || 1; if (g > 105 && sees(u, who)) { mx = gx / g; my = gy / g; } } }
-    // Easy bots fall for a raised parry: they walk up to it and swing.
-    const fooled = this.bait && foe.parry > 0 && !weak; if (fooled && !apart && d < 330 && d > 70) { mx = ax; my = ay; }
+    // Easy bots fall for a raised block: they walk up to it and swing.
+    const fooled = this.bait && foe.block > 0 && !weak; if (fooled && !apart && d < 330 && d > 70) { mx = ax; my = ay; }
     const l = Math.hypot(mx, my) || 1; i.mx = mx / l; i.my = my / l;
     if (this.react < 0.38 - this.skill * 0.2 || !m.free(u)) return i;
     if (this.protect(m, u, i, foes.filter(o => Math.abs(o.z - u.z) < 62), dt)) return i;
-    // Parry what is winding up nearby; heavies are easier to read than lights.
+    // Block what is winding up nearby; heavies are easier to read than lights.
     const threat = m.units.find(o => o.team !== u.team && o.alive && o.stealth <= 0 && o.melee?.phase === 'wind' && D(o) < meleeReach(o, o.melee.kind) + meleeLunge(o, o.melee.kind) + 30 && Math.abs(o.z - u.z) < 62 && Math.abs(turn(o.aim, Math.atan2(u.y - o.y, u.x - o.x))) < 0.7);
-    if (threat && !this.parryRoll && this.spring && !u.air && !u.melee && this.hop <= 0 && threat.melee!.t > MELEE[threat.melee!.kind].wind - 0.13) { this.hop = 0.12; this.spring = false; }
-    if (threat && this.parryRoll && u.stam * PARRY.hp > MELEE[threat.melee!.kind].dmg + 8 && threat.melee!.t > (threat.melee!.kind === 'heavy' ? 0.28 : 0.13)) this.guard = 0.35 + m.rnd() * 0.3;
+    if (threat && !this.blockRoll && this.spring && !u.air && !u.melee && this.hop <= 0 && threat.melee!.t > MELEE[threat.melee!.kind].wind - 0.13) { this.hop = 0.12; this.spring = false; }
+    if (threat && this.blockRoll && u.stam * BLOCK.hp > MELEE[threat.melee!.kind].dmg + 8 && threat.melee!.t > (threat.melee!.kind === 'heavy' ? 0.28 : 0.13)) this.guard = 0.35 + m.rnd() * 0.3;
     // Under fire with shields down, sometimes turn bullets back instead of trading.
     if (this.guard <= 0 && u.stam > 0.7 && !u.cast && !u.melee && u.calm < 0.3 && u.sh < 90 && foe.fireCd > 0 && m.rnd() < 0.012 * this.skill) this.guard = 0.7 + m.rnd() * 0.8;
-    if (this.guard > 0) { this.guard -= dt; i.parry = u.stam > 0.25; i.aim = to; return i; }
-    const guarded = foe.parry > 0;
+    if (this.guard > 0) { this.guard -= dt; i.block = u.stam > 0.25; i.aim = to; return i; }
+    const guarded = foe.block > 0;
     this.wait -= dt;
     if (this.combo && u.melee?.kind === 'light' && u.melee.phase === 'rec' && u.melee.hit.length && u.jab < MELEE.chain - 1) { i.light = true; return i; }
     if (this.melee > 0) { this.melee -= dt; i.melee = true; return i; }
-    if (d < meleeReach(u, 'light') + meleeLunge(u, 'light') * 0.7 && !apart && !u.melee && u.parry <= 0 && this.wait <= (fooled ? 0.35 : 0) && (!guarded || fooled || weakSide(foe, u))) { this.wait = 0.5 + m.rnd() * 0.9; this.melee = m.rnd() < (foe.stun > 0 || foe.root > 0 ? 0.9 : 0.35) ? MELEE.hold + 0.08 : 0.05; this.combo = m.rnd() < 0.15 + this.skill * 0.5; i.melee = true; return i; }
+    if (d < meleeReach(u, 'light') + meleeLunge(u, 'light') * 0.7 && !apart && !u.melee && u.block <= 0 && this.wait <= (fooled ? 0.35 : 0) && (!guarded || fooled || weakSide(foe, u))) { this.wait = 0.5 + m.rnd() * 0.9; this.melee = m.rnd() < (foe.stun > 0 || foe.root > 0 ? 0.9 : 0.35) ? MELEE.hold + 0.08 : 0.05; this.combo = m.rnd() < 0.15 + this.skill * 0.5; i.melee = true; return i; }
     // A Orc dropping low is about to sweep: jump it.
     if (!u.air && this.hop <= 0 && m.rnd() < 0.09 * this.skill && foes.some(o => o.cls === 'orc' && o.cast?.slot === 'e' && o.cast.t > 0.1 && D(o) < SWEEP.r + 50)) this.hop = 0.12;
     // Now and then a hop to spoil someone's aim.
@@ -87,23 +84,23 @@ export class Brain {
     if (!u.cast && !i.q && !i.e && !i.r && !i.c && !(guarded && foe.stam > 0.4 && m.rnd() < 0.4 + this.skill * 0.6) && Math.abs(turn(u.aim, to)) < 0.3 && d < CLASSES[u.cls].gun.range * 0.95) i.fire = true;
     return i;
   }
-  /** Step or dash between a teammate and the swing meant for them, with the parry held up. */
+  /** Step or dash between a teammate and the swing meant for them, with the block held up. */
   private protect(m: Match, u: Unit, i: Input, foes: Unit[], dt: number): boolean {
     const spot = (o: Unit, a: Unit) => { const l = Math.hypot(a.x - o.x, a.y - o.y) || 1, dx = (a.x - o.x) / l, dy = (a.y - o.y) / l, t = Math.max(Math.min(46, l * 0.5), Math.min(l - Math.min(40, l * 0.4), (u.x - o.x) * dx + (u.y - o.y) * dy)), x = o.x + dx * t, y = o.y + dy * t; return { x, y, d: Math.hypot(x - u.x, y - u.y) }; };
     if (!this.cover) {
-      if (!this.coverRoll || u.air || u.stam * PARRY.hp < MELEE.light.dmg + 8 || u.melee || u.rush > 0 || u.root > 0 || u.hp + u.sh < 80) return false;
-      const reach = u.cd.dash <= 0 ? (FLOW.dash + FLOW.dashFlow * u.flow) * 0.2 + PARRY.cover * 0.6 : PARRY.cover * 1.3;
+      if (!this.coverRoll || u.air || u.stam * BLOCK.hp < MELEE.light.dmg + 8 || u.melee || u.rush > 0 || u.root > 0 || u.hp + u.sh < 80) return false;
+      const reach = u.cd.dash <= 0 ? (FLOW.dash + FLOW.dashFlow * u.flow) * 0.2 + BLOCK.cover * 0.6 : BLOCK.cover * 1.3;
       for (const o of foes) {
-        const w = o.melee; if (w?.phase !== 'wind' || w.tgt === undefined || w.tgt === u.id || w.t < 0.24 - this.skill * 0.14) continue; const a = m.units[w.tgt]!; if (!a.alive || a.parry > 0) continue;
-        const s = spot(o, a), left = MELEE[w.kind].wind - w.t; if (s.d > reach || !sees(u, s) || s.d > PARRY.cover * 0.7 + left * 800) continue;
+        const w = o.melee; if (w?.phase !== 'wind' || w.tgt === undefined || w.tgt === u.id || w.t < 0.24 - this.skill * 0.14) continue; const a = m.units[w.tgt]!; if (!a.alive || a.block > 0) continue;
+        const s = spot(o, a), left = MELEE[w.kind].wind - w.t; if (s.d > reach || !sees(u, s) || s.d > BLOCK.cover * 0.7 + left * 800) continue;
         // One rescuer is enough: leave it to a teammate who is already there.
-        if (m.units.some(q => q !== u && q !== a && q.team === u.team && q.alive && q.parry > 0 && Math.hypot(q.x - s.x, q.y - s.y) < PARRY.cover)) continue;
-        this.cover = { by: o.id, ally: a.id, t: 0 }; i.dash = s.d > PARRY.cover * 0.6 && u.cd.dash <= 0; break;
+        if (m.units.some(q => q !== u && q !== a && q.team === u.team && q.alive && q.block > 0 && Math.hypot(q.x - s.x, q.y - s.y) < BLOCK.cover)) continue;
+        this.cover = { by: o.id, ally: a.id, t: 0 }; i.dash = s.d > BLOCK.cover * 0.6 && u.cd.dash <= 0; break;
       }
       if (!this.cover) return false;
     }
     const c = this.cover, o = m.units[c.by]!, a = m.units[c.ally]!; c.t += dt; if (!o.alive || !a.alive || o.stun > 0 || c.t > 0.9 || (o.melee?.phase !== 'wind' && o.melee?.phase !== 'strike')) { this.cover = null; return false; }
-    const s = spot(o, a), go = s.d > 14 ? 1 / s.d : 0; i.mx = (s.x - u.x) * go; i.my = (s.y - u.y) * go; i.aim = Math.atan2(o.y - u.y, o.x - u.x); i.parry = u.stam > 0.12; return true;
+    const s = spot(o, a), go = s.d > 14 ? 1 / s.d : 0; i.mx = (s.x - u.x) * go; i.my = (s.y - u.y) * go; i.aim = Math.atan2(o.y - u.y, o.x - u.x); i.block = u.stam > 0.12; return true;
   }
   private heal(m: Match, u: Unit, i: Input) { if (u.cls !== 'goblin' || u.cd.e > 0 || u.cast || u.res < 45) { if (u.cast) { i.tx = u.cast.tx; i.ty = u.cast.ty; } return; } const o = m.units.filter(q => q.team === u.team && q.alive && q.hp < CLASSES[q.cls].hp * 0.75 && Math.hypot(q.x - u.x, q.y - u.y) < 560 && sees(u, q))[0]; if (o) { this.mend = o.id; i.e = !u.prev.e; i.tx = o.x; i.ty = o.y; } }
 }

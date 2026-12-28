@@ -2,24 +2,40 @@
 // A server can run this file unchanged for online play.
 export type Cls = 'orc' | 'elf' | 'goblin';
 export type Slot = 'q' | 'e' | 'r' | 'c';
-export interface Input { mx: number; my: number; aim: number; tx: number; ty: number; fire: boolean; melee: boolean; light: boolean; parry: boolean; dash: boolean; crouch: boolean; jump: boolean; slope: number; reload: boolean; q: boolean; e: boolean; r: boolean; c: boolean }
-export const idle = (): Input => ({ mx: 0, my: 0, aim: 0, tx: 0, ty: 0, fire: false, melee: false, light: false, parry: false, dash: false, crouch: false, jump: false, slope: 0, reload: false, q: false, e: false, r: false, c: false });
+export interface Input { mx: number; my: number; aim: number; tx: number; ty: number; fire: boolean; melee: boolean; light: boolean; block: boolean; dash: boolean; crouch: boolean; jump: boolean; slope: number; reload: boolean; q: boolean; e: boolean; r: boolean; c: boolean }
+export const idle = (): Input => ({ mx: 0, my: 0, aim: 0, tx: 0, ty: 0, fire: false, melee: false, light: false, block: false, dash: false, crouch: false, jump: false, slope: 0, reload: false, q: false, e: false, r: false, c: false });
 
-export const W = 2800, H = 1800, DT = 1 / 60, R = 24, LIMIT = 80, MATCH = 480, TEAM_SIZE = 5;
-/** `top` is set only on blocks that hold the bridge up; the rest are `TOP` high and can be climbed. */
-export interface Rect { x: number; y: number; w: number; h: number; top?: number }
-/** The bridge: a slab with room to walk underneath, `DECK` high and `SLAB` thick. */
-export const DECK = 180, SLAB = 20, UNDER = DECK - SLAB, BRIDGE: Rect = { x: 960, y: 780, w: 880, h: 240 };
-/** Solid wedges up to the bridge: one at each end, one on each side of the middle. They climb along `axis` in direction `up`. */
-export interface Ramp extends Rect { axis: 'x' | 'y'; up: 1 | -1 }
-export const RAMPS: Ramp[] = [{ x: 480, y: 780, w: 480, h: 240, axis: 'x', up: 1 }, { x: 1840, y: 780, w: 480, h: 240, axis: 'x', up: -1 }, { x: 1320, y: 400, w: 160, h: 380, axis: 'y', up: 1 }, { x: 1320, y: 1020, w: 160, h: 380, axis: 'y', up: -1 }];
-export function rampAt(r: Ramp, x: number, y: number) { const t = Math.max(0, Math.min(1, r.axis === 'x' ? (x - r.x) / r.w : (y - r.y) / r.h)); return (r.up > 0 ? t : 1 - t) * DECK; }
-// Laid out after Blade's Edge Arena: starts in opposite corners, a bridge across the middle, clusters of four climbable pillars beside it and supports under it. The gaps are centered on the bots' grid cells so they can walk through. The other half is this one turned half way round.
-const half: [number, number, number, number, number?][] = [[150, 1400, 200, 45], [420, 1500, 45, 180], ...[[990, 470], [990, 1110]].flatMap(([x, y]) => [[0, 0], [150, 0], [0, 150], [150, 150]].map(([a, b]) => [x! + a!, y! + b!, 70, 70] as [number, number, number, number])), [1110, 865, 70, 70, UNDER]];
-const block = (x: number, y: number, w: number, h: number, top?: number): Rect => top ? { x, y, w, h, top } : { x, y, w, h };
-export const WALLS: Rect[] = [...half.map(([x, y, w, h, t]) => block(x, y, w, h, t)), ...half.map(([x, y, w, h, t]) => block(W - x - w, H - y - h, w, h, t)), { x: 0, y: 0, w: W, h: 40 }, { x: 0, y: H - 40, w: W, h: 40 }, { x: 0, y: 0, w: 40, h: H }, { x: W - 40, y: 0, w: 40, h: H }];
+export const W = 2600, H = 2600, DT = 1 / 60, R = 24, LIMIT = 80, MATCH = 480, TEAM_SIZE = 5;
+/** The arena is round: a grassy bank stands `RIM` from the middle. */
+export const RIM = 1240;
+/** One stone, seen from above as a `w` by `d` box around its middle, turned by `a`, and solid from `lo` to `top`. A lintel has `lo` above the ground. `capped` marks an upright with a lintel on it, so nobody stands on its own top. */
+export interface Stone { kind: 'sarsen' | 'lintel' | 'blue' | 'fallen'; x: number; y: number; w: number; d: number; a: number; lo: number; top: number; capped: boolean }
+// Stonehenge, opened out by about a third so there is room to fight between the stones, and mirrored about its midsummer line (which runs up and down here, with the Heel Stone at the top). The ruin is evened out so both halves match and neither team gets the better side.
+const SARSEN = 780, UPRIGHT = 160, LINTEL = 196;
+/** Everything on the right of the line, or on it. Angles are clockwise from the Heel Stone; the left half is its reflection. */
+export const STONES: Stone[] = (() => {
+  const out: Stone[] = [], put = (kind: Stone['kind'], deg: number, r: number, w: number, d: number, lo: number, top: number, o: { spin?: number; side?: number; capped?: boolean } = {}) => {
+    const t = deg * Math.PI / 180, x = Math.sin(t) * r + Math.cos(t) * (o.side ?? 0), y = -Math.cos(t) * r + Math.sin(t) * (o.side ?? 0), a = t + (o.spin ?? 0) * Math.PI / 180, one = { kind, w, d, lo, top, capped: !!o.capped };
+    out.push({ ...one, x: W / 2 + x, y: H / 2 + y, a }); if (Math.abs(x) > 1) out.push({ ...one, x: W / 2 - x, y: H / 2 + y, a: -a }); };
+  // The outer circle: 30 places, 15 a side. Some still carry lintels, some have fallen and some are gone.
+  const up = [1, 2, 3, 4, 6, 7, 10, 11, 13, 15], beam = [1, 2, 3, 6, 10], at = (k: number) => k * 12 - 6;
+  for (const k of up) put('sarsen', at(k), SARSEN, 84, 50, 0, UPRIGHT, { capped: k === 1 || beam.includes(k) || beam.includes(k - 1) });
+  put('lintel', 0, SARSEN * Math.cos(Math.PI / 30), 168, 56, UPRIGHT, LINTEL); for (const k of beam) put('lintel', k * 12, SARSEN * Math.cos(Math.PI / 30), 168, 56, UPRIGHT, LINTEL);
+  put('fallen', at(5), 860, 150, 74, 0, 44, { spin: 62 }); put('fallen', 93, 760, 150, 72, 0, 46, { spin: 8 }); put('fallen', at(12), 850, 156, 76, 0, 44, { spin: -58 }); put('fallen', at(14), 735, 130, 60, 0, 40, { spin: 34 });
+  // Five trilithons in a horseshoe that opens toward the Heel Stone, the tallest at its closed end.
+  for (const [deg, high] of [[180, 292], [126, 262], [72, 240]] as const) { for (const side of deg === 180 ? [71] : [-71, 71]) put('sarsen', deg, 390, 76, 52, 0, high - 40, { side, capped: true }); put('lintel', deg, 390, 226, 58, high - 40, high); }
+  // Bluestones: a thin ring between the two, and four small ones inside the horseshoe.
+  for (const [deg, top] of [[18, 88], [42, 76], [66, 92], [98, 80], [124, 96], [152, 84]] as const) put('blue', deg, 600, 42, 30, 0, top); put('blue', 104, 262, 32, 26, 0, 82); put('blue', 152, 262, 34, 26, 0, 94);
+  put('fallen', 180, 205, 176, 46, 0, 24); // the Altar Stone, low enough to walk over
+  put('fallen', 0, 960, 60, 170, 0, 40); // the Slaughter Stone
+  put('sarsen', 0, 1130, 72, 60, 0, 188, { spin: 8 }); // the Heel Stone
+  put('blue', 112, 1050, 60, 42, 0, 70); // the two Station Stones that are left
+  return out;
+})();
+/** The nearest point of a stone's outline, seen from above. It is the point itself when that is inside. */
+export function edgeOf(s: Stone, x: number, y: number, m = 0): { x: number; y: number } { const c = Math.cos(s.a), n = Math.sin(s.a), ox = x - s.x, oy = y - s.y, hw = Math.max(0, s.w / 2 - m), hd = Math.max(0, s.d / 2 - m), u = ox * c + oy * n, v = oy * c - ox * n, p = Math.max(-hw, Math.min(hw, u)), q = Math.max(-hd, Math.min(hd, v)); return p === u && q === v ? { x, y } : { x: s.x + p * c - q * n, y: s.y + p * n + q * c }; }
 export const ZONE_R = 120;
-export const ZONES = [{ name: 'A', x: 800, y: 1380, z: 0 }, { name: 'B', x: W / 2, y: H / 2, z: DECK }, { name: 'C', x: W - 800, y: H - 1380, z: 0 }];
+export const ZONES = [{ name: 'A', x: 660, y: 2040, z: 0 }, { name: 'B', x: W / 2, y: H / 2, z: 0 }, { name: 'C', x: W - 660, y: 2040, z: 0 }];
 
 export interface Ability { name: string; text: string; cost: number; cd: number; cast: number }
 export interface ClassDef { name: string; role: string; hp: number; speed: number; resource: 'Rage' | 'Energy' | 'Mana'; gun: { name: string; dmg: number; n: number; cd: number; range: number; speed: number; spread: number; mag: number; reload: number }; kit: Record<Slot, Ability> }
@@ -51,11 +67,13 @@ export const JUMP = { squat: 0.067, full: 560, short: 350, again: 500, gravity: 
 export const WAVE = { height: 40, early: 0.035, drag: 900, to: 230, cd: 1.1, late: 0.18, slide: 430 };
 /** Wall jump: press jump in the air within `near` of a wall. It does not use up the double jump, but the same wall works only once until you land or kick off another. */
 export const KICK = { near: 18, up: 540, out: 380, rim: 62 };
+/** What `kicked` holds after a kick off the bank; anything lower is a stone. */
+const EDGE = 120;
 /** Mantle: jump at a wall whose top is within `reach` of the feet, about head height, and you climb onto it instead of kicking off. The climb takes `time` seconds behind a small shield that soaks `ward` damage and costs nothing if it breaks. */
 export const MANTLE = { reach: 98, time: 0.3, ward: 80, in: 23 };
 /** Tops of the ruins can be stood on. The outer wall cannot be crossed. */
-export const TOP = 150, LEDGE = 26;
-/** Landing a melee parry powers the parrier up: one level for each different person parried while it lasts. */
+export const LEDGE = 26;
+/** Landing a melee block powers the blocker up: one level for each different person blocked while it lasts. */
 export const POWER = { time: 8, max: 3, dmg: 0.15, guard: 0.15, speed: 0.06, size: 0.07 };
 export const level = (u: Unit) => u.pow > 0 ? u.powWho.length : 0;
 export const bulk = (u: Unit) => 1 + POWER.size * level(u);
@@ -65,10 +83,10 @@ export const tall = (u: Unit) => SIZE[u.cls] * (u.slide > 0 ? 50 : u.low ? 68 : 
 /** The shield shrinks as its charge runs down, and covers less for teammates. */
 export const guard = (u: Unit) => u.ward > 0 ? 0.8 : 0.6 + 0.4 * u.stam;
 export const muzzle = (u: Unit) => u.z + SIZE[u.cls] * (u.slide > 0 ? 32 : u.low ? 42 : 57) * bulk(u);
-/** Held parry, run like a Melee shield: it soaks up `hp` points of damage, one for one, and then breaks. Holding it also leaks slowly (`leak` seconds from full to empty). It recharges only while lowered (`refill` seconds from empty).
+/** Held block, run like a Melee shield: it soaks up `hp` points of damage, one for one, and then breaks. Holding it also leaks slowly (`leak` seconds from full to empty). It recharges only while lowered (`refill` seconds from empty).
  *  Breaking means `stun` seconds helpless, taking `hurt` times the damage, and starting again from the `back` share of the charge. `stam` on a unit is the share left, 0 to 1.
- *  It is a full circle that turns bullets and covers teammates within `cover` of a swing's path. `weak` is the half-angle of the weak spot in the back, which only counts for melee aimed at the parrier. */
-export const PARRY = { hp: 300, /** Share of the soaked damage that heals the holder. */ heal: 1, /** How well it works against bullets: this share is soaked and healed, and the rest gets through. Bullets still fly back at full `bounce`. */ bullets: 0.75, leak: 12, min: 0.16, refill: 9, back: 0.5, stun: 3, hurt: 1.5, pop: 430, weak: 40 * Math.PI / 180, cover: 58, again: 0.12, bounce: 0.2, brake: 4500 };
+ *  It is a full circle that turns bullets and covers teammates within `cover` of a swing's path. `weak` is the half-angle of the weak spot in the back, which only counts for melee aimed at the blocker. */
+export const BLOCK = { hp: 300, /** Share of the soaked damage that heals the holder. */ heal: 1, /** How well it works against bullets: this share is soaked and healed, and the rest gets through. Bullets still fly back at full `bounce`. */ bullets: 0.75, leak: 12, min: 0.16, refill: 9, back: 0.5, stun: 3, hurt: 1.5, pop: 430, weak: 40 * Math.PI / 180, cover: 58, again: 0.12, bounce: 0.2, brake: 4500 };
 /** Momentum: builds while running, fills at once on a dash, and lengthens the next dash. */
 export const FLOW = { build: 1.7, fade: 1.1, speed: 0.32, dash: 500, dashFlow: 190, dashCd: 4 };
 /** Air dash: any dash pressed higher than the wavedash's window. A short, level burst for `time` seconds, then back to running speed. It uses the same cooldown as the dash, so there is only one per jump. */
@@ -84,50 +102,40 @@ export interface Unit {
   id: number; team: 0 | 1; cls: Cls; bot: boolean; /** An empty slot: nobody plays it, and it never spawns. */ out: boolean; name: string; x: number; y: number; vx: number; vy: number; aim: number;
   z: number; vz: number; air: boolean; jumps: number; squat: number; land: number; fast: boolean; climb: { z1: number; t: number; x0: number; y0: number; z0: number; x1: number; y1: number } | null; ward: number; wardHp: number; skim: number; wave: number; after: number; dashNext: boolean; kicked: number; tilt: number; broken: number; pow: number; powWho: number[];
   hp: number; sh: number; res: number; ult: number; calm: number; alive: boolean; respawn: number; safe: number;
-  cd: Record<'q' | 'e' | 'r' | 'dash' | 'parry', number>; gcd: number; lock: number;
+  cd: Record<'q' | 'e' | 'r' | 'dash' | 'block', number>; gcd: number; lock: number;
   cast: { slot: Slot; t: number; dur: number; tx: number; ty: number } | null;
   melee: { kind: 'light' | 'heavy'; phase: 'wind' | 'strike' | 'rec'; t: number; hit: number[]; tgt?: number; dir?: number; v?: number; len?: number } | null; hold: number; /** Which quick strike of a chain this is (0 to 2), how long the chain stays open, and a press waiting its turn. */ jab: number; jabT: number; want: number; /** Melee was pressed during a swing and is still held. */ pend: boolean;
-  parry: number; pOn: boolean; pT: number; stam: number; flow: number; low: boolean; slide: number; stun: number; root: number; slow: number; hex: number; stealth: number; trip: number; ultT: number; rush: number; rushDir: number; dashT: number; airT: number;
+  block: number; pOn: boolean; pT: number; stam: number; flow: number; low: boolean; slide: number; stun: number; root: number; slow: number; hex: number; stealth: number; trip: number; ultT: number; rush: number; rushDir: number; dashT: number; airT: number;
   venom: number; venomBy: number; drN: number; drT: number; ammo: number; reload: number; fireCd: number; k: number; d: number; prev: Input;
 }
 export interface Shot { x: number; y: number; z: number; sl: number; vx: number; vy: number; left: number; dmg: number; team: 0 | 1; by: number; kind: 'gun' | 'rime' | 'venom' | 'star'; hit: number[] }
 export interface Field { kind: 'trap' | 'tempest'; x: number; y: number; z: number; r: number; t: number; team: 0 | 1; by: number; arm: number }
 export interface Zone { owner: -1 | 0 | 1; prog: number } // prog runs from -1 (team 0) to 1 (team 1)
-export type Ev = { type: 'shot'; id: number; x: number; y: number; aim: number } | { type: 'dmg'; id: number; by: number; n: number; x: number; y: number; melee: boolean; gun: boolean } | { type: 'heal'; id: number; n: number } | { type: 'absorb'; id: number; n: number } | { type: 'kill'; id: number; by: number; /** Teammates who helped. */ with: number[] } | { type: 'swing'; id: number; heavy: boolean } | { type: 'parried'; id: number; by: number; saved: number; x: number; y: number } | { type: 'deflect'; id: number; x: number; y: number } | { type: 'broken'; id: number } | { type: 'power'; id: number; level: number } | { type: 'jump'; id: number; again: boolean } | { type: 'airdash'; id: number } | { type: 'land'; id: number; v: number } | { type: 'wave'; id: number } | { type: 'mantle'; id: number } | { type: 'wardbroke'; id: number } | { type: 'kick'; id: number; nx: number; ny: number } | { type: 'slide'; id: number } | { type: 'cc'; id: number; kind: string } | { type: 'interrupt'; id: number } | { type: 'cast'; id: number; slot: Slot } | { type: 'sweep'; id: number } | { type: 'slam'; x: number; y: number; z: number; r: number } | { type: 'zone'; i: number; team: 0 | 1 } | { type: 'deny'; id: number; why: string } | { type: 'spawn'; id: number } | { type: 'over' };
+export type Ev = { type: 'shot'; id: number; x: number; y: number; aim: number } | { type: 'dmg'; id: number; by: number; n: number; x: number; y: number; melee: boolean; gun: boolean } | { type: 'heal'; id: number; n: number } | { type: 'absorb'; id: number; n: number } | { type: 'kill'; id: number; by: number; /** Teammates who helped. */ with: number[] } | { type: 'swing'; id: number; heavy: boolean } | { type: 'blocked'; id: number; by: number; saved: number; x: number; y: number } | { type: 'deflect'; id: number; x: number; y: number } | { type: 'broken'; id: number } | { type: 'power'; id: number; level: number } | { type: 'jump'; id: number; again: boolean } | { type: 'airdash'; id: number } | { type: 'land'; id: number; v: number } | { type: 'wave'; id: number } | { type: 'mantle'; id: number } | { type: 'wardbroke'; id: number } | { type: 'kick'; id: number; nx: number; ny: number } | { type: 'slide'; id: number } | { type: 'cc'; id: number; kind: string } | { type: 'interrupt'; id: number } | { type: 'cast'; id: number; slot: Slot } | { type: 'sweep'; id: number } | { type: 'slam'; x: number; y: number; z: number; r: number } | { type: 'zone'; i: number; team: 0 | 1 } | { type: 'deny'; id: number; why: string } | { type: 'spawn'; id: number } | { type: 'over' };
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 export const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
-const INNER = WALLS.length - 4; // the last four walls are the edge of the arena
-/** First distance along a ray that meets a wall, or `max`. `z` is the height it starts from and `sl` how much it climbs per unit. */
+const HALF = STONES.map(s => ({ c: Math.cos(s.a), n: Math.sin(s.a), far: Math.hypot(s.w, s.d) / 2 }));
+/** First distance along a ray that meets a stone or the edge of the arena, or `max`. `z` is the height it starts from and `sl` how much it climbs per unit. */
 export function ray(x: number, y: number, dx: number, dy: number, max: number, pad = 0, z = 0, sl = 0): number {
-  let best = max;
-  /** Where the ray enters and leaves a rectangle seen from above, or null. */
-  const span = (w: Rect): [number, number] | null => { let a = 0, b = best; const x0 = w.x - pad, x1 = w.x + w.w + pad, y0 = w.y - pad, y1 = w.y + w.h + pad;
-    if (Math.abs(dx) < 1e-9) { if (x < x0 || x > x1) return null; } else { const t1 = (x0 - x) / dx, t2 = (x1 - x) / dx; a = Math.max(a, Math.min(t1, t2)); b = Math.min(b, Math.max(t1, t2)); }
-    if (Math.abs(dy) < 1e-9) { if (y < y0 || y > y1) return null; } else { const t1 = (y0 - y) / dy, t2 = (y1 - y) / dy; a = Math.max(a, Math.min(t1, t2)); b = Math.min(b, Math.max(t1, t2)); }
-    return a > b ? null : [a, b]; };
-  for (let n = 0; n < WALLS.length; n++) { const w = WALLS[n]!, q = span(w), top = w.top ?? TOP; if (!q) continue; if (n >= INNER || z + sl * q[0] < top) best = Math.min(best, q[0]); else if (sl < 0 && (top - z) / sl <= q[1]) best = Math.min(best, (top - z) / sl); }
-  const d = span(BRIDGE); if (d) { const lo = UNDER - pad, hi = DECK + pad, at = z + sl * d[0]; if (at > lo && at < hi) best = Math.min(best, d[0]); else { const t = at <= lo ? sl > 0 ? (lo - z) / sl : Infinity : sl < 0 ? (hi - z) / sl : Infinity; if (t <= d[1]) best = Math.min(best, t); } }
-  for (const r of RAMPS) { const q = span(r); if (!q) continue; const over = (t: number) => z + sl * t - rampAt(r, x + dx * t, y + dy * t) - pad * 0.8, a = over(q[0]), b = over(q[1]); if (a < 0) best = Math.min(best, q[0]); else if (b < 0) best = Math.min(best, q[0] + (q[1] - q[0]) * a / (a - b)); }
+  const ex = x - W / 2, ey = y - H / 2, b = ex * dx + ey * dy, c = ex * ex + ey * ey - (RIM - pad) ** 2; let best = c >= 0 ? (b >= 0 ? 0 : max) : Math.min(max, -b + Math.sqrt(b * b - c));
+  for (let k = 0; k < STONES.length; k++) {
+    const s = STONES[k]!, h = HALF[k]!, ox = x - s.x, oy = y - s.y, along = -(ox * dx + oy * dy), far = h.far + pad * 1.5; if (Math.abs(ox * dy - oy * dx) > far || along < -far || along - far > best) continue;
+    let a = 0, e = best; const slab = (o: number, d: number, lo: number, hi: number) => { if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) a = Infinity; return; } const t1 = (lo - o) / d, t2 = (hi - o) / d; a = Math.max(a, Math.min(t1, t2)); e = Math.min(e, Math.max(t1, t2)); }, w = s.w / 2 + pad, d = s.d / 2 + pad;
+    slab(ox * h.c + oy * h.n, dx * h.c + dy * h.n, -w, w); slab(oy * h.c - ox * h.n, dy * h.c - dx * h.n, -d, d); slab(z, sl, s.lo ? s.lo - pad : -1e6, s.lo ? s.top + pad : s.top); if (a <= e) best = a;
+  }
   return best;
 }
-/** True when `from` stands in the weak spot behind a parrying unit. */
-export const weakSide = (o: Unit, from: { x: number; y: number }) => Math.abs(turn(o.aim, Math.atan2(from.y - o.y, from.x - o.x))) > Math.PI - PARRY.weak;
+/** True when `from` stands in the weak spot behind a blocking unit. */
+export const weakSide = (o: Unit, from: { x: number; y: number }) => Math.abs(turn(o.aim, Math.atan2(from.y - o.y, from.x - o.x))) > Math.PI - BLOCK.weak;
 export function sees(a: { x: number; y: number; z?: number }, b: { x: number; y: number; z?: number }) { const d = dist(a, b), z = (a.z ?? 0) + 70; return d < 1 || ray(a.x, a.y, (b.x - a.x) / d, (b.y - a.y) / d, d, 0, z, ((b.z ?? 0) + 60 - z) / d) >= d - 0.01; }
 /** Close enough in height for a swing or a charge to connect. */
 const level2 = (a: Unit, b: Unit) => Math.abs(a.z - b.z) < 62;
-const inside = (r: Rect, x: number, y: number, m = 0) => x > r.x - m && x < r.x + r.w + m && y > r.y - m && y < r.y + r.h + m;
+const inside = (s: Stone, x: number, y: number, m = 0) => { const c = Math.cos(s.a), n = Math.sin(s.a), ox = x - s.x, oy = y - s.y; return Math.abs(ox) < 200 && Math.abs(oy) < 200 && Math.abs(ox * c + oy * n) < s.w / 2 + m && Math.abs(oy * c - ox * n) < s.d / 2 + m; };
 /** Height of what is underfoot, given how high you are now. Reaching the lip of a ledge is enough to step onto it. */
-export function floorAt(x: number, y: number, z: number) {
-  let f = 0; if (z >= TOP - LEDGE) for (let n = 0; n < INNER; n++) if (!WALLS[n]!.top && inside(WALLS[n]!, x, y, 10)) f = TOP;
-  if (z >= DECK - LEDGE && inside(BRIDGE, x, y, 6)) return DECK; for (const r of RAMPS) if (inside(r, x, y, 6)) { const h = rampAt(r, x, y); if (z >= h - LEDGE) f = Math.max(f, h); } return f;
-}
-/** How steeply the floor rises along x and y at a spot. */
-export function slopeAt(x: number, y: number, z: number): [number, number] { const r = RAMPS.find(q => inside(q, x, y) && Math.abs(rampAt(q, x, y) - z) < 40); return !r ? [0, 0] : r.axis === 'x' ? [r.up * DECK / r.w, 0] : [0, r.up * DECK / r.h]; }
-/** The underside of the bridge, for anyone below it. */
-export const roofAt = (x: number, y: number, z: number) => z < UNDER && inside(BRIDGE, x, y, 10) ? UNDER : Infinity;
-/** Ledges that can be climbed, with their heights. */
-const LEDGES = [...WALLS.slice(0, INNER).filter(w => !w.top).map(w => ({ ...w, z: TOP })), { ...BRIDGE, z: DECK }];
+export function floorAt(x: number, y: number, z: number) { let f = 0; for (const s of STONES) if (!s.capped && s.top > f && z >= s.top - LEDGE && inside(s, x, y, 10)) f = s.top; return f; }
+/** The underside of a lintel, for anyone below it. */
+export function roofAt(x: number, y: number, z: number) { let r = Infinity; for (const s of STONES) if (s.lo > z && s.lo < r && inside(s, x, y, 10)) r = s.lo; return r; }
 
 /** Standing in a zone means being on its level, so nobody holds the bridge from underneath. */
 export const inZone = (u: Unit, i: number) => { const z = ZONES[i]!; return dist(u, z) < ZONE_R && u.z > z.z - 60 && u.z < z.z + 170; };
@@ -145,8 +153,8 @@ export class Match {
   /** Leave a slot empty until someone is seated in it. */
   vacate(u: Unit) { u.out = true; u.alive = false; u.bot = true; u.cast = u.melee = u.climb = null; }
   spawn(u: Unit) {
-    const c = CLASSES[u.cls], i = this.units.filter(o => o.team === u.team).indexOf(u), x0 = 300 - i % 3 * 85, y0 = H - 225 + (i / 3 | 0) * 95, x = u.team ? W - x0 : x0, y = u.team ? H - y0 : y0; // the map is turned half way round for team 1, so its line-up is too
-    Object.assign(u, { x, y, vx: 0, vy: 0, aim: Math.atan2(H / 2 - y, W / 2 - x), hp: c.hp, sh: SHIELD, res: u.cls === 'orc' ? 30 : 100, calm: 9, alive: true, respawn: 0, safe: 1.5, cd: { q: 0, e: 0, r: 0, dash: 0, parry: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, jab: 0, jabT: 0, want: 0, pend: false, parry: 0, pOn: false, pT: 9, stam: 1, z: 0, vz: 0, air: false, jumps: 1, squat: 0, land: 0, fast: false, climb: null, ward: 0, wardHp: 0, skim: 0, wave: 0, after: 0, dashNext: false, kicked: -1, tilt: 0, broken: 0, pow: 0, powWho: [], flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, stealth: 0, trip: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, airT: 0, venom: 0, venomBy: -1, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
+    const c = CLASSES[u.cls], i = this.units.filter(o => o.team === u.team).indexOf(u), x0 = 300 + i % 3 * 80, x = u.team ? W - x0 : x0, y = 780 + (i / 3 | 0) * 95 - i % 3 * 40; // team 1 lines up as the reflection of team 0
+    Object.assign(u, { x, y, vx: 0, vy: 0, aim: Math.atan2(H / 2 - y, W / 2 - x), hp: c.hp, sh: SHIELD, res: u.cls === 'orc' ? 30 : 100, calm: 9, alive: true, respawn: 0, safe: 1.5, cd: { q: 0, e: 0, r: 0, dash: 0, block: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, jab: 0, jabT: 0, want: 0, pend: false, block: 0, pOn: false, pT: 9, stam: 1, z: 0, vz: 0, air: false, jumps: 1, squat: 0, land: 0, fast: false, climb: null, ward: 0, wardHp: 0, skim: 0, wave: 0, after: 0, dashNext: false, kicked: -1, tilt: 0, broken: 0, pow: 0, powWho: [], flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, stealth: 0, trip: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, airT: 0, venom: 0, venomBy: -1, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
     this.events.push({ type: 'spawn', id: u.id });
   }
 
@@ -162,15 +170,15 @@ export class Match {
 
   private tick(u: Unit, i: Input) {
     const c = CLASSES[u.cls], down = (v: number) => Math.max(0, v - DT);
-    for (const k of ['q', 'e', 'r', 'dash', 'parry'] as const) u.cd[k] = down(u.cd[k]);
-    for (const k of ['gcd', 'lock', 'stun', 'root', 'slow', 'hex', 'stealth', 'trip', 'ultT', 'fireCd', 'dashT', 'airT', 'parry', 'safe', 'broken', 'pow', 'land', 'skim', 'after', 'ward'] as const) u[k] = down(u[k]);
+    for (const k of ['q', 'e', 'r', 'dash', 'block'] as const) u.cd[k] = down(u.cd[k]);
+    for (const k of ['gcd', 'lock', 'stun', 'root', 'slow', 'hex', 'stealth', 'trip', 'ultT', 'fireCd', 'dashT', 'airT', 'block', 'safe', 'broken', 'pow', 'land', 'skim', 'after', 'ward'] as const) u[k] = down(u[k]);
     if ((u.drT = down(u.drT)) === 0) u.drN = 0; if (u.pow <= 0 && u.powWho.length) u.powWho = [];
     u.calm += DT; if (u.calm > 4.5) { u.sh = Math.min(SHIELD, u.sh + 84 * DT); if (u.calm > 8) u.hp = Math.min(c.hp, u.hp + 12 * DT); }
     u.res = Math.max(0, Math.min(100, u.res + (u.cls === 'orc' ? (u.calm > 5 ? -1.5 : 2) : u.cls === 'elf' ? 12 : 4.5) * DT)); u.ult = Math.min(100, u.ult + 0.85 * DT);
     if (u.venom > 0) { const was = Math.floor(u.venom); u.venom = down(u.venom); if (Math.floor(u.venom) < was) { this.hurt(u, u.venomBy, 7, false, true); if (!u.alive) return; } }
     const free = this.free(u), edge = (k: keyof Input) => !!i[k] && !u.prev[k];
     if (free) u.tilt = Math.max(-1.5, Math.min(1.5, i.slope || 0)); if (free) u.aim += turn(u.aim, i.aim) * (u.melee && u.melee.phase !== 'wind' ? 0.04 : u.cast ? 0.3 : 0.55);
-    if (!free) { u.pOn = false; u.parry = u.airT = 0; u.flow = 0; u.cast = null; u.hold = 0; if (u.melee) u.melee = null; }
+    if (!free) { u.pOn = false; u.block = u.airT = 0; u.flow = 0; u.cast = null; u.hold = 0; if (u.melee) u.melee = null; }
     if (u.climb) { if (free) { this.climb(u); return; } u.climb = null; u.ward = 0; }
     if (free) this.act(u, i, edge);
     this.leap(u, i, free, edge); this.move(u, i, free); this.fall(u);
@@ -179,22 +187,22 @@ export class Match {
 
   private act(u: Unit, i: Input, edge: (k: keyof Input) => boolean) {
     const c = CLASSES[u.cls];
-    // Parry: up for as long as the key is held and the charge lasts, on the ground or in the air.
-    if (i.parry && !u.pOn && !u.melee && !u.rush && u.cd.parry <= 0 && u.stam > 0.08) { u.pOn = true; u.pT = 0; u.cast = null; u.hold = 0; }
-    if (u.pOn) { u.pT += DT; u.stam -= DT / PARRY.leak; if (u.stam <= 0) { this.shatter(u); return; } if (!i.parry && u.pT >= PARRY.min) this.lower(u); else { u.parry = 0.05; u.stealth = 0; } }
-    else u.stam = Math.min(1, u.stam + DT / PARRY.refill);
+    // Block: up for as long as the key is held and the charge lasts, on the ground or in the air.
+    if (i.block && !u.pOn && !u.melee && !u.rush && u.cd.block <= 0 && u.stam > 0.08) { u.pOn = true; u.pT = 0; u.cast = null; u.hold = 0; }
+    if (u.pOn) { u.pT += DT; u.stam -= DT / BLOCK.leak; if (u.stam <= 0) { this.shatter(u); return; } if (!i.block && u.pT >= BLOCK.min) this.lower(u); else { u.block = 0.05; u.stealth = 0; } }
+    else u.stam = Math.min(1, u.stam + DT / BLOCK.refill);
     // In a jump, a dash only works right as the feet leave the ground (or just before landing), which makes it a wavedash. Higher up it is an air dash. Too early in the squat does nothing.
     const go = edge('dash') || (u.dashNext && u.air), up = u.air ? u.z - floorAt(u.x, u.y, u.z) : 0; if (u.air || !u.squat) u.dashNext = false;
     if (go && u.squat > 0) u.dashNext = u.dashNext || u.squat <= WAVE.early;
     else if (go && !u.rush) { if (u.cd.dash > 0) this.deny(u, 'Dash not ready'); else if (u.root > 0) this.deny(u, 'Rooted'); else if (!u.melee) { const l = Math.hypot(i.mx, i.my), dx = l ? i.mx / l : Math.cos(u.aim), dy = l ? i.my / l : Math.sin(u.aim); u.cast = null; if (up >= WAVE.height) { const v = Math.max(AIRDASH.speed, Math.hypot(u.vx, u.vy)); u.vx = dx * v; u.vy = dy * v; u.vz = 0; u.fast = false; u.airT = AIRDASH.time; u.cd.dash = AIRDASH.cd; this.events.push({ type: 'airdash', id: u.id }); return; } const v = FLOW.dash + FLOW.dashFlow * u.flow; u.vx = dx * v; u.vy = dy * v; u.dashT = 0.2; u.flow = 1; u.cd.dash = FLOW.dashCd; u.cast = null; if (u.air) { u.fast = false; u.vz = -Math.max(300, up / 0.06); u.skim = 0.2; } } }
     // Melee: tap for light, hold for heavy. The light key strikes at once, and again for as long as it is held.
     u.jabT = Math.max(0, u.jabT - DT); u.want = Math.max(0, u.want - DT); if (edge('light') || (u.melee?.kind === 'light' && !i.melee && u.prev.melee)) u.want = MELEE.early; u.pend = i.melee && (u.pend || (!!u.melee && edge('melee')));
-    if (!u.melee && u.parry <= 0 && !u.rush) {
+    if (!u.melee && u.block <= 0 && !u.rush) {
       if ((u.want > 0 || i.light) && !u.hold) { u.cast = null; this.swing(u, 'light'); }
       else if (i.melee && (u.hold > 0 || u.pend || edge('melee'))) { u.pend = false; u.hold += DT; u.cast = null; if (u.hold >= MELEE.hold) this.swing(u, 'heavy'); }
       else if (u.hold > 0) this.swing(u, 'light');
     }
-    const busy = !!u.melee || u.parry > 0 || u.rush > 0 || u.hold > 0;
+    const busy = !!u.melee || u.block > 0 || u.rush > 0 || u.hold > 0;
     if (!busy) for (const s of ['q', 'e', 'r', 'c'] as const) if (edge(s)) { this.begin(u, s, i); break; }
     if (u.cast) { u.cast.t += DT; u.cast.tx = i.tx; u.cast.ty = i.ty; if (u.cast.t >= u.cast.dur) { const k = u.cast; u.cast = null; this.resolve(u, k.slot, k.tx, k.ty); } }
     // Gun
@@ -211,10 +219,10 @@ export class Match {
   private mend(u: Unit, n: number) { const h = Math.min(n, CLASSES[u.cls].hp - u.hp); this.give(u, h, n - h); }
   private give(u: Unit, hp: number, sh: number) { const h = Math.max(0, Math.min(hp, CLASSES[u.cls].hp - u.hp)), s = Math.max(0, Math.min(sh, SHIELD - u.sh)); u.hp += h; u.sh += s; if (h + s >= 0.5) this.events.push({ type: 'absorb', id: u.id, n: Math.round(h + s) }); }
   /** The shield takes this much damage in place of whoever is behind it. Returns false if that was the end of it. */
-  private soak(u: Unit, n: number) { if (u.ward <= 0) { this.mend(u, Math.min(n, u.stam * PARRY.hp) * PARRY.heal); u.stam -= n / PARRY.hp; return u.stam > 0; } this.mend(u, Math.min(n, u.wardHp) * PARRY.heal); u.wardHp -= n; if (u.wardHp > 0) return true; u.ward = u.parry = 0; this.events.push({ type: 'wardbroke', id: u.id }); return false; }
-  private lower(u: Unit) { u.pOn = false; u.parry = 0; u.pT = 0; u.cd.parry = PARRY.again; }
+  private soak(u: Unit, n: number) { if (u.ward <= 0) { this.mend(u, Math.min(n, u.stam * BLOCK.hp) * BLOCK.heal); u.stam -= n / BLOCK.hp; return u.stam > 0; } this.mend(u, Math.min(n, u.wardHp) * BLOCK.heal); u.wardHp -= n; if (u.wardHp > 0) return true; u.ward = u.block = 0; this.events.push({ type: 'wardbroke', id: u.id }); return false; }
+  private lower(u: Unit) { u.pOn = false; u.block = 0; u.pT = 0; u.cd.block = BLOCK.again; }
   /** The shield is gone: thrown up, helpless, and easier to hurt until it wears off. */
-  private shatter(u: Unit) { this.lower(u); u.stam = PARRY.back; u.stun = u.broken = PARRY.stun; u.cast = null; u.melee = null; u.hold = 0; u.slide = 0; u.vx *= 0.2; u.vy *= 0.2; u.vz = PARRY.pop; u.air = true; u.fast = false; this.events.push({ type: 'broken', id: u.id }); }
+  private shatter(u: Unit) { this.lower(u); u.stam = BLOCK.back; u.stun = u.broken = BLOCK.stun; u.cast = null; u.melee = null; u.hold = 0; u.slide = 0; u.vx *= 0.2; u.vy *= 0.2; u.vz = BLOCK.pop; u.air = true; u.fast = false; this.events.push({ type: 'broken', id: u.id }); }
 
   private leap(u: Unit, i: Input, free: boolean, edge: (k: keyof Input) => boolean) {
     const can = free && u.root <= 0 && u.rush <= 0 && !u.melee, up = (v: number, again: boolean) => { u.vz = v; u.air = true; u.fast = false; u.slide = u.airT = 0; this.events.push({ type: 'jump', id: u.id, again }); };
@@ -227,19 +235,19 @@ export class Match {
   /** Start climbing if a wall top is near enough to grab. Holding away from the wall means a kick is wanted. */
   private mantle(u: Unit, i: Input) {
     const l = Math.hypot(i.mx, i.my) || 1;
-    for (const w of LEDGES) { if (u.z >= w.z || w.z - u.z > MANTLE.reach * bulk(u)) continue; const ox = u.x - Math.max(w.x, Math.min(u.x, w.x + w.w)), oy = u.y - Math.max(w.y, Math.min(u.y, w.y + w.h)), d = Math.hypot(ox, oy); if (d < 0.001 || d > R + KICK.near || (i.mx * ox + i.my * oy) / l / d > 0.3) continue;
-      const x1 = Math.max(w.x + MANTLE.in, Math.min(u.x, w.x + w.w - MANTLE.in)), y1 = Math.max(w.y + MANTLE.in, Math.min(u.y, w.y + w.h - MANTLE.in)); u.climb = { t: 0, x0: u.x, y0: u.y, z0: u.z, z1: w.z, x1, y1 }; u.ward = MANTLE.time; u.wardHp = MANTLE.ward; u.parry = 0.05; u.cast = null; u.hold = 0; u.vx = u.vy = u.vz = 0; u.fast = false; u.skim = u.airT = 0; this.events.push({ type: 'mantle', id: u.id }); return true; }
+    for (const w of STONES) { if (w.capped || u.z >= w.top || w.top - u.z > MANTLE.reach * bulk(u)) continue; const e = edgeOf(w, u.x, u.y), ox = u.x - e.x, oy = u.y - e.y, d = Math.hypot(ox, oy); if (d < 0.001 || d > R + KICK.near || (i.mx * ox + i.my * oy) / l / d > 0.3) continue;
+      const { x: x1, y: y1 } = edgeOf(w, u.x, u.y, MANTLE.in); u.climb = { t: 0, x0: u.x, y0: u.y, z0: u.z, z1: w.top, x1, y1 }; u.ward = MANTLE.time; u.wardHp = MANTLE.ward; u.block = 0.05; u.cast = null; u.hold = 0; u.vx = u.vy = u.vz = 0; u.fast = false; u.skim = u.airT = 0; this.events.push({ type: 'mantle', id: u.id }); return true; }
     return false;
   }
   /** Up first, then over the edge. */
   private climb(u: Unit) {
-    const c = u.climb!, ease = (v: number) => { const q = Math.max(0, Math.min(1, v)); return q * q * (3 - 2 * q); }; c.t += DT; const q = c.t / MANTLE.time, a = ease(q / 0.75), b = ease((q - 0.45) / 0.55); u.x = c.x0 + (c.x1 - c.x0) * b; u.y = c.y0 + (c.y1 - c.y0) * b; u.z = c.z0 + (c.z1 - c.z0) * a; u.vx = u.vy = u.vz = 0; u.parry = u.ward > 0 ? 0.05 : 0;
-    if (q >= 0.999) { u.climb = null; u.z = c.z1; u.air = false; u.jumps = 1; u.kicked = -1; u.land = 0.12; u.ward = u.parry = 0; this.events.push({ type: 'land', id: u.id, v: 200 }); }
+    const c = u.climb!, ease = (v: number) => { const q = Math.max(0, Math.min(1, v)); return q * q * (3 - 2 * q); }; c.t += DT; const q = c.t / MANTLE.time, a = ease(q / 0.75), b = ease((q - 0.45) / 0.55); u.x = c.x0 + (c.x1 - c.x0) * b; u.y = c.y0 + (c.y1 - c.y0) * b; u.z = c.z0 + (c.z1 - c.z0) * a; u.vx = u.vy = u.vz = 0; u.block = u.ward > 0 ? 0.05 : 0;
+    if (q >= 0.999) { u.climb = null; u.z = c.z1; u.air = false; u.jumps = 1; u.kicked = -1; u.land = 0.12; u.ward = u.block = 0; this.events.push({ type: 'land', id: u.id, v: 200 }); }
   }
   /** Kick off a wall within reach, keeping any speed along it. */
   private kick(u: Unit, i: Input) {
-    let best = R + KICK.near, id = -1, nx = 0, ny = 0; for (const [n, w] of WALLS.entries()) { if (n === u.kicked || u.z >= (n < INNER ? (w.top ?? TOP) - LEDGE : KICK.rim)) continue; const ox = u.x - Math.max(w.x, Math.min(u.x, w.x + w.w)), oy = u.y - Math.max(w.y, Math.min(u.y, w.y + w.h)), d = Math.hypot(ox, oy); if (d > 0.001 && d < best) { best = d; id = n; nx = ox / d; ny = oy / d; } }
-    RAMPS.forEach((r, n) => { const x = Math.max(r.x, Math.min(u.x, r.x + r.w)), y = Math.max(r.y, Math.min(u.y, r.y + r.h)), d = Math.hypot(u.x - x, u.y - y); if (100 + n !== u.kicked && u.z < rampAt(r, x, y) - LEDGE && d > 0.001 && d < best) { best = d; id = 100 + n; nx = (u.x - x) / d; ny = (u.y - y) / d; } });
+    let best = R + KICK.near, id = -1, nx = 0, ny = 0; for (const [n, w] of STONES.entries()) { if (n === u.kicked || u.z >= w.top - LEDGE || u.z + tall(u) < w.lo) continue; const e = edgeOf(w, u.x, u.y), ox = u.x - e.x, oy = u.y - e.y, d = Math.hypot(ox, oy); if (d > 0.001 && d < best) { best = d; id = n; nx = ox / d; ny = oy / d; } }
+    { const ox = W / 2 - u.x, oy = H / 2 - u.y, r = Math.hypot(ox, oy), d = RIM - r; if (u.kicked !== EDGE && u.z < KICK.rim && d < best) { id = EDGE; nx = ox / r; ny = oy / r; } }
     if (id < 0) return false; const l = Math.hypot(i.mx, i.my), t = u.vx * -ny + u.vy * nx + (l > 0.1 ? (i.mx * -ny + i.my * nx) / l * 90 : 0); u.vx = nx * KICK.out - ny * t; u.vy = ny * KICK.out + nx * t; u.vz = KICK.up; u.fast = false; u.skim = u.airT = 0; u.kicked = id; this.events.push({ type: 'kick', id: u.id, nx, ny }); return true;
   }
   private fall(u: Unit) {
@@ -299,7 +307,7 @@ export class Match {
 
   private hurt(o: Unit, by: number, n: number, melee: boolean, tick = false, gun = false) {
     if (!o.alive || o.safe > 0) return; const s = this.units[by]!;
-    if (s.team !== o.team) n *= 1 + POWER.dmg * level(s); n *= 1 - POWER.guard * level(o); if (o.broken > 0) n *= PARRY.hurt; if (o.ultT > 0) n *= 0.65; if (s.ultT > 0 && !melee) n *= 1.1;
+    if (s.team !== o.team) n *= 1 + POWER.dmg * level(s); n *= 1 - POWER.guard * level(o); if (o.broken > 0) n *= BLOCK.hurt; if (o.ultT > 0) n *= 0.65; if (s.ultT > 0 && !melee) n *= 1.1;
     o.calm = 0; o.stealth = 0; o.hex = 0; const a = Math.min(o.sh, n); o.sh -= a; o.hp -= n - a;
     if (s.team !== o.team) { (this.harm[o.id] ??= [])[by] = this.time; s.ult = Math.min(100, s.ult + n * 0.045); if (s.cls === 'orc') s.res = Math.min(100, s.res + n * 0.22); } if (o.cls === 'orc') o.res = Math.min(100, o.res + n * 0.16);
     if (melee && o.cast) { o.cast = null; o.lock = 2; this.events.push({ type: 'interrupt', id: o.id }); }
@@ -329,15 +337,15 @@ export class Match {
   /** Who stops this swing before it lands on `o`: a teammate whose raised shield is in the way, whichever way they face, or `o` unless struck in the back. */
   private blocker(u: Unit, o: Unit): Unit | null {
     const l = dist(o, u) || 1, dx = (o.x - u.x) / l, dy = (o.y - u.y) / l; let first: Unit | null = null, at = l;
-    for (const p of this.units) { if (p === o || p.team !== o.team || !p.alive || p.parry <= 0 || p.safe > 0 || !level2(u, p)) continue; const x = p.x - u.x, y = p.y - u.y, t = x * dx + y * dy; if (t > 0 && t < at && Math.abs(x * dy - y * dx) < PARRY.cover * guard(p) && sees(u, p)) { first = p; at = t; } }
-    return first ?? (o.parry > 0 && o.safe <= 0 && (o.ward > 0 || !weakSide(o, u)) ? o : null);
+    for (const p of this.units) { if (p === o || p.team !== o.team || !p.alive || p.block <= 0 || p.safe > 0 || !level2(u, p)) continue; const x = p.x - u.x, y = p.y - u.y, t = x * dx + y * dy; if (t > 0 && t < at && Math.abs(x * dy - y * dx) < BLOCK.cover * guard(p) && sees(u, p)) { first = p; at = t; } }
+    return first ?? (o.block > 0 && o.safe <= 0 && (o.ward > 0 || !weakSide(o, u)) ? o : null);
   }
   private strike(u: Unit) {
     const m = u.melee!, d = MELEE[m.kind], ult = u.ultT > 0, reach = meleeReach(u, m.kind) + R * 0.5, dir = m.dir ?? u.aim;
     const near = this.units.filter(o => o.team !== u.team && o.alive && !m.hit.includes(o.id) && dist(o, u) <= reach && level2(u, o) && sees(u, o) && (ult || dist(o, u) < 30 || Math.abs(turn(dir, Math.atan2(o.y - u.y, o.x - u.x))) <= d.arc));
-    // Settle every parry before any damage. The lunge itself also stops on a shield standing in front of its target.
+    // Settle every block before any damage. The lunge itself also stops on a shield standing in front of its target.
     const tgt = m.tgt === undefined ? null : this.units[m.tgt]!, aimed = tgt?.alive && !m.hit.includes(tgt.id) && !near.includes(tgt) ? this.blocker(u, tgt) : null;
-    const by = (aimed && aimed !== tgt && dist(aimed, u) <= reach ? aimed : null) ?? near.map(o => this.blocker(u, o)).find(p => p); if (by) { this.parried(u, by); return; }
+    const by = (aimed && aimed !== tgt && dist(aimed, u) <= reach ? aimed : null) ?? near.map(o => this.blocker(u, o)).find(p => p); if (by) { this.blocked(u, by); return; }
     for (const o of near) {
       m.hit.push(o.id); const back = m.kind === 'heavy' ? 420 : 150, a = Math.atan2(o.y - u.y, o.x - u.x), hid = u.stealth > 0; o.vx += Math.cos(a) * back; o.vy += Math.sin(a) * back; this.hurt(o, u.id, d.dmg * (hid ? 1.6 : 1) * (ult ? 1.5 : 1), true);
     }
@@ -345,8 +353,8 @@ export class Match {
     if (m.t >= (m.len ?? 0.08)) { m.phase = 'rec'; m.t = 0; m.v = 0; u.vx *= 0.35; u.vy *= 0.35; u.stealth = 0; }
   }
   /** A swing that meets a shield bounces off. It costs the shield charge, and powers up whoever held it. */
-  private parried(u: Unit, o: Unit) {
-    const m = u.melee!, t = m.tgt, a = Math.atan2(u.y - o.y, u.x - o.x); const held = this.soak(o, MELEE[m.kind].dmg * (u.stealth > 0 ? 1.6 : 1) * (u.ultT > 0 ? 1.5 : 1) * (1 + POWER.dmg * level(u))); this.events.push({ type: 'parried', id: u.id, by: o.id, saved: t === undefined || t === o.id ? -1 : t, x: (u.x + o.x) / 2, y: (u.y + o.y) / 2 });
+  private blocked(u: Unit, o: Unit) {
+    const m = u.melee!, t = m.tgt, a = Math.atan2(u.y - o.y, u.x - o.x); const held = this.soak(o, MELEE[m.kind].dmg * (u.stealth > 0 ? 1.6 : 1) * (u.ultT > 0 ? 1.5 : 1) * (1 + POWER.dmg * level(u))); this.events.push({ type: 'blocked', id: u.id, by: o.id, saved: t === undefined || t === o.id ? -1 : t, x: (u.x + o.x) / 2, y: (u.y + o.y) / 2 });
     m.phase = 'rec'; m.t = 0; m.v = 0; u.stealth = 0; u.vx = Math.cos(a) * 300; u.vy = Math.sin(a) * 300; o.vx -= Math.cos(a) * 110; o.vy -= Math.sin(a) * 110; if (!held) return;
     o.ult = Math.min(100, o.ult + 5); if (!o.powWho.includes(u.id) && o.powWho.length < POWER.max) o.powWho.push(u.id); o.pow = POWER.time; this.events.push({ type: 'power', id: o.id, level: o.powWho.length });
   }
@@ -354,10 +362,10 @@ export class Match {
   private move(u: Unit, i: Input, free: boolean) {
     const c = CLASSES[u.cls], l = Math.hypot(i.mx, i.my), dx = l > 0.1 ? i.mx / l : 0, dy = l > 0.1 ? i.my / l : 0;
     const pace = Math.hypot(u.vx, u.vy); u.low = i.crouch && free && !u.air && !u.squat && u.root <= 0 && u.rush <= 0;
-    if (u.wave > 0 && (!free || u.air || u.squat > 0 || u.parry > 0 || pace < WAVE.to)) u.wave = 0; if (u.wave > 0) u.after = WAVE.late; else if (!free || u.air || u.squat > 0 || u.parry > 0) u.after = 0;
+    if (u.wave > 0 && (!free || u.air || u.squat > 0 || u.block > 0 || pace < WAVE.to)) u.wave = 0; if (u.wave > 0) u.after = WAVE.late; else if (!free || u.air || u.squat > 0 || u.block > 0) u.after = 0;
     const on = u.after > 0 && u.low && u.slide <= 0 && !u.melee && pace > 60; if (on) { const k = Math.max(1, WAVE.slide / pace); u.vx *= k; u.vy *= k; u.slide = DT; u.wave = u.after = 0; this.events.push({ type: 'slide', id: u.id }); }
-    else if (u.slide > 0 && (!u.low || u.parry > 0 || pace < SLIDE.to)) u.slide = 0;
-    else if (u.slide <= 0 && u.low && u.parry <= 0 && !u.melee && pace > SLIDE.from && u.dashT <= 0.1 && !u.squat && (u.land > 0 || u.cd.dash > FLOW.dashCd - SLIDE.late)) { u.slide = DT; u.wave = 0; this.events.push({ type: 'slide', id: u.id }); }
+    else if (u.slide > 0 && (!u.low || u.block > 0 || pace < SLIDE.to)) u.slide = 0;
+    else if (u.slide <= 0 && u.low && u.block <= 0 && !u.melee && pace > SLIDE.from && u.dashT <= 0.1 && !u.squat && (u.land > 0 || u.cd.dash > FLOW.dashCd - SLIDE.late)) { u.slide = DT; u.wave = 0; this.events.push({ type: 'slide', id: u.id }); }
     if (u.rush > 0) {
       u.rush -= DT; u.vx = Math.cos(u.rushDir) * 860; u.vy = Math.sin(u.rushDir) * 860; if (u.rush <= 0) { u.rush = 0; u.vx *= 0.3; u.vy *= 0.3; }
       const o = this.units.find(q => q.team !== u.team && q.alive && dist(q, u) < R * 2 + 14 && level2(q, u)); if (o && u.rush > 0) { u.rush = 0; u.vx *= 0.1; u.vy *= 0.1; this.hurt(o, u.id, 28, false); if (o.alive) this.cc(o, 'root', 1.2); }
@@ -370,21 +378,19 @@ export class Match {
     else {
       let sp = free && u.root <= 0 && l > 0.1 ? c.speed : 0; const along = dx * Math.cos(u.aim) + dy * Math.sin(u.aim);
       sp *= 0.84 + 0.16 * along; // walking backwards is slower
-      if (u.low) sp *= SLIDE.walk; const running = free && !u.low && sp > 0 && along > -0.3 && !u.cast && !u.melee && u.parry <= 0 && u.slow <= 0; u.flow = running ? Math.min(1, u.flow + DT / FLOW.build) : Math.max(0, u.flow - DT * FLOW.fade); if (u.fireCd > 0) u.flow = Math.max(0, u.flow - DT * 0.9); sp *= 1 + FLOW.speed * u.flow;
-      if (u.slow > 0) sp *= 0.5; if (u.cast) sp *= 0.35; if (u.parry > 0) sp *= 0.5; if (u.melee) sp *= u.melee.kind === 'heavy' ? 0.35 : 0.7; if (u.stealth > 0) sp *= 1.2; sp *= 1 + POWER.speed * level(u); if (u.ultT > 0) sp *= 1.25; if (u.fireCd > 0 && c.gun.cd < 0.2) sp *= 0.85;
-      const v = Math.hypot(u.vx, u.vy), // A raised parry plants the feet: the dash stops where it ends, or early if you pull back against it.
-        rate = u.parry > 0 && v > sp + 30 && (u.dashT <= 0 || dx * u.vx + dy * u.vy < -0.3 * v) ? PARRY.brake : u.dashT > 0 ? 300 : v > sp + 30 ? (sp && u.flow > 0.3 ? 900 : 2000) : sp ? 1250 : 1500, tx = dx * sp, ty = dy * sp, ex = tx - u.vx, ey = ty - u.vy, e = Math.hypot(ex, ey), k = Math.min(1, rate * DT / (e || 1)); u.vx += ex * k; u.vy += ey * k;
+      if (u.low) sp *= SLIDE.walk; const running = free && !u.low && sp > 0 && along > -0.3 && !u.cast && !u.melee && u.block <= 0 && u.slow <= 0; u.flow = running ? Math.min(1, u.flow + DT / FLOW.build) : Math.max(0, u.flow - DT * FLOW.fade); if (u.fireCd > 0) u.flow = Math.max(0, u.flow - DT * 0.9); sp *= 1 + FLOW.speed * u.flow;
+      if (u.slow > 0) sp *= 0.5; if (u.cast) sp *= 0.35; if (u.block > 0) sp *= 0.5; if (u.melee) sp *= u.melee.kind === 'heavy' ? 0.35 : 0.7; if (u.stealth > 0) sp *= 1.2; sp *= 1 + POWER.speed * level(u); if (u.ultT > 0) sp *= 1.25; if (u.fireCd > 0 && c.gun.cd < 0.2) sp *= 0.85;
+      const v = Math.hypot(u.vx, u.vy), // A raised block plants the feet: the dash stops where it ends, or early if you pull back against it.
+        rate = u.block > 0 && v > sp + 30 && (u.dashT <= 0 || dx * u.vx + dy * u.vy < -0.3 * v) ? BLOCK.brake : u.dashT > 0 ? 300 : v > sp + 30 ? (sp && u.flow > 0.3 ? 900 : 2000) : sp ? 1250 : 1500, tx = dx * sp, ty = dy * sp, ex = tx - u.vx, ey = ty - u.vy, e = Math.hypot(ex, ey), k = Math.min(1, rate * DT / (e || 1)); u.vx += ex * k; u.vy += ey * k;
     }
     u.x += u.vx * DT; u.y += u.vy * DT;
     for (const o of this.units) if (o !== u && o.alive && Math.abs(o.z - u.z) < 90) { const d = dist(o, u) || 1, g = R * 2 - 6 - d; if (g > 0) { u.x += (u.x - o.x) / d * g * 0.3; u.y += (u.y - o.y) / d * g * 0.3; } }
-    for (const [n, w] of WALLS.entries()) { if (n < INNER && u.z >= (w.top ?? TOP) - LEDGE) continue; const nx = Math.max(w.x, Math.min(u.x, w.x + w.w)), ny = Math.max(w.y, Math.min(u.y, w.y + w.h)), ox = u.x - nx, oy = u.y - ny, d = Math.hypot(ox, oy);
-      if (d >= R) continue; if (d > 0.001) { u.x = nx + ox / d * R; u.y = ny + oy / d * R; const vn = (u.vx * ox + u.vy * oy) / d; if (vn < 0) { u.vx -= vn * ox / d; u.vy -= vn * oy / d; if (u.rush > 0 && vn < -500) u.rush = 0; } }
-      else { const s = [u.x - w.x, w.x + w.w - u.x, u.y - w.y, w.y + w.h - u.y], m = s.indexOf(Math.min(...s)); if (m === 0) u.x = w.x - R; else if (m === 1) u.x = w.x + w.w + R; else if (m === 2) u.y = w.y - R; else u.y = w.y + w.h + R; } }
-    // Ramp sides are walls as high as the ramp is there; the bridge is a wall only to someone whose body is level with the slab.
-    const out = (r: Rect, x: number, y: number) => { const ox = u.x - x, oy = u.y - y, d = Math.hypot(ox, oy); if (d >= R) return; if (d > 0.001) { u.x = x + ox / d * R; u.y = y + oy / d * R; const vn = (u.vx * ox + u.vy * oy) / d; if (vn < 0) { u.vx -= vn * ox / d; u.vy -= vn * oy / d; if (u.rush > 0 && vn < -500) u.rush = 0; } } };
-    for (const r of RAMPS) { const x = Math.max(r.x, Math.min(u.x, r.x + r.w)), y = Math.max(r.y, Math.min(u.y, r.y + r.h)), h = rampAt(r, x, y); if (u.z >= h - LEDGE) continue; if (x === u.x && y === u.y) u.z = h; else out(r, x, y); }
-    if (u.z < DECK - LEDGE && u.z + tall(u) > UNDER + 1) { const b = BRIDGE, x = Math.max(b.x, Math.min(u.x, b.x + b.w)), y = Math.max(b.y, Math.min(u.y, b.y + b.h)); if (x === u.x && y === u.y) { u.z = Math.max(0, UNDER - tall(u)); u.vz = Math.min(0, u.vz); } else out(b, x, y); }
-    u.x = Math.max(40 + R, Math.min(W - 40 - R, u.x)); u.y = Math.max(40 + R, Math.min(H - 40 - R, u.y));
+    const stop = (nx: number, ny: number) => { const vn = u.vx * nx + u.vy * ny; if (vn < 0) { u.vx -= vn * nx; u.vy -= vn * ny; if (u.rush > 0 && vn < -500) u.rush = 0; } };
+    // A stone is a wall only to someone whose body is level with it, so people walk under lintels and along the tops.
+    for (const w of STONES) { if (u.z >= w.top - LEDGE || (w.lo && u.z + tall(u) <= w.lo + 1) || Math.abs(u.x - w.x) > 160 || Math.abs(u.y - w.y) > 160) continue; const e = edgeOf(w, u.x, u.y), ox = u.x - e.x, oy = u.y - e.y, d = Math.hypot(ox, oy); if (d >= R) continue;
+      if (d > 0.001) { u.x = e.x + ox / d * R; u.y = e.y + oy / d * R; stop(ox / d, oy / d); } else if (w.lo && u.z < w.lo) { u.z = Math.max(0, w.lo - tall(u)); u.vz = Math.min(0, u.vz); }
+      else { const c = Math.cos(w.a), n = Math.sin(w.a), p = (u.x - w.x) * c + (u.y - w.y) * n, q = (u.y - w.y) * c - (u.x - w.x) * n, gx = w.w / 2 - Math.abs(p), gy = w.d / 2 - Math.abs(q), P = gx < gy ? (p < 0 ? -1 : 1) * (w.w / 2 + R) : p, Q = gx < gy ? q : (q < 0 ? -1 : 1) * (w.d / 2 + R); u.x = w.x + P * c - Q * n; u.y = w.y + P * n + Q * c; } }
+    const ox = W / 2 - u.x, oy = H / 2 - u.y, r = Math.hypot(ox, oy); if (r > RIM - R) { u.x = W / 2 - ox / r * (RIM - R); u.y = H / 2 - oy / r * (RIM - R); stop(ox / r, oy / r); }
   }
 
   private stepShots() {
@@ -393,8 +399,8 @@ export class Match {
       const hits = this.units.filter(o => o.alive && o.team !== s.team && !s.hit.includes(o.id)).map(o => { const t = Math.max(0, Math.min(wall, (o.x - s.x) * dx + (o.y - s.y) * dy)); const z = s.z + s.sl * t; return { o, t, d: Math.hypot(s.x + dx * t - o.x, s.y + dy * t - o.y), in: z > o.z - 6 - size && z < o.z + tall(o) + 6 + size }; }).filter(h => h.in && h.d < R * bulk(h.o) + size).sort((a, b) => a.t - b.t);
       let stop = wall < go - 0.001;
       for (const { o, t } of hits) {
-        // Bullets that meet a parry fly back at the shooter, or where the defender is looking if that is elsewhere. Spells pass through.
-        if (s.kind === 'gun' && o.parry > 0 && o.safe <= 0) { const from = this.units[s.by]!, back = Math.atan2(from.y - o.y, from.x - o.x), home = from.alive && from.stealth <= 0 && Math.abs(turn(o.aim, back)) < 0.5 && sees(o, from), a = (home ? back : o.aim) + (this.rnd() - 0.5) * 0.06; const works = o.ward > 0 ? 1 : PARRY.bullets, dmg = s.dmg, by = s.by; this.soak(o, dmg * works * (1 + POWER.dmg * level(from)) * (from.ultT > 0 ? 1.1 : 1)); const far = dist(from, o) || 1; Object.assign(s, { z: o.z + 55, sl: !home ? o.tilt : (from.z + 50 - o.z - 55) / far, x: o.x + Math.cos(a) * 20, y: o.y + Math.sin(a) * 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v, left: 760, dmg: s.dmg * PARRY.bounce, team: o.team, by: o.id, hit: [o.id] }); if (ray(o.x, o.y, Math.cos(a), Math.sin(a), 21, 0, o.z + 55) < 20.9) s.left = 0; o.ult = Math.min(100, o.ult + 0.3 * works); this.events.push({ type: 'deflect', id: o.id, x: o.x - dx * 54, y: o.y - dy * 54 }); if (works < 1) this.hurt(o, by, dmg * (1 - works), false, false, true); continue next; }
+        // Bullets that meet a block fly back at the shooter, or where the defender is looking if that is elsewhere. Spells pass through.
+        if (s.kind === 'gun' && o.block > 0 && o.safe <= 0) { const from = this.units[s.by]!, back = Math.atan2(from.y - o.y, from.x - o.x), home = from.alive && from.stealth <= 0 && Math.abs(turn(o.aim, back)) < 0.5 && sees(o, from), a = (home ? back : o.aim) + (this.rnd() - 0.5) * 0.06; const works = o.ward > 0 ? 1 : BLOCK.bullets, dmg = s.dmg, by = s.by; this.soak(o, dmg * works * (1 + POWER.dmg * level(from)) * (from.ultT > 0 ? 1.1 : 1)); const far = dist(from, o) || 1; Object.assign(s, { z: o.z + 55, sl: !home ? o.tilt : (from.z + 50 - o.z - 55) / far, x: o.x + Math.cos(a) * 20, y: o.y + Math.sin(a) * 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v, left: 760, dmg: s.dmg * BLOCK.bounce, team: o.team, by: o.id, hit: [o.id] }); if (ray(o.x, o.y, Math.cos(a), Math.sin(a), 21, 0, o.z + 55) < 20.9) s.left = 0; o.ult = Math.min(100, o.ult + 0.3 * works); this.events.push({ type: 'deflect', id: o.id, x: o.x - dx * 54, y: o.y - dy * 54 }); if (works < 1) this.hurt(o, by, dmg * (1 - works), false, false, true); continue next; }
         s.hit.push(o.id); this.hurt(o, s.by, s.dmg, false, false, s.kind === 'gun'); if (o.alive && s.kind === 'rime') this.cc(o, 'slow', 2.5); if (o.alive && s.kind === 'venom' && o.safe <= 0) { o.venom = 8; o.venomBy = s.by; } if (s.kind !== 'star') { s.x += dx * t; s.y += dy * t; s.z += s.sl * t; stop = true; s.left = 0; break; } }
       if (s.left > 0) { s.x += dx * wall; s.y += dy * wall; s.z += s.sl * wall; s.left -= go; } if (stop) s.left = 0;
     }

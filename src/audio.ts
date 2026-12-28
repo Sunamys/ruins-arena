@@ -33,7 +33,7 @@ function tink(f: number, vol: number, weight: number, at: number, gun = 'goblin'
   const s = c.createBufferSource(), hp = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise; hp.type = 'highpass'; hp.frequency.value = 5000; g.gain.setValueAtTime(kind.click, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.012); s.connect(hp).connect(g).connect(g0); s.start(at, Math.random() * 0.4, 0.012);
   if (weight > 0.6) { const o = c.createOscillator(), q = c.createGain(); o.frequency.value = f / 2; q.gain.setValueAtTime(0.22 * weight, at); q.gain.exponentialRampToValueAtTime(0.0004, at + 0.3); o.connect(q).connect(g0); o.start(at); o.stop(at + 0.3); }
 }
-/** The parry's struck steel, tuned: the same uneven overtones and hall, but starting from any note and as short as needed. `thud` is the weight under it. */
+/** The block's struck steel, tuned: the same uneven overtones and hall, but starting from any note and as short as needed. `thud` is the weight under it. */
 function forge(f: number, vol: number, len: number, thud: number, crack: number, wet = 0.5, wait = 0) {
   if (!ctx || vol < 0.01) return; const c = ctx, t = c.currentTime + wait, dry = c.createGain(), w = c.createGain(); dry.gain.value = vol; w.gain.value = wet; dry.connect(out); dry.connect(w).connect(hall);
   const part = (a: number, b: number, l: number, v: number) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + Math.min(l, 0.2)); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0005, t + l); o.connect(g).connect(dry); o.start(t); o.stop(t + l); };
@@ -71,7 +71,7 @@ export const sfx = {
   slide(v: number) { rush(620, 0.75, 0.5 * v, 0.06); },
   /** A light swing is a quick flick of air and metal, higher with each one in a chain. A heavy one swells for as long as its wind-up. */
   swing(h: boolean, c: string, n: number, v: number) { const f = PITCH[c]!; if (h) { rush(700, 0.5, 0.26 * v, 0.4); draw(261.6 * f, 0.3 * v, 0.46); } else { rush(1900 + n * 400, 0.17, 0.26 * v, 0.1); draw([523.3, 659.3, 784][n]! * f, 0.13 * v, 0.14); } },
-  /** A heavy has started: three quick bars rising G, D, G over a short strike of the parry's steel. This is the cue to raise a shield, so nothing else rises this way. */
+  /** A heavy has started: three quick bars rising G, D, G over a short strike of the block's steel. This is the cue to raise a shield, so nothing else rises this way. */
   cue(v: number) { if (!ctx) return; const t = ctx.currentTime; forge(392, 0.5 * v, 0.4, 0, 0.8, 0.35); [784, 1174.7, 1568].forEach((f, i) => tink(f, (0.42 + i * 0.06) * v, 0.5, t + i * 0.065, 'elf')); },
   /** A blow landing. Light: a short bright strike that climbs C, E, G along the chain. Heavy: deep steel with a chord struck over it. */
   strike(h: boolean, c: string, n: number, v: number) {
@@ -87,7 +87,7 @@ export const sfx = {
   /** An assist: the same strings, smaller. */
   assist() { drum(98, 0.35); pluck(392, 0.13, 0.35); pluck(587.3, 0.13, 0.6, 0.07); },
   dead() { tone(300, 90, 0.6, 0.4, 'triangle'); },
-  parry(v: number) { clang(v); }, cast(v: number) { tone(330, 700, 0.22, 0.25 * v, 'triangle'); }, big(v: number) { tone(80, 30, 0.6, 1 * v); rush(900, 0.5, 0.7 * v); },
+  block(v: number) { clang(v); }, cast(v: number) { tone(330, 700, 0.22, 0.25 * v, 'triangle'); }, big(v: number) { tone(80, 30, 0.6, 1 * v); rush(900, 0.5, 0.7 * v); },
   zone(us: boolean) { (us ? [392, 523, 659] : [392, 330, 262]).forEach((f, i) => tone(f, f, 0.18, 0.25, 'triangle', i * 0.1)); }, deny() { tone(190, 150, 0.09, 0.2, 'square'); }, broke() { tone(620, 160, 0.2, 0.3, 'sawtooth'); },
   sweep(v: number) { rush(1100, 0.42, 0.7 * v, 0.12); tone(120, 45, 0.3, 0.5 * v); },
   mantle(v: number) { rush(1000, 0.26, 0.4 * v, 0.08); tone(110, 70, 0.12, 0.35 * v); }, wave(v: number) { rush(900, 0.4, 0.45 * v, 0.02); }, kick(v: number) { tone(150, 60, 0.1, 0.45 * v); rush(1300, 0.16, 0.4 * v); },

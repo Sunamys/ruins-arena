@@ -1,6 +1,6 @@
 # Ruins arena
 
-A 5v5 arena game for the browser with a watercolor look and a camera behind the player. Three classes (Orc, Elf and Goblin) fight over three zones with guns, abilities, and light, heavy and parry melee. This is a prototype: play against bots, or online with friends and bots in the empty places.
+A 5v5 arena game for the browser with a watercolor look and a camera behind the player. Three classes (Orc, Elf and Goblin) fight over three zones with guns, abilities, light and heavy melee, and a block. This is a prototype: play against bots, or online with friends and bots in the empty places.
 
 ## Run it
 
@@ -26,7 +26,7 @@ The web version is built from `main` by `.github/workflows/pages.yml`. It needs 
 | WASD | Move |
 | Mouse | Look and shoot |
 | Q or right mouse | Melee: tap for light, which chains up to three when it lands, or hold for heavy. A rising three-note chime means a heavy is coming |
-| F (hold) | Shield, on the ground or in the air: soaks up 300 damage (the gold part of the health bar) and heals you for what it soaks. It stops melee completely but only 75% of bullet damage. It recharges only while lowered, blocks for teammates, and is weak in the back. Blocking melee powers you up: per person blocked, you deal 15% more damage and take 15% less. If it breaks you are stunned and take more damage |
+| F (hold) | Block, on the ground or in the air: soaks up 300 damage (the gold part of the health bar) and heals you for what it soaks. It stops melee completely but only 75% of bullet damage. It recharges only while lowered, blocks for teammates, and is weak in the back. Blocking melee powers you up: per person blocked, you deal 15% more damage and take 15% less. If it breaks you are stunned and take more damage |
 | Shift | Dash, further when already running. Just as your feet leave the ground in a jump: wavedash, and crouch at the end of it to slide on. Higher in the air: a small air dash |
 | Space | Jump: tap for a short hop, hold for a full hop, press again in the air. Against a wall: wall jump, or climb up if the top is within reach, behind a brief shield that also heals you for what it soaks |
 | Ctrl or Z (hold) | Crouch: slower, steadier aim. During a dash: slide. While falling: drop fast |
@@ -62,4 +62,4 @@ The Orc's melee is a headbutt, and its E is a leg sweep that knocks down everyon
 
 Not built yet: matchmaking with strangers, gamepad and touch controls.
 
-The map follows the layout of Blade's Edge Arena: teams start in opposite corners, a bridge crosses the middle with a ramp at each end and one on each side, with four clusters of four climbable pillars beside it and two supports under it. Zone B is on the bridge.
+The map is Stonehenge, in the state of a half-fallen ruin: the outer circle with its lintels, five trilithons in a horseshoe, the bluestones, the Altar, Slaughter and Heel Stones, two Station Stones, the ring of Aubrey Holes, the Avenue and the round bank. It is opened out by about a third so people fit between the stones, the bank is pulled in, and it is mirrored about the midsummer line so neither team has the better side. Every upright without a lintel and every lintel of the outer circle can be climbed. Zone B is in the middle of the horseshoe; A and C are on the grass to the south.

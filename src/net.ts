@@ -5,11 +5,11 @@ import { Match, TEAM_SIZE, idle, type Cls, type Ev, type Field, type Input, type
 import { Brain } from './bots.ts';
 
 /** Raise this whenever messages or rules change, so an old page cannot join a new one. */
-export const PROTO = 9;
+export const PROTO = 10;
 /** Steps between snapshots (20 a second), and how many recent inputs each packet repeats in case earlier ones were lost. */
 export const EVERY = 3, REPEAT = 5;
 const CLS: Cls[] = ['orc', 'elf', 'goblin'], SLOT: Slot[] = ['q', 'e', 'r', 'c'], SHOT: Shot['kind'][] = ['gun', 'rime', 'venom', 'star'], PHASE = ['wind', 'strike', 'rec'] as const;
-const KEYS = ['fire', 'melee', 'light', 'parry', 'dash', 'crouch', 'jump', 'reload', 'q', 'e', 'r', 'c'] as const;
+const KEYS = ['fire', 'melee', 'light', 'block', 'dash', 'crouch', 'jump', 'reload', 'q', 'e', 'r', 'c'] as const;
 
 // ---- Packing. Positions keep full precision; timers and the like are rounded into two bytes.
 class Out {
@@ -30,8 +30,8 @@ class In {
 function putInput(o: Out, i: Input) { o.u16(KEYS.reduce((b, k, n) => b | (i[k] ? 1 << n : 0), 0)); o.fix(i.mx, 10000); o.fix(i.my, 10000); o.f32(i.aim); o.fix(i.tx, 8); o.fix(i.ty, 8); o.fix(i.slope, 5000); }
 function getInput(d: In): Input { const b = d.u16(), i = idle(); KEYS.forEach((k, n) => { i[k] = !!(b & 1 << n); }); i.mx = d.fix(10000); i.my = d.fix(10000); i.aim = d.f32(); i.tx = d.fix(8); i.ty = d.fix(8); i.slope = d.fix(5000); return i; }
 
-const FULL = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim'] as const, BITS = ['alive', 'air', 'fast', 'dashNext', 'pOn', 'low', 'pend', 'bot', 'out'] as const, SMALL = ['jumps', 'jab', 'drN', 'kicked', 'venomBy'] as const, POINTS = ['hp', 'sh', 'res', 'ult', 'wardHp'] as const, CD = ['q', 'e', 'r', 'dash', 'parry'] as const;
-const TIMES = ['squat', 'land', 'skim', 'wave', 'after', 'broken', 'pow', 'ward', 'calm', 'respawn', 'safe', 'gcd', 'lock', 'hold', 'jabT', 'want', 'parry', 'pT', 'stam', 'flow', 'slide', 'stun', 'root', 'slow', 'hex', 'stealth', 'trip', 'ultT', 'rush', 'dashT', 'airT', 'venom', 'drT', 'reload', 'fireCd', 'tilt', 'rushDir'] as const;
+const FULL = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim'] as const, BITS = ['alive', 'air', 'fast', 'dashNext', 'pOn', 'low', 'pend', 'bot', 'out'] as const, SMALL = ['jumps', 'jab', 'drN', 'kicked', 'venomBy'] as const, POINTS = ['hp', 'sh', 'res', 'ult', 'wardHp'] as const, CD = ['q', 'e', 'r', 'dash', 'block'] as const;
+const TIMES = ['squat', 'land', 'skim', 'wave', 'after', 'broken', 'pow', 'ward', 'calm', 'respawn', 'safe', 'gcd', 'lock', 'hold', 'jabT', 'want', 'block', 'pT', 'stam', 'flow', 'slide', 'stun', 'root', 'slow', 'hex', 'stealth', 'trip', 'ultT', 'rush', 'dashT', 'airT', 'venom', 'drT', 'reload', 'fireCd', 'tilt', 'rushDir'] as const;
 const CLIMB = ['z1', 't', 'x0', 'y0', 'z0', 'x1', 'y1'] as const;
 function putUnit(o: Out, u: Unit) {
   for (const k of FULL) o.f32(u[k]); o.u16(BITS.reduce((b, k, n) => b | (u[k] ? 1 << n : 0), 0)); for (const k of SMALL) o.i8(u[k]); for (const k of POINTS) o.fix(u[k], 50); for (const k of TIMES) o.fix(u[k], 1000); for (const k of CD) o.fix(u.cd[k], 1000);
