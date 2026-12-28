@@ -1,5 +1,5 @@
 // Records the game's own sounds to dist/checks/*.wav and prints peak, loudness and balance: node tools/sounds.cjs orc-gun human-light elf-heavy orc-block ...
-// Kinds: gun (shots and hits), only (shots alone), alt (the other fire), light, heavy, smash, cue, block, crush (a full charge on a block), star (the Elf's ultimate), ting (bullets on a block), head, perfect, faith, mend, night, dawn, judged and smite (Mary's), kill (three in a row), assist, crowd. A peak of 1.00 with many clipped samples is too loud.
+// Kinds: gun (shots and hits), only (shots alone), alt (the other fire), light, heavy, smash, cue, block, crush (a full charge on a block), star (the Elf's ultimate), ting (bullets on a block), head, perfect, faith, mend, night, dawn, judged and smite (Magdalene's), kill (three in a row), assist, crowd. A peak of 1.00 with many clipped samples is too loud.
 const { open, out } = require('./page.cjs'), fs = require('node:fs');
 (async () => {
   for (const mode of process.argv.slice(2)) {

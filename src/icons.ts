@@ -11,7 +11,7 @@ const ART: Record<Cls, Record<Exclude<What, 'block' | 'dash'>, [string, ...Part[
   orc: {
     q: ['#dd7434', ['f', '#f3b25a', round(15, 12, 9)], [1.7, CREAM, 'M1 7.500h5M0 12.500h5M1 17.500h4.500'], ['f', '#f4e6c0', 'M10 9L8 1.500l6.500 5zM16 8l4.500-6 .5 8z'], ['f', INK, 'M7 19.500C5.500 11 10 6 15 6c5 0 7 5 7 9l-1 4.500z'], [2.3, GOLD, 'M6.500 19.500h15.500'], [1, GOLD, 'M10 15c1-3.500 3-5.500 6-5.500']],
     e: ['#d8b45c', [1.4, CREAM, 'M2.500 12a10 10 0 0 1 4-7.500M21.500 14a10 10 0 0 1-3 5.500'], [2.8, WOOD, 'M5 21L14.500 7'], ['f', IRON, 'M11 3.500c5-2.500 11 .5 11.500 7-3.500-1.500-6-.5-8 1.500L9.500 8z'], [1.3, '#f2ecd8', 'M12.500 3c4.500-1 9 2 9.500 7'], ['f', BLOOD, 'M17 13.500c1.700 2.300 2.400 3.600 2.400 4.900a2.400 2.400 0 0 1-4.800 0c0-1.300.7-2.600 2.400-4.900z']],
-    r: ['#79b4c4', ['f', '#f1dfb0', round(18.5, 5.5, 3)], ['f', '#7d9c46', 'M-1 18c8-2 17-2 26 0v7H-1z'], ['f', STONE, 'M7 20.500L7.500 5c1.200-2.500 6-3.500 8-.8L17.500 20.500z'], ['f', SHADE, 'M13 3c1.200 0 2.200.6 2.700 1.500L17.500 20.500H13.500z'], [1.8, '#f0deb4', 'M4 20.500l-2.500-4M7 18.500L5 14.500M20 20.500l2.500-4M18 18l1.500-3.500']],
+    r: ['#79b4c4', ['f', '#f1dfb0', round(18.5, 5.5, 3)], ['f', '#7d9c46', 'M-1 18c8-2 17-2 26 0v7H-1z'], ['f', STONE, 'M6 1.500h12v3l-2 1.500v11l2 1.500v3H6v-3l2-1.500V6L6 4.500z'], ['f', SHADE, 'M13.500 1.500H18v3l-2 1.500v11l2 1.500v3h-4.500z'], [1.3, '#e2a02c', 'M8 6.500h8M8 11.500h8M8 16.500h8'], [1.8, '#f0deb4', 'M4 21l-2.500-4M20 21l2.500-4']],
     c: ['#6d3f86', [1.6, '#ffd97a', 'M12 0v2M2.500 3.500L4 5M21.500 3.500L20 5M1 12h1.500M22.500 12H24'], ['f', GOLD, 'M12 2.500l8.500 3v6.500c0 5-3.500 8.500-8.500 10.500C7 20.500 3.500 17 3.500 12V5.500z'], ['f', '#b83426', 'M12 5.500l5.700 2v4.700c0 3.500-2.400 5.800-5.700 7.300-3.300-1.500-5.700-3.800-5.700-7.300V7.500z'], [1.5, CREAM, 'M12.500 6l-2.300 4.200 3.600 2-2.600 5']],
     air: ['#e0843f', ['f', CREAM, 'M2 21C1.500 9 10 2 22 3 13 6 8.500 11.500 7 21z'], ['f', '#f7c860', 'M5 21C5 12 11 6 18 4.500 12 8 8.500 13 7 21z'], [2.2, INK, 'M9 20.500L18.500 9'], ['f', BLOOD, round(15.5, 18, 1.9)], ['f', BLOOD, round(20.5, 14.5, 1.6)], ['f', BLOOD, round(20, 20, 1.2)]],
     shot: ['#5e6f8e', ['f', '#d8432a', 'M12 5C7 5 5 8 0 6c2 2.500 2 3 1 5.500 2 .5 2 1.500-1 4 5-.5 7 3.500 12 3.500z'], ['f', '#f8b93c', 'M12 8c-4 0-5 1.700-8 1.500 1.500 1.500 1.500 3 0 4.500 3 0 4 2 8 2z'], ['f', INK, round(15.5, 12, 6.5)], ['f', '#8b8798', round(17.2, 9.4, 1.9)]],
@@ -40,6 +40,27 @@ const ART: Record<Cls, Record<Exclude<What, 'block' | 'dash'>, [string, ...Part[
 const BLOCK: [string, ...Part[]] = ['#7fb0bc', ['f', GOLD, 'M12 1.500l9 3.500v7c0 5.500-4 9-9 11-5-2-9-5.500-9-11V5z'], ['f', '#c04a2c', 'M12 4.500l6.300 2.400v5.300c0 4-2.700 6.500-6.300 8.200z'], ['f', '#2f6f96', 'M12 4.500L5.700 6.900v5.300c0 4 2.700 6.500 6.300 8.200z'], [1.4, CREAM, 'M12 5v15M6 11.500h12']];
 const DASH: [string, ...Part[]] = ['#b9d17e', [2, CREAM, 'M1 6.500h8M0 12h7M1 17.500h8'], [1.3, '#d8582c', 'M3 9.200h6M3 14.800h6'], ['f', '#2b7499', 'M12.500 3l10.500 9-10.500 9v-5.500H9.500v-7h3z']];
 
+/** What is on a player for a while, good and bad, as small miniatures of their own. */
+const DROP = (x: number, y: number, k: number) => `M${x} ${y - 7 * k}c${2.4 * k} ${3.6 * k} ${4.4 * k} ${5.6 * k} ${4.4 * k} ${8.4 * k}a${4.4 * k} ${4.4 * k} 0 0 1 ${-8.8 * k} 0c0 ${-2.8 * k} ${2 * k} ${-4.8 * k} ${4.4 * k} ${-8.4 * k}z`, WARD = 'M12 2.500l8 3v6.500c0 5-3.500 8.300-8 10-4.500-1.700-8-5-8-10V5.500z';
+const MARKS = {
+  safe: ['#8fc4d4', [1.8, CREAM, 'M12 1v4M12 19v4M1 12h4M19 12h4M4.200 4.200l3 3M16.800 16.800l3 3M4.200 19.800l3-3M16.800 7.200l3-3'], ['f', GOLD, round(12, 12, 5.6)], ['f', CREAM, round(11, 11, 2.6)]],
+  veil: ['#6f74b8', ['f', CREAM, 'M2 12q10-10 20 0-10 10-20 0z'], ['f', '#2f8f86', round(12, 12, 3.8)], ['f', INK, round(12, 12, 1.7)], [2.6, '#d8c6f2', 'M4 20.500L20 3.500']],
+  wall: ['#5a2430', ['f', '#d8452a', 'M12 1c1 5 7 7 7 14a7 7.500 0 0 1-14 0c0-4 2.500-5 3-9 2 1 3 3 3 5 1.500-3 1.500-7 1-10z'], ['f', GOLD, 'M12 11c1 3 3.500 4 3.500 7a3.500 4 0 0 1-7 0c0-3 3-4 3.500-7z']],
+  pure: ['#e9b84a', ['f', CREAM, WARD], ['f', GOLD, 'M12 6l1.800 4.200 4.200 1.800-4.200 1.800L12 18l-1.800-4.200L6 12l4.200-1.800z']],
+  stun: ['#6d4a7e', ['f', GOLD, 'M12 2.500l2.300 6.200 6.700.4-5.200 4.200 1.700 6.500-5.500-3.600-5.500 3.600 1.700-6.500L3 9.100l6.700-.4z'], ['f', CREAM, round(12, 12, 1.9)]],
+  crack: ['#8a3a30', ['f', STONE, WARD], [2, INK, 'M13 2.500l-3 6 4.500 3.500-4 4 1.500 6.500']],
+  trip: ['#b98a4a', ['f', WOOD, 'M0 19h24v5H0z'], ['f', BLOOD, 'M9 2h6v7.500h4.500L12 18 4.500 9.500H9z']],
+  sleep: ['#2f3f78', ['f', CREAM, 'M15 3a9.300 9.300 0 1 0 6 14.500A8.500 8.500 0 0 1 15 3z'], [1.7, GOLD, 'M15.500 7h4.500l-4.500 5h4.500']],
+  root: ['#8aa25a', [2.6, WOOD, 'M12 24V13M12 17Q5 17 4 9M12 15q7 0 8-8M12 20q-6 1-9 0M12 20q6 1 9 0M12 13q-1-5 1-10']],
+  slow: ['#7fa9c4', ['f', CREAM, 'M6 3h12q0 6-5 9 5 3 5 9H6q0-6 5-9-5-3-5-9z'], ['f', '#d09a3a', 'M8 20q1-4 4-5 3 1 4 5zM8.500 6.500h7Q15 9 12 10.500 9 9 8.500 6.500z'], [2.2, WOOD, 'M4.500 2.500h15M4.500 21.500h15']],
+  hex: ['#5a3a72', [1.5, '#e08a3a', 'M12 .5v4M12 19.500v4M.5 12h4M19.500 12h4M3.800 3.800l3 3M17.200 17.200l3 3M3.800 20.200l3-3M17.200 6.800l3-3'], ['f', '#1c1524', round(12, 12, 6.6)]],
+  bare: ['#4a3a5c', ['f', '#8a8296', WARD], [3, BLOOD, 'M4 4l16 16M20 4L4 20']],
+  venom: ['#54407c', ['f', '#6fbf3a', DROP(12, 12.5, 1.35)], ['f', '#d8f2a0', round(10, 14.5, 1.5)]],
+  bleed: ['#e8c9a8', ['f', BLOOD, DROP(9, 10.5, 1.05)], ['f', '#8d1420', DROP(17, 16, 0.75)]],
+  deep: ['#e8c9a8', ['f', BLOOD, 'M12 21.500C2 15 1.500 9.500 3 6.500 5 3 10 3 12 7c2-4 7-4 9-.5 1.500 3 1 8.500-9 15z'], [2, INK, 'M12 6.500l-2.500 4 4.500 2.500-3 3.500 1 5']],
+} satisfies Record<string, [string, ...Part[]]>;
+export type Mark = keyof typeof MARKS;
+export const mark = (k: Mark) => copy(done['mark ' + k] ??= paintIcon('mark ' + k, MARKS[k] as [string, ...Part[]]));
 const done: Record<string, HTMLCanvasElement> = {};
 /** Paints one miniature: a mottled ground, soft layered shapes with darker rims where the pigment dries, a gold leaf frame and paper grain. Each is painted once. */
 function paintIcon(key: string, [ground, ...parts]: [string, ...Part[]]) {
@@ -50,6 +71,20 @@ function paintIcon(key: string, [ground, ...parts]: [string, ...Part[]]) {
     else { for (const [w, c, a] of [[kind + 0.9, css(dark(color, 0.6)), 0.4], [kind, css(rgb), 0.6], [kind * 0.85, css(rgb), 0.8], [kind * 0.35, css(mix(rgb, [255, 252, 235], 0.5)), 0.6]] as const) { g.save(); g.translate((rnd() - 0.5) * 0.4, (rnd() - 0.5) * 0.4); g.globalAlpha = a; g.lineWidth = w; g.strokeStyle = c; g.stroke(p); g.restore(); } } g.restore(); }
   settle(s, 0.5); return wobble(s.c, 1.5);
 }
+/** The Human's are little stained glass windows: the same shapes cut from jewel glass and set in lead, with the light behind them. */
+function paintGlass(key: string, [ground, ...parts]: [string, ...Part[]]) {
+  const S = 4.5, s = sheet(24, 24, 0, 0, S), g = s.g, LEAD = '#2b2018', RIM = '#c08a34'; reseed([...key].reduce((a, c) => a * 31 + c.charCodeAt(0) & 0xfffff, 11) + 5);
+  /** Deeper and purer than paint, since light comes through it. */ const jewel = (c: string, k = 0) => { const q = hex(c), m = (q[0] + q[1] + q[2]) / 3, v = q.map(n => Math.max(0, Math.min(255, m + (n - m) * 1.45 + k))) as unknown as ReturnType<typeof hex>; return v; };
+  const lead = (p: Path2D, w: number) => { g.lineJoin = g.lineCap = 'round'; g.lineWidth = w; g.strokeStyle = LEAD; g.stroke(p); g.lineWidth = w * 0.34; g.strokeStyle = RIM; g.stroke(p); };
+  // The ground: rays of glass round a ring, no two panes quite alike.
+  const n = 10, a0 = rnd(), at = (i: number, r: number) => [12 + Math.cos(a0 + i / n * 6.283) * r, 12 + Math.sin(a0 + i / n * 6.283) * r] as const, web = new Path2D(); for (let i = 0; i < n; i++) for (const [r0, r1] of [[0, 9.5], [9.5, 24]] as const) { g.beginPath(); for (const [k, r] of [[i, r0], [i, r1], [i + 1, r1], [i + 1, r0]] as const) g.lineTo(...at(k, r)); g.fillStyle = css(mix(jewel(ground, rnd() * 56 - 34), rnd() < 0.3 ? [30, 60, 150] : [255, 226, 150], rnd() * 0.22)); g.fill(); } for (let i = 0; i < n; i++) { web.moveTo(...at(i, 0)); web.lineTo(...at(i, 24)); web.moveTo(...at(i, 9.5)); web.lineTo(...at(i + 1, 9.5)); } lead(web, 0.75);
+  for (const [kind, color, d] of parts) { const p = new Path2D(d); g.save();
+    if (kind === 'f') { lead(p, 2.5); g.fillStyle = css(jewel(color)); g.fill(p); g.clip(p); const cuts = new Path2D(), q = rnd() * 3; for (let i = 0; i < 3; i++) { const b = q + i * 1.05, x = 12 + (rnd() - 0.5) * 7, y = 12 + (rnd() - 0.5) * 7, c = Math.cos(b), z = Math.sin(b); g.fillStyle = css(i % 2 ? [255, 244, 200] : jewel(color, -60), i % 2 ? 0.26 : 0.34); g.beginPath(); g.moveTo(x - c * 30, y - z * 30); g.lineTo(x + c * 30, y + z * 30); g.lineTo(x + c * 30 - z * 30, y + z * 30 + c * 30); g.lineTo(x - c * 30 - z * 30, y - z * 30 + c * 30); g.fill(); cuts.moveTo(x - c * 30, y - z * 30); cuts.lineTo(x + c * 30, y + z * 30); } lead(cuts, 0.6); }
+    else { lead(p, kind + 1.5); g.lineWidth = kind; g.strokeStyle = css(jewel(color)); g.stroke(p); g.lineWidth = kind * 0.35; g.strokeStyle = css([255, 252, 230], 0.6); g.stroke(p); } g.restore(); }
+  // Daylight behind the glass, and the unevenness of old panes.
+  const sun = g.createRadialGradient(8, 6, 1, 11, 11, 17); sun.addColorStop(0, 'rgba(255,250,215,.5)'); sun.addColorStop(0.5, 'rgba(255,240,190,.12)'); sun.addColorStop(1, 'rgba(30,10,40,.32)'); g.fillStyle = sun; g.fillRect(0, 0, 24, 24); for (let i = 0; i < 10; i++) wash(g, Array.from({ length: 7 }, (_, k) => [rnd() * 24 + Math.cos(k) * 4, rnd() * 3 + i * 2.4 + Math.sin(k) * 3] as Pt), i % 2 ? [255, 250, 225] : [60, 30, 70], 0.1, 4, 0.4);
+  settle(s, 0.35); return wobble(s.c, 0.9);
+}
 /** Lets every edge wander a little, as a hand would. */
 export function wobble(c: HTMLCanvasElement, amount: number) {
   const g = c.getContext('2d')!, w = c.width, h = c.height, a = g.getImageData(0, 0, w, h), b = g.createImageData(w, h), from = new Uint32Array(a.data.buffer), to = new Uint32Array(b.data.buffer);
@@ -57,6 +92,7 @@ export function wobble(c: HTMLCanvasElement, amount: number) {
   g.putImageData(b, 0, 0); return c;
 }
 export function icon(cls: Cls, what: What) {
-  const shared = what === 'block' || what === 'dash', key = shared ? what : cls + what, src = done[key] ??= paintIcon(key, what === 'block' ? BLOCK : what === 'dash' ? DASH : ART[cls][what]);
-  const c = document.createElement('canvas'); c.className = 'icon'; c.width = src.width; c.height = src.height; c.getContext('2d')!.drawImage(src, 0, 0); c.setAttribute('aria-hidden', 'true'); return c;
+  const glass = cls === 'human', shared = what === 'block' || what === 'dash', key = shared && !glass ? what : cls + what, src = done[key] ??= (glass ? paintGlass : paintIcon)(key, what === 'block' ? BLOCK : what === 'dash' ? DASH : ART[cls][what]);
+  return copy(src);
 }
+function copy(src: HTMLCanvasElement) { const c = document.createElement('canvas'); c.className = 'icon'; c.width = src.width; c.height = src.height; c.getContext('2d')!.drawImage(src, 0, 0); c.setAttribute('aria-hidden', 'true'); return c; }
