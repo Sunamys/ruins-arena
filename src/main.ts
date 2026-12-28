@@ -253,14 +253,19 @@ async function visit(code: string) {
     wire.send({ t: 'hi', v: PROTO, name: myName(), cls: pick });
   } catch (e) { note((e as Error).message); $('retry').hidden = false; } joining = false; $<HTMLButtonElement>('open').disabled = false; room();
 }
+/** How long the other side may be silent, in ms, before it counts as gone. A computer can hitch for many seconds as a match starts, and people who leave say so. */
+const SILENT = 30000; let woke = performance.now();
+/** Time this page itself was stuck must not count as silence from the others. */
+function awake(now: number) { const gap = now - woke; woke = now; if (gap < 400 || !net) return; if (net.kind === 'guest') net.heard += gap; else for (const g of net.wires.values()) g.at += gap; }
 /** Step an online match up to `now`. It never pauses: with the menu open or the window in the back, our fighter just stands there. */
 function pump(now: number) {
+  awake(now);
   acc += Math.max(0, Math.min(0.25, (now - last2) / 1000)); last2 = now;
   while (acc >= DT && net?.game) {
     acc -= DT; const i = live ? read() : { ...idle(), aim: look.yaw }, m = net.game.match; if (m.over) { m.events = []; continue; }
     if (net.kind === 'guest') { net.wire.packet(net.game.step(i)); prev = net.game.prev; events(m); continue; }
     const h = net, g = net.game; prev = m.units.map(u => ({ x: u.x, y: u.y, z: u.z })); g.step('host', () => i); h.heard.push(...m.events.filter(e => e.type !== 'deny'));
-    if (g.tick % EVERY === 0 || m.over) { const e = lean(h.heard); h.heard = []; for (const [id, { w, at }] of h.wires) if (g.who.includes(id)) { if (e.length) w.send({ t: 'ev', e, s: m.score }); w.packet(g.snapshot(id)); if (now - at > 15000) { g.leave(id); w.send({ t: 'stop' }); tell({ t: 'seats', seats: g.seats() }); } } }
+    if (g.tick % EVERY === 0 || m.over) { const e = lean(h.heard); h.heard = []; for (const [id, { w, at }] of h.wires) if (g.who.includes(id)) { if (e.length) w.send({ t: 'ev', e, s: m.score }); w.packet(g.snapshot(id)); if (now - at > SILENT) { g.leave(id); w.send({ t: 'stop' }); tell({ t: 'seats', seats: g.seats() }); } } }
     events(m); if (m.over) room();
   }
 }
@@ -270,7 +275,7 @@ function online() {
   $('bots0').onchange = $('bots1').onchange = room; $('open').onclick = () => { unlock(); void openLobby(); }; $('quit').onclick = () => quit(); $('retry').onclick = () => { const c = inviteCode(); if (c && !net) void visit(c); }; $('to0').onclick = () => change(0); $('to1').onclick = () => change(1);
   $('copy').onclick = async () => { const u = $<HTMLInputElement>('url'); u.select(); try { await navigator.clipboard.writeText(u.value); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Press Ctrl+C'; } setTimeout(() => { $('copy').textContent = 'Copy link'; }, 2000); };
   // Browsers stop drawing a page in the background, so a worker keeps the host's match going for everyone else.
-  const tick = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 16)'], { type: 'text/javascript' }))); let beat = 0; tick.onmessage = () => { const now = performance.now(); if (net?.kind === 'host' && now - beat > 2000) { beat = now; tell({ t: 'here' }); } if (net?.kind === 'guest' && now - net.heard > 12000) { quit('Lost the connection to the host.'); return; } if (document.hidden && net?.kind === 'host' && net.game) pump(performance.now()); };
+  const tick = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 16)'], { type: 'text/javascript' }))); let beat = 0; tick.onmessage = () => { const now = performance.now(); awake(now); if (net?.kind === 'host' && now - beat > 2000) { beat = now; tell({ t: 'here' }); } if (net?.kind === 'guest' && now - net.heard > SILENT) { quit('Lost the connection to the host.'); return; } if (document.hidden && net?.kind === 'host' && net.game) pump(performance.now()); };
   const code = inviteCode(); if (code) void visit(code); addEventListener('hashchange', () => { const c = inviteCode(); if (c && !net) void visit(c); }); addEventListener('pagehide', () => { if (net?.kind === 'guest') net.wire.close(); else tell({ t: 'bye' }); });
 }
 async function boot() {

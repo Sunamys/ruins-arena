@@ -167,15 +167,15 @@ export const spins = (u: Unit) => u.cls === 'human' && !u.foe;
 export const hangs = (u: Unit) => winds(u) && !!u.melee?.sky && !u.melee.top && u.melee.phase === 'wind' && u.air;
 const inSwing = (u: Unit, o: Unit) => { const lift = u.melee?.kind === 'heavy' ? Math.max(-1, Math.min(1, u.tilt)) * SMASH.lift : 0; return o.z - u.z < WEAPON[u.cls].high * bulk(u) + Math.max(0, lift) && u.z - o.z < (u.melee?.sky ? AERIAL[u.cls].below : 62) + Math.max(0, -lift); };
 /** Crouch halves speed and steadies aim. Crouching out of a dash above `from` slides: it keeps the speed, sheds `drag` a second, steers a little, and ends below `to`. */
-export const SLIDE = { from: 410, to: 230, drag: 750, steer: 1.7, walk: 0.5, late: 0.7 };
+export const SLIDE = { from: 410, to: 230, drag: 850, steer: 1.7, walk: 0.5, late: 0.7 };
 /** How wide shots spread right now: worse on the move, tighter when low. */
 export const bloom = (u: Unit) => (1 + Math.hypot(u.vx, u.vy) / 380 * (u.slide > 0 ? 0.35 : 1)) * (u.low ? 0.75 : 1);
 /** Jumping, after Smash Bros. Melee: a short squat, then a short hop if the key is already up or a full hop if it is held. One more jump in the air. Crouch while falling to drop fast. */
-/** Drag in the air, sideways only: it grows with the square of the speed, so a running jump hardly feels it and a flight out of a dash does. Jumps stay as high as they were, and falls have a top speed of their own. */
-export const DRAG = 0.0005;
-export const JUMP = { squat: 0.067, full: 560, short: 350, again: 500, gravity: 1500, fall: 620, fast: 950, drift: 850 };
+/** Drag in the air, sideways only: it grows with the square of the speed, so a running jump feels it a little and a flight out of a dash a lot. Jumps stay as high as they were, and falls have a top speed of their own. */
+export const DRAG = 0.0009;
+export const JUMP = { squat: 0.067, full: 560, short: 350, again: 500, gravity: 1500, fall: 620, fast: 950, drift: 1200, /** How fast someone who holds no direction loses speed in the air. */ rest: 400 };
 /** Wavedash, as in Melee: dash within `height` of the ground while in the air and you angle into it, then skid with your hands and aim free. The press has to come after the jump: from the last `early` seconds of the squat until the feet are above `height`. Any higher and it is an air dash. It costs no cooldown. Crouching at any point in the skid, or up to `late` seconds after it, carries on into a slide at no less than `slide` speed. */
-export const WAVE = { height: 48, early: 0.05, drag: 900, to: 230, late: 0.18, slide: 430 };
+export const WAVE = { height: 48, early: 0.05, drag: 1200, to: 230, late: 0.18, slide: 420 };
 /** Wall jump: press jump in the air within `near` of a wall. You go where the keys point, at `out` speed and at least `clear` away from the wall, or up it when they point `into` it. It does not use up the double jump, but the same wall works only once until you land or kick off another. */
 export const KICK = { near: 18, up: 540, out: 300, rim: 62, into: 0.35, clear: 110 };
 /** Wavedash on a wall: dash within `window` seconds of a wall jump, or while pressing into a wall higher up, and you skid along its face with your hands free and hardly fall. No cooldown, and one for each wall jump or trip off the ground. */
@@ -221,8 +221,8 @@ export const great = (u: Unit) => u.ultT > 0 && u.block > 0 && u.ward <= 0 ? GRE
 export const shelter = (u: Unit) => u.block > 0 && u.ward <= 0 ? great(u) || BLOCK.cover * guard(u) + 10 : 0;
 /** Perfect block: raise it no more than `window` seconds before a hit lands. That hit costs nothing, and for `time` seconds the block stays up by itself, loses no charge, and leaves the hands free once the key is let go. It must have been down for `rest` seconds first, so tapping it over and over does not work. The small shield of a climb counts too: a hit within `window` of the climb starting is a perfect block. */
 export const PERFECT = { window: 0.12, time: 0.8, rest: 0.4, /** Bots react like clockwork, so only this share of theirs can be perfect. */ bots: 0.2 };
-/** Momentum: builds while running, fills at once on a dash, and lengthens the next dash. */
-export const FLOW = { build: 1.7, fade: 1.1, speed: 0.32, dash: 500, dashFlow: 190, dashCd: 4 };
+/** Momentum: builds while running, fills at once on a dash, and lengthens the next dash. `start`, `stop` and `spill` are how quickly feet on the ground take up speed, lose it, and shed what is over a run (`carry` of it with momentum). The owner had all of it lowered, so that people start, turn and stop sharply. */
+export const FLOW = { build: 1.7, fade: 1.8, speed: 0.2, dash: 500, dashFlow: 110, dashCd: 4, start: 1900, stop: 2600, spill: 3000, carry: 1500 };
 /** Air dash: any dash pressed higher than the wavedash's window. It is the ground dash in the air: the same speed, distance and cooldown, held level for `time` seconds, then back to running speed. The `free` class's costs no cooldown and works during one, once until they land, climb or wall jump. */
 /** An air dash. The `free` class's has its own short cooldown, `cd`, apart from the ground dash. */
 export const AIRDASH = { time: 0.2, cd: 1, free: 'elf' as Cls };
@@ -800,14 +800,14 @@ export class Match {
     else if (u.air && u.ride > 0) this.skid(u, free, pace);
     else if (u.air && u.airT > 0) { if (pace > 300) { const k = 1 - 300 * DT / pace; u.vx *= k; u.vy *= k; } const top = c.speed * (1 + FLOW.speed); if (u.airT <= DT * 1.01 && pace > top) { u.vx *= top / pace; u.vy *= top / pace; } }
     else if (u.air) { // In the air you steer, and keep the speed you left the ground with but for a little drag.
-      const thin = 1 - DRAG * pace * DT; u.vx *= thin; u.vy *= thin; const sp = free && l > 0.1 ? Math.max(c.speed * (1 + FLOW.speed * u.flow) * (u.slow > 0 ? 0.5 : 1), pace * thin) : 0, ex = dx * sp - u.vx, ey = dy * sp - u.vy, k = Math.min(1, (sp ? JUMP.drift : 140) * DT / (Math.hypot(ex, ey) || 1)); u.vx += ex * k; u.vy += ey * k; }
+      const thin = 1 - DRAG * pace * DT; u.vx *= thin; u.vy *= thin; const sp = free && l > 0.1 ? Math.max(c.speed * (1 + FLOW.speed * u.flow) * (u.slow > 0 ? 0.5 : 1), pace * thin) : 0, ex = dx * sp - u.vx, ey = dy * sp - u.vy, k = Math.min(1, (sp ? JUMP.drift : JUMP.rest) * DT / (Math.hypot(ex, ey) || 1)); u.vx += ex * k; u.vy += ey * k; }
     else {
       let sp = free && u.root <= 0 && l > 0.1 ? c.speed : 0; const along = dx * Math.cos(u.aim) + dy * Math.sin(u.aim);
       sp *= 0.84 + 0.16 * along; // walking backwards is slower
       if (u.low) sp *= SLIDE.walk; const running = free && !u.low && sp > 0 && along > -0.3 && !u.cast && !u.melee && !u.pOn && u.slow <= 0; u.flow = running ? Math.min(1, u.flow + DT / FLOW.build) : Math.max(0, u.flow - DT * FLOW.fade); if (u.fireCd > 0) u.flow = Math.max(0, u.flow - DT * 0.9); sp *= 1 + FLOW.speed * u.flow;
       if (u.slow > 0) sp *= 0.5; if (u.venom > 0) sp *= 1 - VENOM.steal; if (this.thief(u)) sp *= 1 + VENOM.steal; if (u.cast) sp *= 0.35; if (u.volley > 0) sp *= STAR.walk; if (u.spin > 0) sp *= WHEEL.walk; if (u.pOn) sp *= 0.5; if (u.melee) sp *= u.melee.kind === 'light' ? 0.7 : u.melee.phase === 'wind' ? SMASH.walk : 0.35; if (u.stealth > 0) sp *= 1.2; if (u.ultT > 0) sp *= 1.25; if (u.fireCd > 0 && c.gun.cd < 0.2) sp *= 0.85;
       const v = Math.hypot(u.vx, u.vy), // A raised block plants the feet: the dash stops where it ends, or early if you pull back against it.
-        rate = u.pOn && v > sp + 30 && (u.dashT <= 0 || dx * u.vx + dy * u.vy < -0.3 * v) ? BLOCK.brake : u.dashT > 0 ? 300 : v > sp + 30 ? (sp && u.flow > 0.3 ? 900 : 2000) : sp ? 1250 : 1500, tx = dx * sp, ty = dy * sp, ex = tx - u.vx, ey = ty - u.vy, e = Math.hypot(ex, ey), k = Math.min(1, rate * DT / (e || 1)); u.vx += ex * k; u.vy += ey * k;
+        rate = u.pOn && v > sp + 30 && (u.dashT <= 0 || dx * u.vx + dy * u.vy < -0.3 * v) ? BLOCK.brake : u.dashT > 0 ? 300 : v > sp + 30 ? (sp && u.flow > 0.3 ? FLOW.carry : FLOW.spill) : sp ? FLOW.start : FLOW.stop, tx = dx * sp, ty = dy * sp, ex = tx - u.vx, ey = ty - u.vy, e = Math.hypot(ex, ey), k = Math.min(1, rate * DT / (e || 1)); u.vx += ex * k; u.vy += ey * k;
     }
     u.x += u.vx * DT; u.y += u.vy * DT;
     for (const o of this.units) if (o !== u && o.alive && Math.abs(o.z - u.z) < 90) { const d = dist(o, u) || 1, g = girth(u) + girth(o) - 6 - d; if (g > 0) { u.x += (u.x - o.x) / d * g * 0.3 * Math.max(0.15, gives(u)); u.y += (u.y - o.y) / d * g * 0.3 * Math.max(0.15, gives(u)); } }
