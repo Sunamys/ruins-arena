@@ -2,6 +2,10 @@
 
 A third-person 5v5 PvP arena game against bots or online with friends, for the browser now and Steam later. See `README.md` for controls and the file map. The owner also keeps a private "Ruins arena: game note" document, which holds the play link; ask them for its link if you don't have it.
 
+## This is a separate copy
+
+This repository, `ruins-arena-next`, was copied from `Sunamys/ruins-arena` at commit 5316bc4 for a new round of edits. The original is the live game. Until the owner says otherwise, work here must not touch it: do not push to `ruins-arena`, and skip steps 4 to 6 of "After every change", because the web version, the play link and the game note all belong to the original.
+
 ## What the owner wants
 
 - **The look comes first:** watercolor, like the first edition base set Pokémon cards. They love the brush effect over the whole picture (the painterly filter in `src/view.ts`). Never remove it, and check new art through it.
