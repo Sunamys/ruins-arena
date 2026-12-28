@@ -23,23 +23,35 @@ function clang(vol: number) {
   const s = c.createBufferSource(), hp = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise; hp.type = 'highpass'; hp.frequency.value = 1500; g.gain.setValueAtTime(2.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09); s.connect(hp).connect(g).connect(dry); s.start(t, Math.random() * 0.4, 0.09);
 }
 /** Notes for bullet hits: C major pentatonic, so any run of them sounds in tune with each other and with the kill chime. */
-const SCALE = [1046.5, 1174.7, 1318.5, 1568, 1760, 2093, 2349.3, 2637]; let run = 0, slot = 0, ended = -9;
+const SCALE = [1046.5, 1174.7, 1318.5, 1568, 1760, 2093, 2349.3, 2637]; let run = 0, slot = 0, ended = -9, spin = 0;
 /** A tiny struck metal bar: a clean note, the uneven overtones of real metal dying off faster, and a click for the strike. It skips the main compressor so gunshots don't duck it. */
-function tink(f: number, vol: number, weight: number, at: number) {
+const METAL: Record<string, { oct: number; ring: number; click: number; parts: readonly (readonly [number, number, number])[] }> = {
+  // Orc: thick iron. Elf: a thin silver bell. Goblin: a tin music box.
+  warden: { oct: 0.5, ring: 0.8, click: 0.4, parts: [[1, 0.46, 1], [1.007, 0.26, 0.8], [2.41, 0.26, 0.5], [3.9, 0.17, 0.3], [6.1, 0.08, 0.14]] },
+  stalker: { oct: 1, ring: 1.5, click: 0.14, parts: [[1, 0.5, 1], [1.003, 0.24, 1], [2.0, 0.14, 0.7], [3.01, 0.11, 0.5], [5.2, 0.05, 0.2]] },
+  weaver: { oct: 1, ring: 1, click: 0.25, parts: [[1, 0.5, 1], [1.004, 0.22, 0.9], [2.756, 0.2, 0.42], [5.404, 0.08, 0.16]] },
+};
+function tink(f: number, vol: number, weight: number, at: number, gun = 'weaver') {
   if (!ctx || vol < 0.01) return; const c = ctx, g0 = c.createGain(), wet = c.createGain(); g0.gain.value = vol; wet.gain.value = 0.22; g0.connect(bells); g0.connect(wet).connect(hall);
-  const cent = 1 + (Math.random() - 0.5) * 0.006, len = 0.2 + weight * 0.4;
-  for (const [k, v, l] of [[1, 0.5, 1], [1.004, 0.22, 0.9], [2.756, 0.2, 0.42], [5.404, 0.08, 0.16]] as const) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = Math.min(15000, f * k * cent); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(v, at + 0.0015); g.gain.exponentialRampToValueAtTime(0.0004, at + len * l); o.connect(g).connect(g0); o.start(at); o.stop(at + len * l); }
-  const s = c.createBufferSource(), hp = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise; hp.type = 'highpass'; hp.frequency.value = 5000; g.gain.setValueAtTime(0.25, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.012); s.connect(hp).connect(g).connect(g0); s.start(at, Math.random() * 0.4, 0.012);
+  const kind = METAL[gun]!; f *= kind.oct; const cent = 1 + (Math.random() - 0.5) * 0.006, len = (0.2 + weight * 0.4) * kind.ring;
+  for (const [k, v, l] of kind.parts) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = Math.min(15000, f * k * cent); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(v, at + 0.0015); g.gain.exponentialRampToValueAtTime(0.0004, at + len * l); o.connect(g).connect(g0); o.start(at); o.stop(at + len * l); }
+  const s = c.createBufferSource(), hp = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise; hp.type = 'highpass'; hp.frequency.value = 5000; g.gain.setValueAtTime(kind.click, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.012); s.connect(hp).connect(g).connect(g0); s.start(at, Math.random() * 0.4, 0.012);
   if (weight > 0.6) { const o = c.createOscillator(), q = c.createGain(); o.frequency.value = f / 2; q.gain.setValueAtTime(0.22 * weight, at); q.gain.exponentialRampToValueAtTime(0.0004, at + 0.3); o.connect(q).connect(g0); o.start(at); o.stop(at + 0.3); }
 }
 export const sfx = {
   /** A bullet hitting a fighter. Your own hits climb the scale while they keep coming, then play around its top; pellets that land together become a quick strum. */
-  tink(who: 'mine' | 'me' | 'other', dmg: number, v: number) {
+  tink(who: 'mine' | 'me' | 'other', dmg: number, v: number, gun = 'weaver') {
     if (!ctx) return; const t = ctx.currentTime, w = Math.min(1, dmg / 40);
-    if (who === 'me') { tink(SCALE[Math.floor(Math.random() * 3)]! / 2, 0.16, w, t); return; } if (who === 'other') { tink(SCALE[Math.floor(Math.random() * 4)]!, 0.09 * v, w * 0.5, t); return; }
-    if (t - ended > 1.3) run = 0; ended = t; const top = SCALE.length, n = run < top ? run : top - 3 + [1, 0, 2, 1, 2, 0][(run - top) % 6]!; run++; slot = Math.max(t, slot + 0.032); if (slot - t > 0.25) { slot -= 0.032; return; } tink(SCALE[n]!, 0.3 + 0.16 * w, w, slot);
+    if (who === 'me') { tink(SCALE[Math.floor(Math.random() * 3)]! / 2, 0.16, w, t, gun); return; } if (who === 'other') { tink(SCALE[Math.floor(Math.random() * 4)]!, 0.09 * v, w * 0.5, t, gun); return; }
+    if (t - ended > 1.3) run = 0; ended = t; const top = SCALE.length, n = run < top ? run : top - 3 + [1, 0, 2, 1, 2, 0][(run - top) % 6]!; run++; slot = Math.max(t, slot + 0.032); if (slot - t > 0.25) { slot -= 0.032; return; } tink(SCALE[n]!, 0.3 + 0.16 * w, w, slot, gun);
   },
-  shot(c: string, v: number) { if (c === 'warden') boom(36, 0.5, 1500, 1.7 * v, 1.5); else if (c === 'stalker') boom(44, 0.4, 1900, 1.5 * v, 1.2); else boom(56, 0.14, 1300, 0.8 * v, 0); },
+  /** Each gun keeps its deep boom, tuned to C or G, and adds the same metal its bullets ring with, in the same key as the hits. */
+  shot(c: string, v: number) {
+    if (!ctx || v < 0.02) return; const t = ctx.currentTime;
+    if (c === 'warden') { boom(32.7, 0.5, 1500, 1.7 * v, 1.5); tink(523.3, 0.62 * v, 0.9, t + 0.012, c); tink(784, 0.34 * v, 0.6, t + 0.03, c); }
+    else if (c === 'stalker') { boom(49, 0.4, 1900, 1.5 * v, 1.2); tone(784, 392, 0.09, 0.2 * v, 'triangle'); tink(523.3, 0.42 * v, 0.7, t + 0.01, c); tink(784, 0.24 * v, 0.7, t + 0.05, c); }
+    else { boom(65.4, 0.14, 1300, 0.8 * v, 0); tink([523.3, 659.3, 784, 659.3][spin++ % 4]!, 0.24 * v, 0, t, c); }
+  },
   deflect(v: number) { tone(980, 620, 0.12, 0.28 * v, 'triangle'); tone(190, 90, 0.1, 0.4 * v); },
   slide(v: number) { rush(620, 0.75, 0.5 * v, 0.06); },
   swing(h: boolean, v: number) { rush(h ? 800 : 1700, h ? 0.45 : 0.18, (h ? 0.5 : 0.3) * v, h ? 0.2 : 0.05); },

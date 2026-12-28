@@ -15,14 +15,14 @@ export const ZONES = [{ name: 'A', x: 740, y: 1100 }, { name: 'B', x: W / 2, y: 
 export interface Ability { name: string; text: string; cost: number; cd: number; cast: number }
 export interface ClassDef { name: string; role: string; hp: number; speed: number; resource: 'Rage' | 'Energy' | 'Mana'; gun: { name: string; dmg: number; n: number; cd: number; range: number; speed: number; spread: number; mag: number; reload: number }; kit: Record<Slot, Ability> }
 export const CLASSES: Record<Cls, ClassDef> = {
-  warden: { name: 'Warden', role: 'Armoured bruiser who closes in and holds ground', hp: 280, speed: 270, resource: 'Rage',
-    gun: { name: 'Scattergun', dmg: 9, n: 7, cd: 0.85, range: 330, speed: 1150, spread: 0.17, mag: 6, reload: 1.6 },
+  warden: { name: 'Warden', role: 'Orc bruiser who closes in and holds ground', hp: 280, speed: 270, resource: 'Rage',
+    gun: { name: 'Scrap cannon', dmg: 9, n: 7, cd: 0.85, range: 330, speed: 1150, spread: 0.17, mag: 6, reload: 1.6 },
     kit: { q: { name: 'Charge', text: 'Rush forward. Roots the first enemy you hit.', cost: 0, cd: 11, cast: 0 }, e: { name: 'Leg sweep', text: 'Spin low and knock down everyone around you. Jump to avoid it.', cost: 25, cd: 14, cast: 0.35 }, r: { name: 'Ground slam', text: 'Hit and slow everyone around you.', cost: 30, cd: 8, cast: 0.35 }, c: { name: 'Earthbreaker', text: 'Ultimate. For 8 seconds your melee hits all around you, much harder.', cost: 0, cd: 0, cast: 0.5 } } },
-  stalker: { name: 'Stalker', role: 'Long-range hunter who picks when to fight', hp: 190, speed: 305, resource: 'Energy',
-    gun: { name: 'Long rifle', dmg: 41, n: 1, cd: 0.7, range: 980, speed: 2100, spread: 0.012, mag: 8, reload: 1.7 },
+  stalker: { name: 'Stalker', role: 'Elf hunter who picks when to fight', hp: 190, speed: 305, resource: 'Energy',
+    gun: { name: 'Moonwood rifle', dmg: 41, n: 1, cd: 0.7, range: 980, speed: 2100, spread: 0.012, mag: 8, reload: 1.7 },
     kit: { q: { name: 'Vanish', text: 'Go unseen for 4 seconds. Melee from hiding hits 60% harder.', cost: 40, cd: 16, cast: 0 }, e: { name: 'Venom shot', text: 'Poisons the target for 8 seconds.', cost: 30, cd: 7, cast: 0 }, r: { name: 'Snare trap', text: 'Place a hidden trap that roots.', cost: 30, cd: 12, cast: 0.4 }, c: { name: 'Starfall', text: 'Ultimate. Loose a fan of piercing bolts.', cost: 0, cd: 0, cast: 0.6 } } },
-  weaver: { name: 'Weaver', role: 'Spellcaster who heals, slows and disables', hp: 190, speed: 285, resource: 'Mana',
-    gun: { name: 'Repeater', dmg: 9.5, n: 1, cd: 0.115, range: 620, speed: 1350, spread: 0.055, mag: 32, reload: 1.8 },
+  weaver: { name: 'Weaver', role: 'Goblin tinkerer who heals, slows and disables', hp: 190, speed: 285, resource: 'Mana',
+    gun: { name: 'Spark rattler', dmg: 9.5, n: 1, cd: 0.115, range: 620, speed: 1350, spread: 0.055, mag: 32, reload: 1.8 },
     kit: { q: { name: 'Rime bolt', text: 'Heavy bolt that slows by half.', cost: 18, cd: 2.5, cast: 1.1 }, e: { name: 'Mend', text: 'Heal the ally nearest your cursor, or yourself.', cost: 26, cd: 3, cast: 1.4 }, r: { name: 'Hex', text: 'Disable an enemy for 3 seconds. Any damage breaks it.', cost: 24, cd: 15, cast: 1.2 }, c: { name: 'Tempest', text: 'Ultimate. Call a storm that burns and slows an area.', cost: 0, cd: 0, cast: 0.9 } } },
 };
 export const MELEE = { light: { wind: 0.17, rec: 0.3, dmg: 42, reach: 62, arc: 0.9, lunge: 105, speed: 900 }, heavy: { wind: 0.5, rec: 0.55, dmg: 95, reach: 70, arc: 0.75, lunge: 205, speed: 980 }, assist: 0.55, stop: 52, hold: 0.2 };

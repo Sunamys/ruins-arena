@@ -1,6 +1,6 @@
 # Ruins arena
 
-A 3v3 arena game for the browser with a watercolor look and a camera behind the player. Three classes (Warden, Stalker, Weaver) fight over three zones with guns, abilities, and light, heavy and parry melee. This is a prototype: you play with and against bots.
+A 3v3 arena game for the browser with a watercolor look and a camera behind the player. Three classes (the Warden, an orc; the Stalker, an elf; the Weaver, a goblin) fight over three zones with guns, abilities, and light, heavy and parry melee. This is a prototype: you play with and against bots.
 
 ## Run it
 
