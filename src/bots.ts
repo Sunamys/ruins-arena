@@ -1,4 +1,4 @@
-import { CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, SWEEP, W, ZONES, ZONE_R, edgeOf, idle, inZone as holds, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
+import { room, CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, SWEEP, W, ZONES, ZONE_R, edgeOf, idle, inZone as holds, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
 /** Bots plan on the ground, in cells this wide. Small enough to find the gaps between turned stones. */
 export const CELL = 20;
 const GW = W / CELL, GH = H / CELL, N = GW * GH, mid = (k: number) => (k + 0.5) * CELL;
@@ -57,10 +57,12 @@ export class Brain {
     // Block what is winding up nearby; heavies are easier to read than lights.
     const threat = m.units.find(o => o.team !== u.team && o.alive && o.stealth <= 0 && o.melee?.phase === 'wind' && D(o) < meleeReach(o, o.melee.kind) + meleeLunge(o, o.melee.kind) + 30 && Math.abs(o.z - u.z) < 62 && Math.abs(turn(o.aim, Math.atan2(u.y - o.y, u.x - o.x))) < 0.7);
     if (threat && !this.blockRoll && this.spring && !u.air && !u.melee && this.hop <= 0 && threat.melee!.t > MELEE[threat.melee!.kind].wind - 0.13) { this.hop = 0.12; this.spring = false; }
-    if (threat && this.blockRoll && u.stam * BLOCK.hp > MELEE[threat.melee!.kind].dmg + 8 && threat.melee!.t > (threat.melee!.kind === 'heavy' ? 0.28 : 0.13)) this.guard = 0.35 + m.rnd() * 0.3;
+    if (threat && this.blockRoll && u.stam * room(u) > MELEE[threat.melee!.kind].dmg + 8 && threat.melee!.t > (threat.melee!.kind === 'heavy' ? 0.28 : 0.13)) this.guard = 0.35 + m.rnd() * 0.3;
     // Under fire with shields down, sometimes turn bullets back instead of trading.
     if (this.guard <= 0 && u.stam > 0.7 && !u.cast && !u.melee && u.calm < 0.3 && u.hp < CLASSES[u.cls].hp * 0.6 && foe.fireCd > 0 && m.rnd() < 0.012 * this.skill) this.guard = 0.7 + m.rnd() * 0.8;
     if (this.guard > 0) { this.guard -= dt; i.block = u.stam > 0.25; i.aim = to; return i; }
+    // The great barrier: hold it up on the way in and between swings, for whoever is standing in it.
+    if (u.ultT > 0 && u.stam > 0.12 && !u.melee && this.melee <= 0 && d > 150) { i.block = true; return i; }
     const guarded = foe.block > 0;
     this.wait -= dt;
     if (this.combo && u.melee?.kind === 'light' && u.melee.phase === 'rec' && u.melee.hit.length && u.jab < MELEE.chain - 1) { i.light = true; return i; }
@@ -75,7 +77,7 @@ export class Brain {
     if (!u.air && !u.squat && u.cd.dash <= 0 && this.hop <= 0 && this.wavy <= 0 && !u.melee && !u.cast && u.calm < 1.2 && m.rnd() < 0.02 * (this.skill - 0.3)) this.wavy = 6;
     if (weak && u.cd.dash <= 0 && d < 300 && m.rnd() < 0.03) { i.dash = true; i.mx = -ax; i.my = -ay; }
     const ok = (s: 'q' | 'e' | 'r') => u.cd[s] <= 0 && u.res >= kit[s].cost && u.gcd <= 0 && !u.cast && u.lock <= 0; const p = m.rnd() < 0.05;
-    if (p && u.ult >= 100 && !u.cast && (u.cls === 'orc' ? d < 260 : d < 560)) i.c = true;
+    if (p && u.ult >= 100 && !u.cast && (u.cls === 'orc' ? d < 450 : d < 560)) i.c = true;
     else if (p && u.cls === 'orc') { if (ok('q') && d > 130 && d < 400) i.q = true; else if (ok('r') && d < 160 && !apart) i.r = true; else if (ok('e') && d < SWEEP.r - 15 && !u.air && foe.z - u.z < SWEEP.over && foe.stun <= 0) i.e = true; }
     else if (p && u.cls === 'elf') { if (ok('e') && foe.venom <= 0) i.e = true; else if (ok('q') && weak) i.q = true; else if (ok('r') && (d < 260 || inZone)) i.r = true; }
     else if (p && u.cls === 'goblin') { // Mend whoever is worst off, unless someone is close enough to interrupt it. Rime fills a reload, reaches past the gun or slows an Orc on the way in.
@@ -88,7 +90,7 @@ export class Brain {
   private protect(m: Match, u: Unit, i: Input, foes: Unit[], dt: number): boolean {
     const spot = (o: Unit, a: Unit) => { const l = Math.hypot(a.x - o.x, a.y - o.y) || 1, dx = (a.x - o.x) / l, dy = (a.y - o.y) / l, t = Math.max(Math.min(46, l * 0.5), Math.min(l - Math.min(40, l * 0.4), (u.x - o.x) * dx + (u.y - o.y) * dy)), x = o.x + dx * t, y = o.y + dy * t; return { x, y, d: Math.hypot(x - u.x, y - u.y) }; };
     if (!this.cover) {
-      if (!this.coverRoll || u.air || u.stam * BLOCK.hp < MELEE.light.dmg + 8 || u.melee || u.rush > 0 || u.root > 0 || u.hp < 120) return false;
+      if (!this.coverRoll || u.air || u.stam * room(u) < MELEE.light.dmg + 8 || u.melee || u.rush > 0 || u.root > 0 || u.hp < 120) return false;
       const reach = u.cd.dash <= 0 ? (FLOW.dash + FLOW.dashFlow * u.flow) * 0.2 + BLOCK.cover * 0.6 : BLOCK.cover * 1.3;
       for (const o of foes) {
         const w = o.melee; if (w?.phase !== 'wind' || w.tgt === undefined || w.tgt === u.id || w.t < 0.24 - this.skill * 0.14) continue; const a = m.units[w.tgt]!; if (!a.alive || a.block > 0) continue;

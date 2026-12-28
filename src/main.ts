@@ -3,7 +3,7 @@ import '@fontsource/alegreya-sans/latin-700.css';
 import '@fontsource/alegreya-sans/latin-800.css';
 import '@fontsource/alegreya-sans-sc/latin-800.css';
 import './style.css';
-import { CLASSES, DT, FLOW, MATCH, Match, BLOCK, POWER, TEAM_SIZE, idle, level, type Cls, type Ev, type Input, type Slot, type Unit } from './sim';
+import { CLASSES, DT, FLOW, MATCH, Match, BLOCK, POWER, TEAM_SIZE, idle, level, room as holds, type Cls, type Ev, type Input, type Slot, type Unit } from './sim';
 import { Brain } from './bots';
 import { EVERY, GuestGame, HostGame, NAMES, PROTO, cleanName, fill, isCls, lean, type Bots, type Player, type Seat } from './net';
 import { canPlay, host, inviteCode, inviteLink, join, newCode, type Wire } from './link';
@@ -89,8 +89,8 @@ function dock() {
 const q1 = (s: string) => document.querySelector<HTMLElement>(s)!, sx = (s: string, v: number) => { q1(s).style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; }, text = (e: HTMLElement, s: string) => { if (e.textContent !== s) e.textContent = s; };
 /** Two bars, each with a pale trail behind what was just lost: the block charge in gold, and under it, a little bigger, health. */
 function life(max: number) {
-  const bar = (id: string, now: number, top: number, tick: number) => { const w = `${now / top * 100}%`; q1(`#${id} i`).style.width = q1(`#${id} u`).style.width = w; q1(`#${id} em`).style.backgroundSize = `${tick / top * 100}% 100%`; }, gold = me.alive ? me.stam * BLOCK.hp : 0, g = $('guard');
-  bar('life', me.hp, max, 100); bar('guard', gold, BLOCK.hp, 50); text(q1('#life b'), String(Math.ceil(me.hp))); text(q1('#guard b'), me.broken > 0 ? 'Broken' : String(Math.ceil(gold)));
+  const bar = (id: string, now: number, top: number, tick: number) => { const w = `${now / top * 100}%`; q1(`#${id} i`).style.width = q1(`#${id} u`).style.width = w; q1(`#${id} em`).style.backgroundSize = `${tick / top * 100}% 100%`; }, gold = me.alive ? me.stam * holds(me) : 0, g = $('guard');
+  bar('life', me.hp, max, 100); bar('guard', gold, holds(me), me.ultT > 0 ? 100 : 50); text(q1('#life b'), String(Math.ceil(me.hp))); text(q1('#guard b'), me.broken > 0 ? 'Broken' : String(Math.ceil(gold)));
   g.classList.toggle('held', me.block > 0); g.classList.toggle('perfect', me.perf > 0); g.classList.toggle('broke', me.broken > 0); $('life').classList.toggle('hurt', me.alive && me.hp < max * 0.35);
 }
 function hud(dt: number) {

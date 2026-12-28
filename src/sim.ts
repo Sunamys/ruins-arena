@@ -42,7 +42,7 @@ export interface ClassDef { name: string; role: string; hp: number; speed: numbe
 export const CLASSES: Record<Cls, ClassDef> = {
   orc: { name: 'Orc', role: 'Bruiser who closes in and holds ground', hp: 560, speed: 270, resource: 'Rage',
     gun: { name: 'Scrap cannon', dmg: 11.7, n: 7, cd: 0.85, range: 330, speed: 1150, spread: 0.14, mag: 6, reload: 1.6 },
-    kit: { q: { name: 'Charge', text: 'Rush forward. Roots the first enemy you hit.', cost: 0, cd: 11, cast: 0 }, e: { name: 'Leg sweep', text: 'Spin low and knock down everyone around you. Jump to avoid it.', cost: 25, cd: 14, cast: 0.35 }, r: { name: 'Ground slam', text: 'Hit and slow everyone around you.', cost: 30, cd: 8, cast: 0.35 }, c: { name: 'Earthbreaker', text: 'Ultimate. For 8 seconds your melee hits all around you, much harder.', cost: 0, cd: 0, cast: 0.5 } } },
+    kit: { q: { name: 'Charge', text: 'Rush forward. Roots the first enemy you hit.', cost: 0, cd: 11, cast: 0 }, e: { name: 'Leg sweep', text: 'Spin low and knock down everyone around you. Jump to avoid it.', cost: 25, cd: 14, cast: 0.35 }, r: { name: 'Ground slam', text: 'Hit and slow everyone around you.', cost: 30, cd: 8, cast: 0.35 }, c: { name: 'Earthbreaker', text: 'Ultimate. For 8 seconds your block is a great barrier: double the charge, and wide enough to cover allies. Your melee hits all around you.', cost: 0, cd: 0, cast: 0.5 } } },
   elf: { name: 'Elf', role: 'Hunter who picks when to fight', hp: 380, speed: 305, resource: 'Energy',
     gun: { name: 'Moonwood rifle', dmg: 53.3, n: 1, cd: 0.7, range: 980, speed: 2500, spread: 0.012, mag: 8, reload: 1.7 },
     kit: { q: { name: 'Vanish', text: 'Go unseen for 4 seconds. Melee from hiding hits 60% harder.', cost: 40, cd: 16, cast: 0 }, e: { name: 'Venom shot', text: 'Poisons the target for 8 seconds.', cost: 30, cd: 7, cast: 0 }, r: { name: 'Snare trap', text: 'Place a hidden trap that roots.', cost: 30, cd: 12, cast: 0.4 }, c: { name: 'Starfall', text: 'Ultimate. Loose a fan of piercing bolts.', cost: 0, cd: 0, cast: 0.6 } } },
@@ -89,6 +89,12 @@ export const muzzle = (u: Unit) => u.z + SIZE[u.cls] * (u.slide > 0 ? 32 : u.low
  *  Breaking means `stun` seconds helpless, taking `hurt` times the damage, and starting again from the `back` share of the charge. `stam` on a unit is the share left, 0 to 1.
  *  It is a full circle that turns bullets and covers teammates within `cover` of a swing's path. `weak` is the half-angle of the weak spot in the back, which only counts for melee aimed at the blocker. */
 export const BLOCK = { hp: 300, /** Share of the soaked damage that heals the holder. */ heal: 1, /** How well it works against bullets: this share is soaked and healed, and the rest gets through. Bullets still fly back at full `bounce`. */ bullets: 0.75, leak: 12, min: 0.16, refill: 9, back: 0.5, stun: 3, hurt: 1.5, pop: 430, weak: 40 * Math.PI / 180, cover: 58, again: 0.12, bounce: 0.2, brake: 4500 };
+/** The Orc's ultimate: for `time` seconds a held block holds `hp` and reaches `r` around him. Bullets from outside turn back at its edge, and swings at any teammate inside meet it. Shots fired from inside it still hit. It ends if it breaks. */
+export const GREAT = { time: 8, hp: 600, r: 150 };
+/** How much a full charge holds right now. */
+export const room = (u: Unit) => u.ultT > 0 ? GREAT.hp : BLOCK.hp;
+/** Radius of the great barrier while it is up, or 0. */
+export const great = (u: Unit) => u.ultT > 0 && u.block > 0 && u.ward <= 0 ? GREAT.r * guard(u) : 0;
 /** Perfect block: raise it no more than `window` seconds before a hit lands. That hit costs nothing, and for `time` seconds the block stays up by itself, loses no charge, and leaves the hands free once the key is let go. It must have been down for `rest` seconds first, so tapping it over and over does not work. */
 export const PERFECT = { window: 0.12, time: 0.8, rest: 0.4, /** Bots react like clockwork, so only this share of theirs can be perfect. */ bots: 0.2 };
 /** Momentum: builds while running, fills at once on a dash, and lengthens the next dash. */
@@ -183,7 +189,8 @@ export class Match {
   private tick(u: Unit, i: Input) {
     const c = CLASSES[u.cls], down = (v: number) => Math.max(0, v - DT);
     for (const k of ['q', 'e', 'r', 'dash', 'block'] as const) u.cd[k] = down(u.cd[k]);
-    for (const k of ['gcd', 'lock', 'stun', 'root', 'slow', 'hex', 'stealth', 'trip', 'ultT', 'fireCd', 'dashT', 'airT', 'block', 'safe', 'broken', 'pow', 'land', 'skim', 'after', 'ward', 'off', 'perf', 'rest'] as const) u[k] = down(u[k]);
+    const was = u.ultT; for (const k of ['gcd', 'lock', 'stun', 'root', 'slow', 'hex', 'stealth', 'trip', 'ultT', 'fireCd', 'dashT', 'airT', 'block', 'safe', 'broken', 'pow', 'land', 'skim', 'after', 'ward', 'off', 'perf', 'rest'] as const) u[k] = down(u[k]);
+    if (was > 0 && !u.ultT) u.stam = Math.min(1, u.stam * GREAT.hp / BLOCK.hp); // what is left carries over
     if ((u.drT = down(u.drT)) === 0) u.drN = 0; if (u.pow <= 0 && u.powWho.length) u.powWho = [];
     u.calm += DT; if (u.calm > 8) u.hp = Math.min(c.hp, u.hp + 12 * DT);
     u.res = Math.max(0, Math.min(100, u.res + (u.cls === 'orc' ? (u.calm > 5 ? -1.5 : 2) : u.cls === 'elf' ? 12 : 4.5) * DT)); u.ult = Math.min(100, u.ult + 0.85 * DT);
@@ -201,8 +208,8 @@ export class Match {
     const c = CLASSES[u.cls];
     // Block: up for as long as the key is held and the charge lasts, on the ground or in the air.
     if (i.block && !u.pOn && !u.melee && !u.rush && u.cd.block <= 0 && u.stam > 0.08) { u.pOn = true; u.pT = u.rest > 0 || (u.bot && this.rnd() > PERFECT.bots) ? PERFECT.window : 0; u.cast = null; u.hold = 0; }
-    if (u.pOn) { u.pT += DT; if (u.perf <= 0) u.stam -= DT / BLOCK.leak; if (u.stam <= 0) { this.shatter(u); return; } if (!i.block && u.pT >= BLOCK.min) this.lower(u); else { u.block = 0.05; u.stealth = 0; } }
-    else u.stam = Math.min(1, u.stam + DT / BLOCK.refill);
+    if (u.pOn) { u.pT += DT; if (u.perf <= 0) u.stam -= DT / BLOCK.leak * BLOCK.hp / room(u); if (u.stam <= 0) { this.shatter(u); return; } if (!i.block && u.pT >= BLOCK.min) this.lower(u); else { u.block = 0.05; u.stealth = 0; } }
+    else u.stam = Math.min(1, u.stam + DT / BLOCK.refill * BLOCK.hp / room(u));
     if (u.perf > 0) u.block = 0.05;
     // In a jump, a dash only works right as the feet leave the ground (or just before landing), which makes it a wavedash. Higher up it is an air dash. Too early in the squat does nothing.
     const go = edge('dash') || (u.dashNext && u.air), up = u.air ? u.z - floorAt(u.x, u.y, u.z) : 0; if (u.air || !u.squat) u.dashNext = false;
@@ -231,10 +238,10 @@ export class Match {
   /** What the held shield soaks up comes back as health. */
   private mend(u: Unit, n: number) { const h = Math.max(0, Math.min(n, CLASSES[u.cls].hp - u.hp)); u.hp += h; if (h >= 0.5) this.events.push({ type: 'absorb', id: u.id, n: Math.round(h) }); }
   /** The shield takes this much damage in place of whoever is behind it. Returns false if that was the end of it. */
-  private soak(u: Unit, n: number) { if (u.ward <= 0) { if (u.pOn && u.pT <= PERFECT.window && u.perf <= 0) { u.perf = PERFECT.time; this.events.push({ type: 'perfect', id: u.id }); } this.mend(u, Math.min(n, u.stam * BLOCK.hp) * BLOCK.heal); if (u.perf > 0) return true; u.stam -= n / BLOCK.hp; return u.stam > 0; } this.mend(u, Math.min(n, u.wardHp) * BLOCK.heal); u.wardHp -= n; if (u.wardHp > 0) return true; u.ward = u.block = 0; this.events.push({ type: 'wardbroke', id: u.id }); return false; }
+  private soak(u: Unit, n: number) { if (u.ward <= 0) { if (u.pOn && u.pT <= PERFECT.window && u.perf <= 0) { u.perf = PERFECT.time; this.events.push({ type: 'perfect', id: u.id }); } this.mend(u, Math.min(n, u.stam * room(u)) * BLOCK.heal); if (u.perf > 0) return true; u.stam -= n / room(u); return u.stam > 0; } this.mend(u, Math.min(n, u.wardHp) * BLOCK.heal); u.wardHp -= n; if (u.wardHp > 0) return true; u.ward = u.block = 0; this.events.push({ type: 'wardbroke', id: u.id }); return false; }
   private lower(u: Unit) { u.pOn = false; u.block = 0; u.pT = 0; u.rest = PERFECT.rest; u.cd.block = BLOCK.again; }
   /** The shield is gone: thrown up, helpless, and easier to hurt until it wears off. */
-  private shatter(u: Unit) { this.lower(u); u.stam = BLOCK.back; u.stun = u.broken = BLOCK.stun; u.cast = null; u.melee = null; u.hold = 0; u.slide = 0; u.vx *= 0.2; u.vy *= 0.2; u.vz = BLOCK.pop; u.air = true; u.fast = false; this.events.push({ type: 'broken', id: u.id }); }
+  private shatter(u: Unit) { this.lower(u); u.ultT = 0; u.stam = BLOCK.back; u.stun = u.broken = BLOCK.stun; u.cast = null; u.melee = null; u.hold = 0; u.slide = 0; u.vx *= 0.2; u.vy *= 0.2; u.vz = BLOCK.pop; u.air = true; u.fast = false; this.events.push({ type: 'broken', id: u.id }); }
 
   private leap(u: Unit, i: Input, free: boolean, edge: (k: keyof Input) => boolean) {
     const can = free && u.root <= 0 && u.rush <= 0 && !u.melee, up = (v: number, again: boolean) => { u.vz = v; u.air = true; u.fast = false; u.slide = u.airT = u.ride = 0; this.events.push({ type: 'jump', id: u.id, again }); };
@@ -310,10 +317,10 @@ export class Match {
   private resolve(u: Unit, s: Slot, tx: number, ty: number) {
     const a = CLASSES[u.cls].kit[s]; let hexed: Unit | undefined;
     if (u.cls === 'goblin' && s === 'r' && !(hexed = this.pick(u, tx, ty))) return this.deny(u, 'Target lost');
-    if (s === 'c') u.ult = 0; else { u.cd[s] = a.cd; u.res -= a.cost; } u.safe = 0; this.events.push({ type: 'cast', id: u.id, slot: s }); this.mend(u, RESTORE.hp); u.stam = Math.min(1, u.stam + RESTORE.block / BLOCK.hp);
+    if (s === 'c') u.ult = 0; else { u.cd[s] = a.cd; u.res -= a.cost; } u.safe = 0; this.events.push({ type: 'cast', id: u.id, slot: s }); this.mend(u, RESTORE.hp); u.stam = Math.min(1, u.stam + RESTORE.block / room(u));
     const foes = (r: number) => this.units.filter(o => o.team !== u.team && o.alive && dist(o, u) < r + R && o.z - u.z < 45 && u.z - o.z < this.under(u, 45) && sees(u, o));
     if (u.cls === 'orc') {
-      if (s === 'q') { u.rush = 0.5; u.rushDir = u.aim; } else if (s === 'e') this.sweep(u); else if (s === 'c') { u.ultT = 8; u.stam = 1; }
+      if (s === 'q') { u.rush = 0.5; u.rushDir = u.aim; } else if (s === 'e') this.sweep(u); else if (s === 'c') { u.ultT = GREAT.time; u.stam = 1; }
       else { this.events.push({ type: 'slam', x: u.x, y: u.y, z: u.air ? floorAt(u.x, u.y, u.z) : u.z, r: 170 }); for (const o of foes(170)) { this.hurt(o, u.id, 38, false); this.cc(o, 'slow', 3); } }
     } else if (u.cls === 'elf') {
       if (s === 'q') { u.stealth = 4; u.venom = 0; } else if (s === 'e') this.shoot(u, 'venom', 0, 1300, 800, 18);
@@ -342,7 +349,7 @@ export class Match {
 
   private hurt(o: Unit, by: number, n: number, melee: boolean, tick = false, gun = false) {
     if (!o.alive || o.safe > 0) return; const s = this.units[by]!;
-    if (s.team !== o.team) n *= 1 + POWER.dmg * level(s); n *= 1 - POWER.guard * level(o); if (o.broken > 0) n *= BLOCK.hurt; if (o.ultT > 0) n *= 0.65; if (s.ultT > 0 && !melee) n *= 1.1;
+    if (s.team !== o.team) n *= 1 + POWER.dmg * level(s); n *= 1 - POWER.guard * level(o); if (o.broken > 0) n *= BLOCK.hurt; if (o.ultT > 0) n *= 0.65;
     o.calm = 0; o.stealth = 0; o.hex = 0; o.hp -= n;
     if (s.team !== o.team) { (this.harm[o.id] ??= [])[by] = this.time; s.ult = Math.min(100, s.ult + n * 0.045); if (s.cls === 'orc') s.res = Math.min(100, s.res + n * 0.22); } if (o.cls === 'orc') o.res = Math.min(100, o.res + n * 0.16);
     if (melee && o.cast) { o.cast = null; o.lock = 2; this.events.push({ type: 'interrupt', id: o.id }); }
@@ -372,7 +379,7 @@ export class Match {
   /** Who stops this swing before it lands on `o`: a teammate whose raised shield is in the way, whichever way they face, or `o` unless struck in the back. */
   private blocker(u: Unit, o: Unit): Unit | null {
     const l = dist(o, u) || 1, dx = (o.x - u.x) / l, dy = (o.y - u.y) / l; let first: Unit | null = null, at = l;
-    for (const p of this.units) { if (p === o || p.team !== o.team || !p.alive || p.block <= 0 || p.safe > 0 || !level2(u, p)) continue; const x = p.x - u.x, y = p.y - u.y, t = x * dx + y * dy; if (t > 0 && t < at && Math.abs(x * dy - y * dx) < BLOCK.cover * guard(p) && sees(u, p)) { first = p; at = t; } }
+    for (const p of this.units) { if (p === o || p.team !== o.team || !p.alive || p.block <= 0 || p.safe > 0 || !level2(u, p)) continue; if (dist(p, o) < great(p) && Math.abs(o.z - p.z) < 100 && sees(p, o)) return p; const x = p.x - u.x, y = p.y - u.y, t = x * dx + y * dy; if (t > 0 && t < at && Math.abs(x * dy - y * dx) < BLOCK.cover * guard(p) && sees(u, p)) { first = p; at = t; } }
     return first ?? (o.block > 0 && o.safe <= 0 && (o.ward > 0 || !weakSide(o, u)) ? o : null);
   }
   private strike(u: Unit) {
@@ -382,14 +389,14 @@ export class Match {
     const tgt = m.tgt === undefined ? null : this.units[m.tgt]!, aimed = tgt?.alive && !m.hit.includes(tgt.id) && !near.includes(tgt) ? this.blocker(u, tgt) : null;
     const by = (aimed && aimed !== tgt && dist(aimed, u) <= reach ? aimed : null) ?? near.map(o => this.blocker(u, o)).find(p => p); if (by) { this.blocked(u, by); return; }
     for (const o of near) {
-      m.hit.push(o.id); const back = m.kind === 'heavy' ? 420 : 150, a = Math.atan2(o.y - u.y, o.x - u.x), hid = u.stealth > 0; o.vx += Math.cos(a) * back; o.vy += Math.sin(a) * back; this.hurt(o, u.id, d.dmg * (hid ? 1.6 : 1) * (ult ? 1.5 : 1), true);
+      m.hit.push(o.id); const back = m.kind === 'heavy' ? 420 : 150, a = Math.atan2(o.y - u.y, o.x - u.x), hid = u.stealth > 0; o.vx += Math.cos(a) * back; o.vy += Math.sin(a) * back; this.hurt(o, u.id, d.dmg * (hid ? 1.6 : 1), true);
     }
     if (tgt && dist(tgt, u) <= MELEE.stop) m.v = 0;
     if (m.t >= (m.len ?? 0.08)) { m.phase = 'rec'; m.t = 0; m.v = 0; u.vx *= 0.35; u.vy *= 0.35; u.stealth = 0; }
   }
   /** A swing that meets a shield bounces off. It costs the shield charge, and powers up whoever held it. */
   private blocked(u: Unit, o: Unit) {
-    const m = u.melee!, t = m.tgt, a = Math.atan2(u.y - o.y, u.x - o.x); const held = this.soak(o, MELEE[m.kind].dmg * (u.stealth > 0 ? 1.6 : 1) * (u.ultT > 0 ? 1.5 : 1) * (1 + POWER.dmg * level(u))); this.events.push({ type: 'blocked', id: u.id, by: o.id, saved: t === undefined || t === o.id ? -1 : t, x: (u.x + o.x) / 2, y: (u.y + o.y) / 2 });
+    const m = u.melee!, t = m.tgt, a = Math.atan2(u.y - o.y, u.x - o.x); const held = this.soak(o, MELEE[m.kind].dmg * (u.stealth > 0 ? 1.6 : 1) * (1 + POWER.dmg * level(u))); this.events.push({ type: 'blocked', id: u.id, by: o.id, saved: t === undefined || t === o.id ? -1 : t, x: (u.x + o.x) / 2, y: (u.y + o.y) / 2 });
     m.phase = 'rec'; m.t = 0; m.v = 0; u.stealth = 0; u.vx = Math.cos(a) * 300; u.vy = Math.sin(a) * 300; o.vx -= Math.cos(a) * 110; o.vy -= Math.sin(a) * 110; if (!held) return;
     o.ult = Math.min(100, o.ult + 5); if (!o.powWho.includes(u.id) && o.powWho.length < POWER.max) o.powWho.push(u.id); o.pow = POWER.time; this.events.push({ type: 'power', id: o.id, level: o.powWho.length });
   }
@@ -429,14 +436,19 @@ export class Match {
     const ox = W / 2 - u.x, oy = H / 2 - u.y, r = Math.hypot(ox, oy); if (r > RIM - R) { u.x = W / 2 - ox / r * (RIM - R); u.y = H / 2 - oy / r * (RIM - R); stop(ox / r, oy / r); }
   }
 
+  /** Where a shot meets a fighter, or the edge of a great barrier it comes at from outside. */
+  private meets(s: Shot, o: Unit, dx: number, dy: number, max: number, size: number) {
+    const r = s.kind === 'gun' && o.safe <= 0 ? great(o) : 0, out = r - R * bulk(o); if (r && (dist(s, o) > r || s.z > o.z + tall(o) + 6 + out)) { const t = strikes(s.x, s.y, s.z, dx, dy, s.sl, max, o, out); return t >= 0 && sees(o, { x: s.x + dx * t, y: s.y + dy * t, z: s.z + s.sl * t - 60 }) ? t : -1; }
+    return strikes(s.x, s.y, s.z, dx, dy, s.sl, max, o, size);
+  }
   private stepShots() {
     next: for (const s of this.shots) {
       const v = Math.hypot(s.vx, s.vy), dx = s.vx / v, dy = s.vy / v, go = Math.min(v * DT, s.left), wall = Math.min(ray(s.x, s.y, dx, dy, go, 0, s.z, s.sl), s.sl < 0 ? Math.max(0, -s.z / s.sl) : go), size = (s.kind === 'gun' ? 0 : 7);
-      const hits = this.units.filter(o => o.alive && o.team !== s.team && !s.hit.includes(o.id)).map(o => ({ o, t: strikes(s.x, s.y, s.z, dx, dy, s.sl, wall, o, size) })).filter(h => h.t >= 0).sort((a, b) => a.t - b.t);
+      const hits = this.units.filter(o => o.alive && o.team !== s.team && !s.hit.includes(o.id)).map(o => ({ o, t: this.meets(s, o, dx, dy, wall, size) })).filter(h => h.t >= 0).sort((a, b) => a.t - b.t);
       let stop = wall < go - 0.001;
       for (const { o, t } of hits) {
         // Bullets that meet a block fly back at the shooter, or where the defender is looking if that is elsewhere. Spells pass through.
-        if (s.kind === 'gun' && o.block > 0 && o.safe <= 0) { const from = this.units[s.by]!, back = Math.atan2(from.y - o.y, from.x - o.x), home = from.alive && from.stealth <= 0 && Math.abs(turn(o.aim, back)) < 0.5 && sees(o, from), a = (home ? back : o.aim) + (this.rnd() - 0.5) * 0.06; const works = o.ward > 0 ? 1 : BLOCK.bullets, dmg = s.dmg, by = s.by; this.soak(o, dmg * works * (1 + POWER.dmg * level(from)) * (from.ultT > 0 ? 1.1 : 1)); const back2 = !home ? o.tilt : Math.max(-STEEP, Math.min(STEEP, (from.z + 50 - o.z - 55) / (dist(from, o) || 1))), k = 1 / Math.hypot(1, back2), v3 = v * Math.hypot(1, s.sl); Object.assign(s, { z: o.z + 55, sl: back2, x: o.x + Math.cos(a) * 20, y: o.y + Math.sin(a) * 20, vx: Math.cos(a) * v3 * k, vy: Math.sin(a) * v3 * k, left: 760 * k, dmg: s.dmg * BLOCK.bounce, team: o.team, by: o.id, hit: [o.id] }); if (ray(o.x, o.y, Math.cos(a), Math.sin(a), 21, 0, o.z + 55) < 20.9) s.left = 0; o.ult = Math.min(100, o.ult + 0.3 * works); this.events.push({ type: 'deflect', id: o.id, x: o.x - dx * 54, y: o.y - dy * 54 }); if (works < 1) this.hurt(o, by, dmg * (1 - works), false, false, true); continue next; }
+        if (s.kind === 'gun' && o.block > 0 && o.safe <= 0) { const hx = s.x + dx * t, hy = s.y + dy * t, from = this.units[s.by]!, back = Math.atan2(from.y - o.y, from.x - o.x), home = from.alive && from.stealth <= 0 && Math.abs(turn(o.aim, back)) < 0.5 && sees(o, from), a = (home ? back : o.aim) + (this.rnd() - 0.5) * 0.06; const works = o.ward > 0 ? 1 : BLOCK.bullets, dmg = s.dmg, by = s.by; this.soak(o, dmg * works * (1 + POWER.dmg * level(from))); const back2 = !home ? o.tilt : Math.max(-STEEP, Math.min(STEEP, (from.z + 50 - o.z - 55) / (dist(from, o) || 1))), k = 1 / Math.hypot(1, back2), v3 = v * Math.hypot(1, s.sl); Object.assign(s, { z: o.z + 55, sl: back2, x: o.x + Math.cos(a) * 20, y: o.y + Math.sin(a) * 20, vx: Math.cos(a) * v3 * k, vy: Math.sin(a) * v3 * k, left: 760 * k, dmg: s.dmg * BLOCK.bounce, team: o.team, by: o.id, hit: [o.id] }); if (ray(o.x, o.y, Math.cos(a), Math.sin(a), 21, 0, o.z + 55) < 20.9) s.left = 0; o.ult = Math.min(100, o.ult + 0.3 * works); this.events.push({ type: 'deflect', id: o.id, x: great(o) ? hx : o.x - dx * 54, y: great(o) ? hy : o.y - dy * 54 }); if (works < 1) this.hurt(o, by, dmg * (1 - works), false, false, true); continue next; }
         s.hit.push(o.id); this.hurt(o, s.by, s.dmg, false, false, s.kind === 'gun'); if (o.alive && s.kind === 'rime') this.cc(o, 'slow', 2.5); if (o.alive && s.kind === 'venom' && o.safe <= 0) { o.venom = 8; o.venomBy = s.by; } if (s.kind !== 'star') { s.x += dx * t; s.y += dy * t; s.z += s.sl * t; stop = true; s.left = 0; break; } }
       if (s.left > 0) { s.x += dx * wall; s.y += dy * wall; s.z += s.sl * wall; s.left -= go; } if (stop) s.left = 0;
     }

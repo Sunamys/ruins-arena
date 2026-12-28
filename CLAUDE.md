@@ -7,6 +7,7 @@ A third-person 5v5 PvP arena game against bots or online with friends, for the b
 - **The look comes first:** watercolor, like the first edition base set Pokémon cards. They love the brush effect over the whole picture (the painterly filter in `src/view.ts`). Never remove it, and check new art through it.
 - **The sounds they love:** the clang of a block and the bullet hit "tinks" in `src/audio.ts`. Every other combat sound should be struck metal in the same key (C major pentatonic). No gunpowder booms. Two exceptions they asked for: the Elf's and Goblin's shots sound like light physical projectiles cutting the air (the Orc's stays heavy iron), and kills and assists use plucked strings and a drum so they stand apart.
 - Bullets on a raised block make a small ting of the block's steel (`ting`), well under the clang.
+- The Orc's ultimate is for protecting allies, not for damage: a wide block with double charge (`GREAT`), no damage bonus.
 - Weighty, intentional movement. Animation should be subtle and grounded, not cartoonish or exaggerated.
 - Dashes stay short and not too fast. The air dash is small: one per jump (`aired`), about 1.6 m, and it works even while the dash is on cooldown. The wavedash is separate, costs no cooldown, and only works right as the feet leave the ground, or along a wall (`wallWave`) just after a wall jump or while pressing into it in the air. A wall jump goes where the keys point; into the wall goes up it and climbs on by itself.
 - Using any ability restores a little health and a bit more block charge (`RESTORE` in `src/sim.ts`).
