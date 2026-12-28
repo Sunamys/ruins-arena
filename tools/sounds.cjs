@@ -14,7 +14,7 @@ const { open, out } = require('./page.cjs'), fs = require('node:fs');
       if (a === 'light') [0, 1, 2].forEach(j => { at(0.1 + j * 0.4, () => { me.jab = j; swing(me, 'light'); }); at(0.3 + j * 0.4, () => ev({ type: 'dmg', id: 5, by: 0, n: 42, melee: true, gun: false })); });
       if (a === 'heavy') { at(0.1, () => swing(me, 'heavy')); at(0.65, () => ev({ type: 'dmg', id: 5, by: 0, n: 95, melee: true, gun: false })); }
       if (a === 'smash') { at(0.1, () => swing(me, 'heavy')); [1, 2, 3, 4].forEach(n => at(0.35 + n * 0.25, () => { me.melee.power = n / 4 - 0.1; view.draw(m, me, game().look, 1 / 60, 1, m.units.map(u => ({ x: u.x, y: u.y, z: u.z }))); })); at(1.6, () => ev({ type: 'smash', id: 0, power: 1 })); at(1.8, () => ev({ type: 'dmg', id: 5, by: 0, n: 133, melee: true, gun: false })); }
-      if (a === 'cue') at(0.1, () => swing(o, 'heavy', me.id)); if (a === 'block') at(0.1, () => ev({ type: 'blocked', id: 0, by: 5, saved: -1 }));
+      if (a === 'chain') { at(0.1, () => ev({ type: 'cast', id: 0, slot: 'e' })); at(0.5, () => ev({ type: 'hooked', id: 5, by: 0 })); } if (a === 'stone') at(0.1, () => ev({ type: 'slab', id: 0, x: me.x, y: me.y, up: true })); if (a === 'cue') at(0.1, () => swing(o, 'heavy', me.id)); if (a === 'block') at(0.1, () => ev({ type: 'blocked', id: 0, by: 5, saved: -1 }));
       if (a === 'star') for (let k = 0; k < 12; k++) at(0.1 + k * 0.09, () => ev({ type: 'star', id: 0, n: k }));
       if (a === 'crush') at(0.1, () => ev({ type: 'blocked', id: 0, by: 5, saved: -1, crush: true }));
       if (a === 'perfect') at(0.1, () => ev({ type: 'perfect', id: 0 }));

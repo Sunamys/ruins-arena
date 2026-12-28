@@ -26,14 +26,14 @@ export function hew(s: Stone, k: number): T.BufferGeometry {
   g.rotateY(-s.a); g.translate(s.x, s.lo + h / 2, s.y); return g;
 }
 
-export interface World { /** Turn the flat trees toward the camera. */ face: (c: T.Vector3) => void; wind: { aura: { value: T.Vector3[] }; time: { value: number } }; ground: HTMLCanvasElement; /** Darken the sky: how far the black sun is out, 0 to 1, and how hard it burns. */ omen?: (out: number, burn: number, t: number) => void }
+export interface World { /** Turn the flat trees toward the camera. */ face: (c: T.Vector3) => void; wind: { aura: { value: T.Vector3[] }; time: { value: number } }; ground: HTMLCanvasElement; /** What its stones are made of. */ stone: T.Material; /** Darken the sky: how far the black sun is out, 0 to 1, and how hard it burns. */ omen?: (out: number, burn: number, t: number) => void }
 export function buildWorld(scene: T.Object3D): World {
   const ground = paintGround(), gt = tex(ground.c, false), gm = new T.Mesh(new T.PlaneGeometry(W + M * 2, H + M * 2), new T.MeshLambertMaterial({ map: gt })); gm.rotation.x = -Math.PI / 2; gm.position.set(W / 2, 0, H / 2); gm.receiveShadow = true; scene.add(gm);
   const outer = new T.Mesh(new T.CircleGeometry(5200, 40), new T.MeshLambertMaterial({ color: '#8fae72' })); outer.rotation.x = -Math.PI / 2; outer.position.set(W / 2, -3, H / 2); scene.add(outer);
   const dome = new T.Mesh(new T.CylinderGeometry(4200, 4200, 2700, 48, 1, true), new T.MeshBasicMaterial({ map: tex(sky()), side: T.BackSide, fog: false })); dome.position.set(W / 2, 1010, H / 2); scene.add(dome);
   const lid = new T.Mesh(new T.CircleGeometry(4205, 48), new T.MeshBasicMaterial({ map: tex(zenith(), false), fog: false })); lid.rotation.x = Math.PI / 2; lid.position.set(W / 2, 2355, H / 2); scene.add(lid);
   let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  const henge = new T.Mesh(mergeGeometries(STONES.map(hew))!, toon(tex(rock()), { vertexColors: true })); henge.castShadow = henge.receiveShadow = true; scene.add(henge);
+  const stone = toon(tex(rock()), { vertexColors: true }), henge = new T.Mesh(mergeGeometries(STONES.map(hew))!, stone); henge.castShadow = henge.receiveShadow = true; scene.add(henge);
   // The bank that rings the arena, with its ditch outside, and round barrows out on the plain.
   const sod = tex(turf()); { const ring = [[0, 0], [10, 26], [20, 52], [34, 64], [58, 66], [84, 48], [120, 16], [150, 0]].map(([r, y]) => new T.Vector2(RIM - 6 + r!, y! - 1)), g = new T.LatheGeometry(ring, 120), p = g.attributes.position!, uv = g.attributes.uv!; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), lump = 1 + 0.07 * Math.sin(a * 23) + 0.05 * Math.sin(a * 41 + 1); p.setY(i, p.getY(i) * lump); uv.setXY(i, uv.getX(i) * 32, uv.getY(i) * 0.8); } g.computeVertexNormals(); const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: sod, side: T.DoubleSide })); m.position.set(W / 2, 0, H / 2); m.receiveShadow = true; scene.add(m); }
   for (const [deg, r, w, h] of [[38, 2050, 190, 74], [47, 2350, 240, 92], [150, 2200, 210, 80], [215, 2000, 180, 70], [224, 2320, 230, 88], [292, 2250, 220, 84], [330, 2500, 260, 100]] as const) { const t = deg * Math.PI / 180, m = new T.Mesh(new T.SphereGeometry(1, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2), new T.MeshLambertMaterial({ map: sod })); m.scale.set(w, h, w); m.position.set(W / 2 + Math.sin(t) * r, -4, H / 2 - Math.cos(t) * r); scene.add(m); }
@@ -50,7 +50,7 @@ export function buildWorld(scene: T.Object3D): World {
   const wind = { aura: { value: Array.from({ length: 12 }, () => new T.Vector3()) }, time: { value: 0 } }; (tm.material as T.Material).onBeforeCompile = s => { Object.assign(s.uniforms, wind); s.vertexShader = 'uniform vec3 aura[12];uniform float time;\n' + s.vertexShader.replace('#include <project_vertex>', `vec4 wp = instanceMatrix * vec4(transformed, 1.); vec2 root = instanceMatrix[3].xz; float up = position.y / 28.;
     for (int i = 0; i < 12; i++) { vec2 d = root - aura[i].xy; float l = length(d), f = aura[i].z * smoothstep(230., 30., l) * up; wp.xz += d / max(l, 1.) * f * (15. + 5. * sin(time * 24. - l * .09)); wp.y -= f * 6.; }
     vec4 mvPosition = modelViewMatrix * wp; gl_Position = projectionMatrix * mvPosition;`); };
-  return { face, wind, ground: ground.c };
+  return { stone, face, wind, ground: ground.c };
 }
 
 export const HIP = 40, LEG = 17.5;

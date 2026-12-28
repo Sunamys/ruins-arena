@@ -1,13 +1,14 @@
 // How the demons of the raid think. Like the bots, they only ever press the keys a person could.
 import { FOES, MELEE, RAID, SWEEP, def, girth, idle, meleeLunge, meleeReach, muzzle, sees, turn, type Input, type Match, type Unit } from './sim.ts';
-import { flow, follow, seen } from './bots.ts';
+import { flow, follow, seen, skirt } from './bots.ts';
 
 /** How hard the demons hit for a difficulty, which is a bot skill from 0 to 1. */
 export const FIERCE = (skill: number) => 0.64 + 0.68 * skill;
 export class Demon {
   private think = 0; private prey = -1; private side = 1; private wait = 1; private press = 0; private combo = false; private way: Int16Array | null = null; private out = idle(); private casts = 4; private hop = 0; private seen = 0; private skill: number;
   constructor(skill = 0.5) { this.skill = skill; }
-  decide(m: Match, u: Unit): Input {
+  decide(m: Match, u: Unit): Input { const i = this.plan(m, u); skirt(m, u, i); return i; }
+  private plan(m: Match, u: Unit): Input {
     const i = this.out = { ...idle(), aim: u.aim }, dt = 1 / 60; if (!u.alive || u.out || !m.pulled || u.soar > 0 || !m.free(u)) { this.press = 0; return i; } const D = (o: { x: number; y: number }) => Math.hypot(o.x - u.x, o.y - u.y);
     this.wait -= dt; this.casts -= dt; if (this.hop > 0) { this.hop -= dt; i.jump = true; }
     const party = m.units.filter(o => o.team !== u.team && o.alive && o.stealth <= 0); let foe: Unit | undefined = m.units[this.prey]; if (foe && (!foe.alive || foe.stealth > 0)) foe = undefined;

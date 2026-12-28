@@ -43,7 +43,9 @@ export type MapName = 'henge' | 'pit';
 /** The stones of the map in play. The same list is refilled when the map changes, so nobody has to fetch it again. */
 export const STONES: Stone[] = [...HENGE];
 export let mapNow: MapName = 'henge';
-export function setMap(to: MapName) { if (to === mapNow) return; mapNow = to; STONES.splice(0, STONES.length, ...(to === 'pit' ? PIT : HENGE)); HALF = halves(); }
+export function setMap(to: MapName) { if (to === mapNow) return; mapNow = to; STONES.splice(0, STONES.length, ...(to === 'pit' ? PIT : HENGE)); HALF = halves(); FIXED = STONES.length; }
+/** How many of `STONES` belong to the map. Any after those were raised by Orcs and will sink again. */
+export let FIXED = STONES.length;
 /** The nearest point of a stone's outline, seen from above. It is the point itself when that is inside. */
 export function edgeOf(s: Stone, x: number, y: number, m = 0): { x: number; y: number } { const c = Math.cos(s.a), n = Math.sin(s.a), ox = x - s.x, oy = y - s.y, hw = Math.max(0, s.w / 2 - m), hd = Math.max(0, s.d / 2 - m), u = ox * c + oy * n, v = oy * c - ox * n, p = Math.max(-hw, Math.min(hw, u)), q = Math.max(-hd, Math.min(hd, v)); return p === u && q === v ? { x, y } : { x: s.x + p * c - q * n, y: s.y + p * n + q * c }; }
 export const ZONE_R = 120;
@@ -54,13 +56,13 @@ export interface ClassDef { name: string; role: string; hp: number; speed: numbe
 export const CLASSES: Record<Cls, ClassDef> = {
   orc: { name: 'Orc', role: 'Bruiser who closes in and holds ground', hp: 560, speed: 280, resource: 'Rage',
     gun: { name: 'Scrap cannon', dmg: 10.6, n: 7, cd: 0.85, range: 440, speed: 1150, spread: 0.14, mag: 6, reload: 1.6, fade: { near: 240, least: 0.45 } },
-    kit: { q: { name: 'Charge', text: 'Rush forward. Roots the first enemy you hit.', cost: 0, cd: 11, cast: 0 }, e: { name: 'Ground stomp', text: 'Stamp the ground and knock down everyone around you. Jump or block to avoid it.', cost: 25, cd: 14, cast: 0.35 }, r: { name: 'Ground slam', text: 'Hit and slow everyone around you.', cost: 30, cd: 8, cast: 0.35 }, c: { name: 'Earthbreaker', text: 'Ultimate. For 8 seconds your block is a great barrier: double the charge, and wide enough to cover allies. Your melee hits all around you.', cost: 0, cd: 0, cast: 0.5 } } },
+    kit: { q: { name: 'Charge', text: 'Rush forward. Roots the first enemy you hit.', cost: 0, cd: 11, cast: 0 }, e: { name: 'Chain hook', text: 'Throw a hook on a chain and drag the first enemy it catches to you. A block stops it.', cost: 25, cd: 14, cast: 0.25 }, r: { name: 'Standing stone', text: 'Stamp a slab of rock out of the ground where you aim. It stops shots, can be climbed, and lasts 7 seconds. Enemies on the spot are thrown into the air; you and your friends ride it up. Look down to raise it under yourself.', cost: 30, cd: 16, cast: 0.3 }, c: { name: 'Earthbreaker', text: 'Ultimate. For 8 seconds your block is a great barrier: double the charge, and wide enough to cover allies. Your melee hits all around you.', cost: 0, cd: 0, cast: 0.5 } } },
   elf: { name: 'Elf', role: 'Hunter who picks when to fight', hp: 380, speed: 324, resource: 'Energy',
     gun: { name: 'Moonwood rifle', dmg: 47, n: 1, cd: 0.7, range: 980, speed: 2500, spread: 0.012, mag: 8, reload: 1.7 },
     kit: { q: { name: 'Vanish', text: 'Go unseen for 4 seconds. Melee from hiding hits 60% harder.', cost: 40, cd: 16, cast: 0 }, e: { name: 'Venom shot', text: 'Poisons the target for 8 seconds, steals some of their speed and cuts their healing by a quarter. No block can stop it. It also puts them to sleep, long enough for a fully charged melee, unless they are blocking; any other damage wakes them.', cost: 30, cd: 9, cast: 0 }, r: { name: 'Leg sweep', text: 'Spin low and knock down everyone around you. Jump or block to avoid it.', cost: 25, cd: 14, cast: 0.35 }, c: { name: 'Starfall', text: 'Ultimate. Loose a second of rapid bolts that pierce everyone in line and are easier to land than bullets. No block can stop them. Nothing else hurts one target so much so fast. Raising your block ends it early.', cost: 0, cd: 0, cast: 0.4 } } },
   goblin: { name: 'Goblin', role: 'Healer who slows and disables enemies', hp: 380, speed: 303, resource: 'Mana',
     gun: { name: 'Spark rattler', dmg: 12.35, n: 1, cd: 0.115, range: 620, speed: 1350, spread: 0.055, mag: 32, reload: 1.8 },
-    kit: { q: { name: 'Rime bolt', text: 'Heavy bolt that slows by half.', cost: 18, cd: 2.5, cast: 1.1 }, e: { name: 'Mend', text: 'Heal the ally nearest your cursor, or yourself.', cost: 26, cd: 3, cast: 1.4 }, r: { name: 'Hex', text: 'Disable an enemy for 3 seconds. Any damage breaks it, and a block prevents it.', cost: 24, cd: 15, cast: 1.2 }, c: { name: 'Tempest', text: 'Ultimate. Call a storm that burns and slows an area.', cost: 0, cd: 0, cast: 0.9 } } },
+    kit: { q: { name: 'Rime bolt', text: 'Heavy bolt that slows by half.', cost: 18, cd: 2.5, cast: 1.1 }, e: { name: 'Mend', text: 'Heal the ally nearest your cursor, or yourself.', cost: 26, cd: 3, cast: 1.4 }, r: { name: 'Hex', text: 'Disable an enemy for 3 seconds. It goes through blocks and drops them. Any damage breaks it.', cost: 24, cd: 15, cast: 1.2 }, c: { name: 'Tempest', text: 'Ultimate. Call a storm that burns and slows an area.', cost: 0, cd: 0, cast: 0.9 } } },
 };
 // ---- The raid: up to five people against a pit lord and his council.
 export type Foe = 'boss' | 'brute' | 'warlock' | 'priest' | 'imp';
@@ -80,6 +82,8 @@ export const COUNCIL: Foe[] = ['boss', 'brute', 'warlock', 'priest', 'imp', 'imp
 export const RAID = { wake: 560, ward: 0.2, rage: 0.5, anger: 1.2, back: 20, cap: 600, wakes: 25, quake: { r: 270, dmg: 52 }, fire: { r: 105, dmg: 17, time: 7, arm: 1.3, n: 3 }, mend: 420 };
 /** Black sun: the moment he is enraged, and every `every` seconds after he lands, Gorrath takes to the air over the summoning circle, `high` up. At each of `rain` seconds he throws fire at `n` people, which burns for `burn`. At `mark` a ring shows where someone stands, and at `end` he comes down in it, falling for `dive`: `dmg` and a knockdown for everyone within `r` who has not left, jumped, blocked or put a rock between. Shots can reach him the whole time. */
 export const SOAR = { every: 22, high: 280, rain: [2.1, 2.9, 3.7], n: 2, burn: 4, mark: 4.2, end: 5.9, dive: 0.4, r: 330, dmg: 70 };
+/** How high a slab stands: it comes up quickly, and sinks the same way at the end. */
+export const slabTop = (f: { t: number }) => SLAB.top * Math.max(0, Math.min(1, (SLAB.time - f.t) / SLAB.rise, f.t / SLAB.rise));
 /** What a fighter is: a class, or a kind of demon. */
 export const def = (u: { cls: Cls; foe?: Foe | null }): ClassDef => u.foe ? FOES[u.foe] : CLASSES[u.cls];
 /** Radius of a body on the ground. Only demons differ. */
@@ -111,7 +115,11 @@ export const AERIAL = {
 } as const;
 /** The Orc's axe leaves a bleeding wound: over `time` seconds it costs this share of the victim's full health, more the longer a heavy was charged (`heavy`, plus up to `full`). Wounds stack: a new one adds its share to what the old ones have left to bleed, and the whole takes `time` from then. No block helps once it is open, but a blocked swing opens none. */
 export const BLEED = { time: 4, light: 0.015, heavy: 0.03, full: 0.06, /** The air attack's wound is the worst of all, and healing is worth only `heal` of itself while it bleeds. */ sky: 0.1, heal: 0.5 };
-/** The Elf's leg sweep and the Orc's ground stomp, which work the same way: each knocks down everyone within `r` whose feet are lower than `over`, so a jump clears it. */
+/** The Orc's chain hook: a thrown hook that drags the first enemy it catches up to him at `pull`, for at most `time` seconds, then leaves them off balance for `daze`. Walls stop the drag. Like a dash it is over quickly, so it does not count towards the wearing off of crowd control. */
+export const HOOK = { speed: 1500, range: 560, dmg: 15, size: 14, pull: 950, time: 0.8, daze: 0.3 };
+/** The Orc's standing stone, raised up to `range` away: `w` by `d`, `top` high, up in `rise` seconds and gone after `time`. Enemies on the spot take `dmg` and are thrown up at `toss`. A fully charged heavy knocks it down early. */
+export const SLAB = { range: 320, w: 170, d: 46, top: 150, rise: 0.3, time: 7, dmg: 24, toss: 640 };
+/** The Elf's leg sweep and the Hellbrute's stomp, which work the same way: each knocks down everyone within `r` whose feet are lower than `over`, so a jump clears it. */
 export const SWEEP = { r: 135, dmg: 24, stun: 1.3, over: 16, push: 170 };
 /** How far a melee swing lands right now, with every bonus counted. */
 export const meleeLunge = (u: Unit, kind: 'light' | 'heavy') => MELEE[kind].lunge + (kind === 'heavy' ? SMASH.lunge * (u.melee?.power ?? 0) : 0);
@@ -189,12 +197,13 @@ export interface Unit {
   melee: { kind: 'light' | 'heavy'; phase: 'wind' | 'strike' | 'rec'; t: number; hit: number[]; tgt?: number; dir?: number; v?: number; len?: number; /** How far a heavy is charged, 0 to 1. */ power?: number; /** An air attack (`AERIAL`). For the Orc `len` holds the height he fell from. */ sky?: boolean } | null; hold: number; /** Which quick strike of a chain this is (0 to 2), how long the chain stays open, and a press waiting its turn. */ jab: number; jabT: number; want: number; /** Melee was pressed during a swing and is still held. */ pend: boolean;
   block: number; pOn: boolean; pT: number; stam: number; flow: number; low: boolean; slide: number; stun: number; root: number; slow: number; hex: number; /** Seconds left of the Elf's ultimate. */ volley: number; /** Asleep, until hurt by anything but poison. */ sleep: number; stealth: number; trip: number; ultT: number; rush: number; rushDir: number; dashT: number; airT: number;
   /** Seconds into the boss's flight, 0 on the ground, and seconds until the next one. */ soar: number; wings: number;
+  /** Being dragged by a chain hook: seconds left, and whose it is. */ haul: number; hauler: number;
   venom: number; venomBy: number; /** Seconds of bleeding left, the share of full health the whole wound costs, and whose it is. */ bleed: number; bleedN: number; bleedBy: number; /** Bleeding from the Orc's air attack, which cuts healing. */ deep: boolean; drN: number; drT: number; ammo: number; reload: number; fireCd: number; k: number; d: number; prev: Input;
 }
-export interface Shot { x: number; y: number; z: number; sl: number; vx: number; vy: number; left: number; dmg: number; team: 0 | 1; by: number; kind: 'gun' | 'rime' | 'venom' | 'star'; hit: number[] }
-export interface Field { kind: 'tempest' | 'fire' | /** Where the boss is coming down. */ 'doom'; x: number; y: number; z: number; r: number; t: number; team: 0 | 1; by: number; arm: number }
+export interface Shot { x: number; y: number; z: number; sl: number; vx: number; vy: number; left: number; dmg: number; team: 0 | 1; by: number; kind: 'gun' | 'rime' | 'venom' | 'star' | 'hook'; hit: number[] }
+export interface Field { kind: 'tempest' | 'fire' | /** Where the boss is coming down. */ 'doom' | /** A stone an Orc has raised. */ 'slab'; /** Which way a slab is turned. */ a?: number; x: number; y: number; z: number; r: number; t: number; team: 0 | 1; by: number; arm: number }
 export interface Zone { owner: -1 | 0 | 1; prog: number } // prog runs from -1 (team 0) to 1 (team 1)
-export type Ev = { /** The boss takes to the air. */ type: 'soar'; id: number } | { /** He has picked where to come down. */ type: 'doom'; id: number } | { type: 'shot'; id: number; x: number; y: number; aim: number } | { type: 'dmg'; id: number; by: number; n: number; x: number; y: number; melee: boolean; gun: boolean; head: boolean } | { type: 'heal'; id: number; n: number } | { type: 'absorb'; id: number; n: number } | { type: 'kill'; id: number; by: number; head: boolean; /** Teammates who helped. */ with: number[] } | { type: 'swing'; id: number; heavy: boolean; sky: boolean } | { type: 'smash'; id: number; power: number } | { type: 'blocked'; id: number; by: number; /** A full charge that wore the shield down. */ crush: boolean; saved: number; x: number; y: number } | { type: 'deflect'; id: number; x: number; y: number } | { type: 'broken'; id: number } | { type: 'perfect'; id: number } | { type: 'power'; id: number; level: number } | { type: 'jump'; id: number; again: boolean } | { type: 'airdash'; id: number } | { type: 'star'; id: number; /** Which bolt of the volley, from 0. */ n: number } | { type: 'land'; id: number; v: number } | { type: 'wave'; id: number } | { type: 'mantle'; id: number } | { type: 'wardbroke'; id: number } | { type: 'kick'; id: number; nx: number; ny: number } | { type: 'ride'; id: number; nx: number; ny: number } | { type: 'slide'; id: number } | { type: 'cc'; id: number; kind: string } | { type: 'interrupt'; id: number } | { type: 'cast'; id: number; slot: Slot } | { type: 'sweep'; id: number } | { type: 'drop'; id: number } | { type: 'slam'; x: number; y: number; z: number; r: number } | { type: 'zone'; i: number; team: 0 | 1 } | { type: 'deny'; id: number; why: string } | { type: 'spawn'; id: number } | { type: 'pull' } | { type: 'rage'; id: number } | { type: 'over' };
+export type Ev = { /** A slab comes up, or has been knocked down. */ type: 'slab'; id: number; x: number; y: number; up: boolean } | { type: 'hooked'; id: number; by: number } | { /** The boss takes to the air. */ type: 'soar'; id: number } | { /** He has picked where to come down. */ type: 'doom'; id: number } | { type: 'shot'; id: number; x: number; y: number; aim: number } | { type: 'dmg'; id: number; by: number; n: number; x: number; y: number; melee: boolean; gun: boolean; head: boolean } | { type: 'heal'; id: number; n: number } | { type: 'absorb'; id: number; n: number } | { type: 'kill'; id: number; by: number; head: boolean; /** Teammates who helped. */ with: number[] } | { type: 'swing'; id: number; heavy: boolean; sky: boolean } | { type: 'smash'; id: number; power: number } | { type: 'blocked'; id: number; by: number; /** A full charge that wore the shield down. */ crush: boolean; saved: number; x: number; y: number } | { type: 'deflect'; id: number; x: number; y: number } | { type: 'broken'; id: number } | { type: 'perfect'; id: number } | { type: 'power'; id: number; level: number } | { type: 'jump'; id: number; again: boolean } | { type: 'airdash'; id: number } | { type: 'star'; id: number; /** Which bolt of the volley, from 0. */ n: number } | { type: 'land'; id: number; v: number } | { type: 'wave'; id: number } | { type: 'mantle'; id: number } | { type: 'wardbroke'; id: number } | { type: 'kick'; id: number; nx: number; ny: number } | { type: 'ride'; id: number; nx: number; ny: number } | { type: 'slide'; id: number } | { type: 'cc'; id: number; kind: string } | { type: 'interrupt'; id: number } | { type: 'cast'; id: number; slot: Slot } | { type: 'sweep'; id: number } | { type: 'drop'; id: number } | { type: 'slam'; x: number; y: number; z: number; r: number } | { type: 'zone'; i: number; team: 0 | 1 } | { type: 'deny'; id: number; why: string } | { type: 'spawn'; id: number } | { type: 'pull' } | { type: 'rage'; id: number } | { type: 'over' };
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 export const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -261,12 +270,12 @@ export class Match {
     const c = def(u), i = this.units.filter(o => o.team === u.team).indexOf(u), x0 = 300 + i % 3 * 80; let x = u.team ? W - x0 : x0, y = 780 + (i / 3 | 0) * 95 - i % 3 * 40; // team 1 lines up as the reflection of team 0
     // The party comes in at the bottom of the pit. The council stands at the far side of the summoning circle, the boss in the middle.
     if (this.raid) [x, y] = u.team ? [[W / 2, 900], [W / 2 - 170, 1010], [W / 2 + 190, 980], [W / 2 + 20, 730], [W / 2 - 130, 760], [W / 2 + 150, 760]][i]! as [number, number] : [W / 2 + (i - 2) * 80, 2290 - Math.abs(i - 2) * 26];
-    Object.assign(u, { x, y, vx: 0, vy: 0, aim: this.raid ? u.team ? Math.PI / 2 : -Math.PI / 2 : Math.atan2(H / 2 - y, W / 2 - x), hp: c.hp, res: u.cls === 'orc' ? 30 : 100, calm: 9, alive: true, respawn: 0, safe: 1.5, soar: 0, wings: 0, cd: { q: 0, e: 0, r: 0, dash: 0, air: 0, block: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, jab: 0, jabT: 0, want: 0, pend: false, block: 0, pOn: false, pT: 9, stam: 1, z: 0, vz: 0, air: false, jumps: 1, squat: 0, land: 0, fast: false, climb: null, ward: 0, wardHp: 0, perf: 0, rest: 0, skim: 0, wave: 0, ride: 0, off: 0, rode: false, after: 0, dashNext: false, kicked: -1, tilt: 0, broken: 0, pow: 0, powWho: [], flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, volley: 0, sleep: 0, stealth: 0, trip: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, airT: 0, venom: 0, venomBy: -1, bleed: 0, bleedN: 0, bleedBy: -1, deep: false, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
+    Object.assign(u, { x, y, vx: 0, vy: 0, aim: this.raid ? u.team ? Math.PI / 2 : -Math.PI / 2 : Math.atan2(H / 2 - y, W / 2 - x), hp: c.hp, res: u.cls === 'orc' ? 30 : 100, calm: 9, alive: true, respawn: 0, safe: 1.5, haul: 0, hauler: -1, soar: 0, wings: 0, cd: { q: 0, e: 0, r: 0, dash: 0, air: 0, block: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, jab: 0, jabT: 0, want: 0, pend: false, block: 0, pOn: false, pT: 9, stam: 1, z: 0, vz: 0, air: false, jumps: 1, squat: 0, land: 0, fast: false, climb: null, ward: 0, wardHp: 0, perf: 0, rest: 0, skim: 0, wave: 0, ride: 0, off: 0, rode: false, after: 0, dashNext: false, kicked: -1, tilt: 0, broken: 0, pow: 0, powWho: [], flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, volley: 0, sleep: 0, stealth: 0, trip: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, airT: 0, venom: 0, venomBy: -1, bleed: 0, bleedN: 0, bleedBy: -1, deep: false, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
     this.events.push({ type: 'spawn', id: u.id });
   }
 
   step(inputs: Input[]) {
-    if (this.over) return; setMap(this.raid ? 'pit' : 'henge'); this.time += DT;
+    if (this.over) return; setMap(this.raid ? 'pit' : 'henge'); this.stand(); this.time += DT;
     const order = Math.round(this.time / DT) % 2 ? this.units : [...this.units].reverse(); // take turns going first, so neither team gets an edge
     for (const u of order) { const i = inputs[u.id] ?? u.prev; if (u.out) continue; if (!u.alive) { if (!u.foe && (u.respawn -= DT) <= 0) this.spawn(u); u.prev = { ...i }; continue; } this.tick(u, i); u.prev = { ...i }; }
     this.stepShots(); this.stepFields(); if (this.raid) { this.stepRaid(); return; } this.stepZones();
@@ -289,6 +298,20 @@ export class Match {
     u.vx = (u.x - x) / DT; u.vy = (u.y - y) / DT; u.vz = (u.z - z) / DT; u.air = true; const see = doom ?? party().sort((a, b) => dist(a, u) - dist(b, u))[0]; if (see && dist(see, u) > 5) u.aim += turn(u.aim, Math.atan2(see.y - u.y, see.x - u.x)) * 0.05;
   }
   private burn(u: Unit, x: number, y: number, time = RAID.fire.time) { this.fields.push({ kind: 'fire', x, y, z: floorAt(x, y, 0), r: RAID.fire.r, t: time + RAID.fire.arm, team: u.team, by: u.id, arm: RAID.fire.arm }); }
+  /** Put the raised slabs among the map's stones, at the height they have reached, so everything that knows about stones knows about them. */
+  private stand() {
+    const up = this.fields.filter(f => f.kind === 'slab'); if (!up.length && STONES.length === FIXED) return;
+    STONES.splice(FIXED, STONES.length, ...up.map(f => ({ kind: 'sarsen' as const, x: f.x, y: f.y, w: SLAB.w, d: SLAB.d, a: f.a ?? 0, lo: 0, top: slabTop(f), capped: false }))); HALF = halves();
+  }
+  /** Where a slab aimed at (tx, ty) would stand: there, or as near as there is room on the way back to the Orc. */
+  private plot(u: Unit, tx: number, ty: number) {
+    const far = Math.min(SLAB.range, Math.hypot(tx - u.x, ty - u.y)), b = far > 1 ? Math.atan2(ty - u.y, tx - u.x) : u.aim, a = b + Math.PI / 2, c = Math.cos(a), n = Math.sin(a);
+    for (let l = far; ; l = Math.max(0, l - 20)) { const x = u.x + Math.cos(b) * l, y = u.y + Math.sin(b) * l; if ([-1, -0.5, 0, 0.5, 1].every(k => { const px = x + c * k * SLAB.w / 2, py = y + n * k * SLAB.w / 2; return Math.hypot(px - W / 2, py - H / 2) < RIM - 30 && STONES.every(s => { const e = edgeOf(s, px, py); return Math.hypot(e.x - px, e.y - py) > SLAB.d / 2 + R * 2; }); })) return { x, y, a }; if (l <= 0) return null; }
+  }
+  private raise(u: Unit, at: { x: number; y: number; a: number }) {
+    this.fields = this.fields.filter(f => f.kind !== 'slab' || f.by !== u.id); this.fields.push({ kind: 'slab', ...at, z: 0, r: SLAB.w / 2, t: SLAB.time, team: u.team, by: u.id, arm: 0 }); this.stand(); this.events.push({ type: 'slab', id: u.id, x: at.x, y: at.y, up: true });
+    const s = STONES[STONES.length - 1]!; for (const o of this.units) if (o.team !== u.team && o.alive && o.z < 60 && o.safe <= 0 && inside(s, o.x, o.y, 10) && !this.stops(o, u, SLAB.dmg)) this.hurt(o, u.id, SLAB.dmg, false);
+  }
   private stepRaid() {
     const party = this.units.filter(u => !u.team && !u.out), foes = this.units.filter(u => u.team && !u.out), boss = foes.find(u => u.foe === 'boss');
     if (!this.pulled && foes.some(f => f.hp < def(f).hp || party.some(p => p.alive && p.stealth <= 0 && dist(p, f) < RAID.wake && sees(p, f)))) { this.pulled = true; this.events.push({ type: 'pull' }); }
@@ -301,7 +324,7 @@ export class Match {
   /** How many times its usual damage a fighter deals. */
   might(u: Unit) { return u.foe ? FOES[u.foe].might * this.fierce * (this.rage && u.foe === 'boss' ? RAID.anger : 1) : 1 + POWER.dmg * level(u); }
   /** Can this unit act at all right now? */
-  free(u: Unit) { return u.stun <= 0 && u.hex <= 0 && u.sleep <= 0; }
+  free(u: Unit) { return u.haul <= 0 && u.stun <= 0 && u.hex <= 0 && u.sleep <= 0; }
 
   private tick(u: Unit, i: Input) {
     const c = def(u), down = (v: number) => Math.max(0, v - DT);
@@ -323,6 +346,11 @@ export class Match {
     if (u.melee) this.stepMelee(u, i);
   }
 
+  /** Dragged along a chain until close to whoever threw it, then a moment to find their feet. */
+  private dragged(u: Unit) {
+    const h = this.units[u.hauler]; u.haul = Math.max(0, u.haul - DT); if (!u.haul) return; const l = h ? dist(h, u) : 0; if (!h?.alive || l < girth(u) + girth(h) + 16 || u.haul <= HOOK.daze) { u.haul = Math.min(u.haul, HOOK.daze); u.vx = u.vy = 0; return; }
+    const k = Math.min(HOOK.pull, l / DT) / l; u.vx = (h.x - u.x) * k; u.vy = (h.y - u.y) * k; if (Math.abs(h.z - u.z) > 30 || u.air) { u.air = true; u.fast = false; u.vz = Math.max(-JUMP.fall, Math.min(700, (h.z + 6 - u.z) * k)); }
+  }
   private act(u: Unit, i: Input, edge: (k: keyof Input) => boolean) {
     const c = def(u);
     // Block: up for as long as the key is held and the charge lasts, on the ground or in the air.
@@ -445,6 +473,7 @@ export class Match {
     if (u.res < a.cost) return this.deny(u, `Not enough ${def(u).resource.toLowerCase()}`);
     if (s === 'q' && u.cls === 'orc' && u.root > 0) return this.deny(u, 'Rooted');
     if (s === 'r' && u.cls === 'goblin' && !this.pick(u, i.tx, i.ty)) return this.deny(u, 'Aim at an enemy');
+    if (s === 'r' && u.cls === 'orc' && !u.foe && !this.plot(u, i.tx, i.ty)) return this.deny(u, 'No room here');
     u.gcd = GCD; if (a.cast) { u.cast = { slot: s, t: 0, dur: a.cast, tx: i.tx, ty: i.ty }; u.stealth = 0; } else this.resolve(u, s, i.tx, i.ty);
   }
   /** Enemy closest to the cursor, in range and in sight. */
@@ -453,18 +482,17 @@ export class Match {
   private resolve(u: Unit, s: Slot, tx: number, ty: number) {
     const a = def(u).kit[s]; let hexed: Unit | undefined;
     if (u.cls === 'goblin' && s === 'r' && !(hexed = this.pick(u, tx, ty))) return this.deny(u, 'Target lost');
+    const spot = u.cls === 'orc' && s === 'r' && !u.foe ? this.plot(u, tx, ty) : null; if (u.cls === 'orc' && s === 'r' && !u.foe && !spot) return this.deny(u, 'No room here');
     if (s === 'c') u.ult = 0; else { u.cd[s] = a.cd; u.res -= a.cost; } u.safe = 0; this.events.push({ type: 'cast', id: u.id, slot: s }); if (u.foe) { this.wicked(u, s, tx, ty); return; } this.mend(u, RESTORE.hp); u.stam = Math.min(1, u.stam + RESTORE.block / room(u));
-    const foes = (r: number) => this.units.filter(o => o.team !== u.team && o.alive && dist(o, u) < r + R && o.z - u.z < 45 && u.z - o.z < this.under(u, 45) && sees(u, o));
     if (u.cls === 'orc') {
-      if (s === 'q') { u.rush = 0.5; u.rushDir = u.aim; } else if (s === 'e') this.sweep(u); else if (s === 'c') { u.ultT = GREAT.time; u.stam = 1; }
-      else { this.events.push({ type: 'slam', x: u.x, y: u.y, z: u.air ? floorAt(u.x, u.y, u.z) : u.z, r: 170 }); for (const o of foes(170)) { if (this.stops(o, u, 32)) continue; this.hurt(o, u.id, 32, false); this.cc(o, 'slow', 3); } }
+      if (s === 'q') { u.rush = 0.5; u.rushDir = u.aim; } else if (s === 'e') this.shoot(u, 'hook', 0, HOOK.speed, HOOK.range, HOOK.dmg); else if (s === 'c') { u.ultT = GREAT.time; u.stam = 1; } else this.raise(u, spot!);
     } else if (u.cls === 'elf') {
       if (s === 'q') { u.stealth = 4; u.venom = u.bleed = 0; } else if (s === 'e') this.shoot(u, 'venom', 0, 1300, 800, 18);
       else if (s === 'r') this.sweep(u);
       else { u.volley = STAR.n * STAR.gap; u.reload = 0; }
     } else if (s === 'q') this.shoot(u, 'rime', 0, 900, 760, 48);
     else if (s === 'e') { const o = this.units.filter(q => q.team === u.team && q.alive && q !== u && dist(q, { x: tx, y: ty }) < 130 && dist(q, u) < 620 && sees(u, q)).sort((p, q) => dist(p, { x: tx, y: ty }) - dist(q, { x: tx, y: ty }))[0] ?? u, c = def(o), h = Math.min(this.cure(o, MEND), c.hp - o.hp); o.hp += h; if (o !== u) (this.aid[o.id] ??= [])[u.id] = this.time; this.events.push({ type: 'heal', id: o.id, n: Math.round(h) }); }
-    else if (s === 'r') { if (this.stops(hexed!, u, 0)) return; this.cc(hexed!, 'hex', 3); (this.harm[hexed!.id] ??= [])[u.id] = this.time; }
+    else if (s === 'r') { this.cc(hexed!, 'hex', 3); (this.harm[hexed!.id] ??= [])[u.id] = this.time; }
     else { const d = Math.min(620, Math.hypot(tx - u.x, ty - u.y)), a2 = Math.atan2(ty - u.y, tx - u.x), l = Math.max(0, ray(u.x, u.y, Math.cos(a2), Math.sin(a2), d, 0, u.z + 60) - 5), fx = u.x + Math.cos(a2) * l, fy = u.y + Math.sin(a2) * l; this.fields.push({ kind: 'tempest', x: fx, y: fy, z: floorAt(fx, fy, u.z + 40), r: 190, t: 6, team: u.team, by: u.id, arm: 0 }); }
   }
 
@@ -593,6 +621,7 @@ export class Match {
     const m = u.melee!, d = MELEE[m.kind], arc = meleeArc(u, m.kind), reach = meleeReach(u, m.kind) + R, dir = m.dir ?? u.aim;
     // Checked along the ground covered since the last step too, so nobody at the edge slips between two steps.
     const touches = (o: Unit, back: number) => { const x = o.x - u.x + u.vx * DT * back, y = o.y - u.y + u.vy * DT * back, l = Math.hypot(x, y); return l <= reach + girth(o) - R && Math.abs(turn(dir, Math.atan2(y, x))) <= arc + Math.asin(Math.min(1, R / Math.max(1, l))); };
+    if (m.power === 1) for (const f of this.fields) if (f.kind === 'slab' && f.t > SLAB.rise && u.z < SLAB.top) { const s = STONES.find((q, k) => k >= FIXED && q.x === f.x && q.y === f.y), e = s && edgeOf(s, u.x, u.y); if (e && Math.hypot(e.x - u.x, e.y - u.y) < reach && Math.abs(turn(dir, Math.atan2(e.y - u.y, e.x - u.x))) < 1) { f.t = SLAB.rise; this.events.push({ type: 'slab', id: u.id, x: f.x, y: f.y, up: false }); } }
     const near = this.units.filter(o => o.team !== u.team && o.alive && !m.hit.includes(o.id) && inSwing(u, o) && sees(u, o) && (touches(o, 0) || touches(o, 0.5) || touches(o, 1)));
     // Settle every block before any damage. The lunge itself also stops on a shield standing in front of its target.
     const tgt = m.tgt === undefined ? null : this.units[m.tgt]!, aimed = m.kind === 'light' && tgt?.alive && !m.hit.includes(tgt.id) && !near.includes(tgt) ? this.blocker(u, tgt) : null;
@@ -628,7 +657,8 @@ export class Match {
     const on = u.after > 0 && u.low && u.slide <= 0 && !u.melee && pace > 60; if (on) { const k = Math.max(1, WAVE.slide / pace); u.vx *= k; u.vy *= k; u.slide = DT; u.wave = u.after = 0; this.events.push({ type: 'slide', id: u.id }); }
     else if (u.slide > 0 && (!u.low || u.pOn || pace < SLIDE.to)) u.slide = 0;
     else if (u.slide <= 0 && u.low && !u.pOn && !u.melee && pace > SLIDE.from && u.dashT <= 0.1 && !u.squat && (u.land > 0 || u.cd.dash > FLOW.dashCd - SLIDE.late)) { u.slide = DT; u.wave = 0; this.events.push({ type: 'slide', id: u.id }); }
-    if (u.rush > 0) {
+    if (u.haul > 0) this.dragged(u);
+    else if (u.rush > 0) {
       u.rush -= DT; u.vx = Math.cos(u.rushDir) * 860; u.vy = Math.sin(u.rushDir) * 860; if (u.rush <= 0) { u.rush = 0; u.vx *= 0.3; u.vy *= 0.3; }
       const o = this.units.find(q => q.team !== u.team && q.alive && dist(q, u) < girth(q) + girth(u) + 14 && level2(q, u)); if (o && u.rush > 0) { u.rush = 0; u.vx *= 0.1; u.vy *= 0.1; if (!this.stops(o, u, 28)) { this.hurt(o, u.id, 28, false); if (o.alive) this.cc(o, 'root', 1.2); } }
     } else if (u.melee?.phase === 'strike' && u.melee.v) { u.vx = Math.cos(u.melee.dir!) * u.melee.v; u.vy = Math.sin(u.melee.dir!) * u.melee.v; } else if (hangs(u)) { u.vx *= 0.72; u.vy *= 0.72; }
@@ -663,7 +693,7 @@ export class Match {
   }
   private stepShots() {
     next: for (const s of this.shots) {
-      const v = Math.hypot(s.vx, s.vy), dx = s.vx / v, dy = s.vy / v, go = Math.min(v * DT, s.left), wall = Math.min(ray(s.x, s.y, dx, dy, go, 0, s.z, s.sl), s.sl < 0 ? Math.max(0, -s.z / s.sl) : go), size = s.kind === 'gun' ? 0 : s.kind === 'star' ? STAR.size : 7;
+      const v = Math.hypot(s.vx, s.vy), dx = s.vx / v, dy = s.vy / v, go = Math.min(v * DT, s.left), wall = Math.min(ray(s.x, s.y, dx, dy, go, 0, s.z, s.sl), s.sl < 0 ? Math.max(0, -s.z / s.sl) : go), size = s.kind === 'gun' ? 0 : s.kind === 'star' ? STAR.size : s.kind === 'hook' ? HOOK.size : 7;
       const hits = this.units.filter(o => o.alive && o.team !== s.team && !s.hit.includes(o.id)).map(o => ({ o, t: this.meets(s, o, dx, dy, wall, size) })).filter(h => h.t >= 0).sort((a, b) => a.t - b.t);
       let stop = wall < go - 0.001;
       for (const { o: struck, t } of hits) { const mate = s.kind === 'gun' && struck.block <= 0 && struck.safe <= 0 ? this.sheltered(struck) : null, o = mate ?? struck;
@@ -671,16 +701,18 @@ export class Match {
         // Fading guns lose force on the way. A bullet turned back keeps what it had, and has a name in `hit` already.
         if (s.kind === 'gun' && !s.hit.length) { const g = def(this.units[s.by]!).gun; if (g.fade) s.dmg *= 1 - (1 - g.fade.least) * Math.min(1, Math.max(0, (g.range - (s.left - t) * Math.hypot(1, s.sl) - g.fade.near) / (g.range - g.fade.near))); }
         if (s.kind === 'gun' && o.block > 0 && o.safe <= 0) { const hx = s.x + dx * t, hy = s.y + dy * t, from = this.units[s.by]!, back = Math.atan2(from.y - o.y, from.x - o.x), home = from.alive && from.stealth <= 0 && Math.abs(turn(o.aim, back)) < 0.5 && sees(o, from), a = (home ? back : o.aim) + (this.rnd() - 0.5) * 0.06; const works = o.ward > 0 || mate ? 1 : BLOCK.bullets, dmg = s.dmg, by = s.by; this.soak(o, dmg * works * this.might(from)); const back2 = !home ? o.tilt : Math.max(-STEEP, Math.min(STEEP, (from.z + 50 - o.z - 55) / (dist(from, o) || 1))), k = 1 / Math.hypot(1, back2), v3 = v * Math.hypot(1, s.sl); Object.assign(s, { z: o.z + 55, sl: back2, x: o.x + Math.cos(a) * 20, y: o.y + Math.sin(a) * 20, vx: Math.cos(a) * v3 * k, vy: Math.sin(a) * v3 * k, left: 760 * k, dmg: s.dmg * BLOCK.bounce, team: o.team, by: o.id, hit: [o.id] }); if (ray(o.x, o.y, Math.cos(a), Math.sin(a), 21, 0, o.z + 55) < 20.9) s.left = 0; o.ult = Math.min(100, o.ult + 0.3 * works); this.events.push({ type: 'deflect', id: o.id, x: mate || great(o) ? hx : o.x - dx * 54, y: mate || great(o) ? hy : o.y - dy * 54 }); if (works < 1) this.hurt(o, by, dmg * (1 - works), false, false, true); continue next; }
-        if (s.kind === 'rime' && this.stops(o, this.units[s.by]!, s.dmg)) { s.x += dx * t; s.y += dy * t; s.z += s.sl * t; stop = true; s.left = 0; break; }
-        s.hit.push(o.id); /* A little past this step, so a hit just inside the body still finds the head behind it. */ const head = s.kind === 'gun' && heads(s.x, s.y, s.z, dx, dy, s.sl, t + R * 2 * bulk(o), o); this.hurt(o, s.by, s.dmg * (head ? HEAD.times : 1), false, false, s.kind === 'gun', head, s.kind === 'venom', s.kind === 'venom' || s.kind === 'star'); if (o.alive && s.kind === 'rime') this.cc(o, 'slow', 2.5); if (o.alive && s.kind === 'venom' && o.safe <= 0) { o.venom = VENOM.time; o.venomBy = s.by; if (o.block <= 0 && !this.sheltered(o)) this.cc(o, 'sleep', VENOM.sleep); } if (s.kind !== 'star') { s.x += dx * t; s.y += dy * t; s.z += s.sl * t; stop = true; s.left = 0; break; } }
+        if ((s.kind === 'rime' || s.kind === 'hook') && this.stops(o, this.units[s.by]!, s.dmg)) { s.x += dx * t; s.y += dy * t; s.z += s.sl * t; stop = true; s.left = 0; break; }
+        s.hit.push(o.id); /* A little past this step, so a hit just inside the body still finds the head behind it. */ const head = s.kind === 'gun' && heads(s.x, s.y, s.z, dx, dy, s.sl, t + R * 2 * bulk(o), o); this.hurt(o, s.by, s.dmg * (head ? HEAD.times : 1), false, false, s.kind === 'gun', head, s.kind === 'venom', s.kind === 'venom' || s.kind === 'star'); if (o.alive && s.kind === 'rime') this.cc(o, 'slow', 2.5); if (o.alive && s.kind === 'hook' && o.safe <= 0 && !o.soar) { if (o.foe && !FOES[o.foe].tame) this.events.push({ type: 'cc', id: o.id, kind: 'Immune' }); else { o.haul = HOOK.time; o.hauler = s.by; o.climb = null; o.ward = 0; o.rush = o.volley = o.airT = o.ride = o.skim = 0; this.events.push({ type: 'hooked', id: o.id, by: s.by }); } } if (o.alive && s.kind === 'venom' && o.safe <= 0) { o.venom = VENOM.time; o.venomBy = s.by; if (o.block <= 0 && !this.sheltered(o)) this.cc(o, 'sleep', VENOM.sleep); } if (s.kind !== 'star') { s.x += dx * t; s.y += dy * t; s.z += s.sl * t; stop = true; s.left = 0; break; } }
       if (s.left > 0) { s.x += dx * wall; s.y += dy * wall; s.z += s.sl * wall; s.left -= go; } if (stop) s.left = 0;
     }
     this.shots = this.shots.filter(s => s.left > 0);
   }
   private stepFields() {
     for (const f of this.fields) { const was = Math.floor(f.t * 2); f.t -= DT; f.arm = Math.max(0, f.arm - DT); if (f.arm > 0 || f.kind === 'doom') continue;
-      const inside = this.units.filter(o => o.alive && o.team !== f.team && dist(o, f) < f.r + R * 0.6 && o.z - f.z < (f.kind === 'fire' ? 60 : 170) && o.z - f.z > -40);
-      const n = f.kind === 'fire' ? RAID.fire.dmg : 21; if (Math.floor(f.t * 2) < was) for (const o of inside) if (sees(f, o) && !this.stops(o, this.units[f.by]!, n, true)) { this.hurt(o, f.by, n, false); if (o.alive && f.kind === 'tempest') this.cc(o, 'slow', 0.7); } }
+      if (f.kind === 'slab') { // The moment it is fully up, whoever it caught goes on up without it.
+        const old = SLAB.time - f.t, s = STONES.find((q, k) => k >= FIXED && q.x === f.x && q.y === f.y); if (s && old >= SLAB.rise && old - DT < SLAB.rise) for (const o of this.units) if (o.alive && o.team !== f.team && o.block <= 0 && o.safe <= 0 && (!o.foe || FOES[o.foe].tame) && !o.climb && Math.abs(o.z - SLAB.top) < 40 && inside(s, o.x, o.y, 10)) { o.vz = SLAB.toss * gives(o); o.air = true; o.fast = false; o.cast = null; o.airT = o.ride = o.skim = 0; } continue; }
+      const within = this.units.filter(o => o.alive && o.team !== f.team && dist(o, f) < f.r + R * 0.6 && o.z - f.z < (f.kind === 'fire' ? 60 : 170) && o.z - f.z > -40);
+      const n = f.kind === 'fire' ? RAID.fire.dmg : 21; if (Math.floor(f.t * 2) < was) for (const o of within) if (sees(f, o) && !this.stops(o, this.units[f.by]!, n, true)) { this.hurt(o, f.by, n, false); if (o.alive && f.kind === 'tempest') this.cc(o, 'slow', 0.7); } }
     this.fields = this.fields.filter(f => f.t > 0);
   }
   private stepZones() {

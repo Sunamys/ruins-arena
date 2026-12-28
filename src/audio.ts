@@ -126,6 +126,10 @@ export const sfx = {
     for (const [f, a] of [[65.4, 0.5], [67.2, 0.4], [98.6, 0.3], [49, 0.4]] as const) { const o = c.createOscillator(), q = c.createGain(), shake = c.createOscillator(), deep = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 0.8, t); o.frequency.linearRampToValueAtTime(f * 1.25, t + 0.45); o.frequency.exponentialRampToValueAtTime(f * 0.7, t + 2); shake.frequency.value = 23 + f / 9; deep.gain.value = f * 0.1; shake.connect(deep).connect(o.frequency); q.gain.value = a; o.connect(q).connect(mouth); for (const s of [o, shake]) { s.start(t); s.stop(t + 2.05); } }
     const s = c.createBufferSource(), q = c.createGain(); s.buffer = noise; s.loop = true; q.gain.value = 0.35; s.connect(q).connect(mouth); s.start(t); s.stop(t + 2);
   },
+  /** An iron chain: links running out of a hand one after another, or snapping tight on somebody. */
+  chain(v: number, caught: boolean) { if (!ctx || v < 0.02) return; const t = ctx.currentTime; if (caught) { forge(392, 0.9 * v, 0.5, 0, 0.6, 0.4, 0); for (const [n, f] of [784, 659.3, 523.3].entries()) tink(f, 0.26 * v, 0.3, t + 0.03 + n * 0.035, 'orc'); } else { rush(1500, 0.25, 0.3 * v, 0.05); for (let n = 0; n < 8; n++) tink([1046.5, 1174.7, 1318.5, 1568][n % 4]!, 0.17 * v, 0.05, t + n * 0.032, 'orc'); } },
+  /** Rock grinding out of the ground. */
+  stone(v: number) { tone(65.4, 49, 0.45, 0.8 * v); rush(520, 0.5, 0.9 * v, 0.06); forge(196, 0.3 * v, 0.25, 0.4, 0.3, 0.3); },
   /** One beat of great wings: just the air they move. */
   flap(v: number) { rush(420, 0.34, 0.8 * v, 0.09); },
   gong(v: number) { for (const [f, l, a] of [[65.4, 3.2, 0.7], [98, 2.6, 0.34], [156.8, 1.9, 0.26], [181, 1.4, 0.2], [262, 1.1, 0.16], [418, 0.6, 0.1]] as const) tone(f, f * 0.995, l, a * v); rush(700, 0.35, 0.4 * v); },

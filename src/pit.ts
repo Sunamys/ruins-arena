@@ -73,5 +73,5 @@ export function buildPit(scene: T.Object3D): World {
   // Once he is enraged a black sun hangs between the horns, and the day goes dark.
   const sun = new T.Group(), flare = new T.Mesh(new T.PlaneGeometry(1240, 1240), new T.MeshBasicMaterial({ map: tex(crown(), false), transparent: true, depthWrite: false, fog: false })), disc = new T.Mesh(new T.CircleGeometry(292, 56), new T.MeshBasicMaterial({ color: '#150a10', transparent: true, fog: false })); disc.position.z = 6; sun.add(flare, disc); sun.position.set(W / 2, 1330, H / 2 - 2900); sun.rotation.x = 0.36; sun.visible = false; scene.add(sun);
   const day = new T.Color('#ffffff'), night = new T.Color('#6d4650'), omen = (out: number, burn: number, t: number) => { sun.visible = out > 0.01; for (const o of [dome, lid]) o.material.color.copy(day).lerp(night, out * (0.6 + 0.4 * burn)); disc.material.opacity = Math.min(1, out * 1.5); flare.material.opacity = out * (0.65 + 0.35 * burn); flare.rotation.z = t * 0.05; flare.scale.setScalar(0.94 + 0.16 * burn + 0.02 * Math.sin(t * 2.3)); };
-  return { omen, face: () => {}, wind: { aura: { value: Array.from({ length: 12 }, () => new T.Vector3()) }, time: { value: 0 } }, ground: ground.c };
+  return { stone, omen, face: () => {}, wind: { aura: { value: Array.from({ length: 12 }, () => new T.Vector3()) }, time: { value: 0 } }, ground: ground.c };
 }
