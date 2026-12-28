@@ -1,0 +1,10 @@
+// Measures how much of a fighter's cloak, hair and weapons is inside their body, for `node tools/clip.cjs`.
+import * as T from 'three';
+import { inside, type Motion } from './body';
+import type { Figure } from './world';
+export type Clip = Record<string, { n: number; bad: number; deep: number }>;
+export function clip(f: Figure, m: Motion, into: Clip) {
+  const b = f.bones, part = new Map<T.Object3D, string>(); for (const o of b.cape) part.set(o, 'cloak'); for (const o of b.hair) part.set(o, 'hair'); part.set(b.gun, 'gun'); part.set(b.barrels, 'gun'); part.set(b.axe, 'axe'); f.root.updateMatrixWorld(true); const back = f.root.matrixWorld.clone().invert(), p = new T.Vector3(), cells = new Map<string, number>(), hair: [number, number, number][] = [], add = (k: string, deep: number) => { const q = into[k] ??= { n: 0, bad: 0, deep: 0 }; q.n++; if (deep > 2) q.bad++; q.deep = Math.max(q.deep, deep); };
+  f.root.traverse(o => { if (!(o instanceof T.SkinnedMesh)) return; const at = o.geometry.attributes.skinIndex!, w = o.geometry.attributes.skinWeight!; for (let i = 0; i < at.count; i += 2) { let k = 0; for (let j = 1; j < 4; j++) if (w.getComponent(i, j) > w.getComponent(i, k)) k = j; const name = part.get(o.skeleton.bones[at.getComponent(i, k)]!); if (!name) continue; o.getVertexPosition(i, p); p.applyMatrix4(o.matrixWorld).applyMatrix4(back); let deep = 0; for (const s of m.solids.slice(0, name === 'hair' ? 2 : 8)) deep = Math.max(deep, inside(s, p, 0)); add(name, deep); const c = `${Math.round(p.y / 3)},${Math.round(p.z / 3)}`; if (name === 'cloak') cells.set(c, Math.min(cells.get(c) ?? 99, p.x)); else if (name === 'hair' && p.y < m.solids[8]!.a.y - 14) hair.push([p.x, p.y, p.z]); } });
+  for (const [x, y, z] of hair) { const c = cells.get(`${Math.round(y / 3)},${Math.round(z / 3)}`); if (c !== undefined) add('hair in cloak', x - c); }
+}

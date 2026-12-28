@@ -15,7 +15,7 @@ export class Demon {
     if ((this.think -= dt) <= 0 || !foe) {
       this.think = 0.4 + m.rnd() * 0.3; if (m.rnd() < 0.25) this.side = -this.side;
       // Fighters go for whoever is close and stay on them. Orcs draw them, and so does anyone who has just blocked one of their blows: that is how a party protects its healers. Casters and imps look further back.
-      const score = (o: Unit) => D(o) * (u.foe === 'warlock' ? 0.3 : 1) - (o.id === this.prey ? 130 : 0) - (o.pow > 0 && o.powWho.includes(u.id) ? 420 : 0) - (u.foe === 'boss' || u.foe === 'brute' ? o.cls === 'orc' ? 170 : 0 : u.foe === 'imp' ? o.cls === 'goblin' ? 260 : 0 : m.rnd() * 160);
+      const score = (o: Unit) => D(o) * (u.foe === 'warlock' ? 0.3 : 1) - (o.id === this.prey ? 130 : 0) - (o.pow > 0 && o.powWho.includes(u.id) ? 420 : 0) - (u.foe === 'boss' || u.foe === 'brute' ? o.cls === 'orc' ? 170 : 0 : u.foe === 'imp' ? o.cls === 'human' ? 260 : 0 : m.rnd() * 160);
       foe = party.sort((a, b) => score(a) - score(b))[0]; this.prey = foe?.id ?? -1; this.way = foe ? flow(seen(u.team, foe).x, foe.y) : null;
     }
     if (!foe) return i; const kit = def(u).kit, d = D(foe), to = Math.atan2(foe.y - u.y, foe.x - u.x), lit = sees(u, foe), ax = Math.cos(to), ay = Math.sin(to), go = (x: number, y: number) => { const l = Math.hypot(x, y) || 1; i.mx = x / l; i.my = y / l; }, ready = (s: 'q' | 'e' | 'r') => !u.cast && u.cd[s] <= 0 && u.gcd <= 0 && u.lock <= 0 && !u.melee && !u.air;

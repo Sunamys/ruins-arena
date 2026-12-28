@@ -13,7 +13,7 @@ import { icon } from './icons';
 import { View, type Look } from './view';
 import { music, setMusic, setMuted, setVolume, sfx, unlock } from './audio';
 
-const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T, ALL: Cls[] = ['orc', 'elf', 'goblin'];
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T, ALL: Cls[] = ['orc', 'elf', 'human'];
 let match: Match | null = null, me: Unit, brains: (Brain | Demon | null)[] = [], view: View, pick: Cls = 'orc', live = false, muted = false, attract = true, msgT = 0;
 const held = new Set<string>(), taps = new Set<string>(), look: Look = { yaw: 0, pitch: -0.1 }, mouse = { x: innerWidth / 2 };
 const store = { get(k: string, d: number) { try { return +(localStorage.getItem('arena.' + k) ?? d) || d; } catch { return d; } }, set(k: string, v: number) { try { localStorage.setItem('arena.' + k, String(v)); } catch { /* storage blocked: keep playing */ } } };
@@ -109,7 +109,7 @@ function foes(m: Match) {
 /** Two hints on how the raid works, for the first moments. */
 function advice() {
   const line = (...p: (string | binds.Action[])[]) => { const d = document.createElement('div'); for (const q of p) if (typeof q === 'string') d.append(q); else { const b = document.createElement('b'); b.textContent = binds.first(q[0]!); d.append(b); } $('feed').append(d); setTimeout(() => d.remove(), 22000); };
-  line('His council shields Gorrath: kill the priest and the warlock first'); if (me.cls === 'elf') line('Your ', ['e'], ' puts a demon to sleep for 10 seconds'); else if (me.cls === 'goblin') line('Your ', ['r'], ' takes a demon out of the fight for 12 seconds'); else line('Block his blows to keep him on you and off your friends');
+  line('His council shields Gorrath: kill the priest and the warlock first'); if (me.cls === 'elf') line('Your ', ['e'], ' puts a demon to sleep for 10 seconds'); else if (me.cls === 'human') line('Your ', ['r'], ' takes a demon out of the fight for 12 seconds'); else line('Block his blows to keep him on you and off your friends');
 }
 const q1 = (s: string) => document.querySelector<HTMLElement>(s)!, sx = (s: string, v: number) => { q1(s).style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; }, text = (e: HTMLElement, s: string) => { if (e.textContent !== s) e.textContent = s; };
 /** Two bars, each with a pale trail behind what was just lost: the block charge in gold, and under it, a little bigger, health. */
@@ -157,7 +157,7 @@ function frame(now: number) {
   if (attract) { look.yaw += Math.atan2(Math.sin(me.aim - look.yaw), Math.cos(me.aim - look.yaw)) * (1 - Math.exp(-2 * dt)); look.pitch = -0.16; } else if (live) edges(dt);
   m = match!; const off = net?.kind === 'guest' && net.game ? net.game.off : null, shift = (k: number) => off?.forEach((o, i) => { const u = m.units[i]!; u.x += o.x * k; u.y += o.y * k; u.z += o.z * k; });
   shift(1); view.draw(m, me, look, live || attract || net?.game ? dt : 0, acc / DT, prev, attract); shift(-1); if (!attract) hud(dt);
-  music(attract || m.over ? null : m.raid ? m.rage ? 'fury' : 'raid' : 'jig', live);
+  music(attract || m.over ? null : m.raid ? m.rage ? 'fury' : 'raid' : 'anthem', live);
   if (net?.kind === 'guest' && net.game && now - net.heard > 2500 && !m.over) say('Waiting for the host', 0.1);
 }
 // ---- Online: one browser hosts the match, the others connect to it with an invite link.

@@ -3,7 +3,7 @@ const { open, out, png } = require('./page.cjs');
 (async () => {
   const { b, p } = await open({ width: 1280, height: 760 }), what = process.argv[2] ?? 'fight';
   if (what === 'demons') {
-    const all = await p.evaluate(() => { const { view } = game(); return [['boss', 'orc'], ['brute', 'orc'], ['warlock', 'elf'], ['priest', 'goblin'], ['imp', 'goblin']].flatMap(([f, c]) => [['front', -0.55], ['back', 2.6]].map(([n, yaw]) => { const cv = document.createElement('canvas'); cv.width = 900; cv.height = 720; view.portrait(cv, c, yaw, f); return [`${f}-${n}.png`, cv.toDataURL()]; })); });
+    const all = await p.evaluate(() => { const { view } = game(); return [['boss', 'orc'], ['brute', 'orc'], ['warlock', 'elf'], ['priest', 'human'], ['imp', 'human']].flatMap(([f, c]) => [['front', -0.55], ['back', 2.6]].map(([n, yaw]) => { const cv = document.createElement('canvas'); cv.width = 900; cv.height = 720; view.portrait(cv, c, yaw, f); return [`${f}-${n}.png`, cv.toDataURL()]; })); });
     for (const [n, u] of all) png(n, u); await b.close(); return;
   }
   await p.click('[data-m=raid]'); await p.screenshot({ path: `${out}/raid-lobby.png` }); await p.click('#play'); await p.waitForTimeout(400);

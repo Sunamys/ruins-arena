@@ -1,5 +1,5 @@
 import { dirge } from './dirge';
-import { jig, RATE } from './music';
+import { anthem, RATE } from './music';
 let ctx: AudioContext | undefined, out: GainNode, bells: GainNode, noise: AudioBuffer, hall: ConvolverNode, muted = false;
 export function unlock() { try { if (!ctx) { ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = gain(); bells = ctx.createGain(); bells.gain.value = gain(); bells.connect(ctx.destination); { const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; c.attack.value = 0.004; c.release.value = 0.16; out.connect(c).connect(ctx.destination); } noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   // A stone hall: three seconds of fading noise that darkens as it dies away.
@@ -23,12 +23,12 @@ function clang(vol: number) {
 const SCALE = [1046.5, 1174.7, 1318.5, 1568, 1760, 2093, 2349.3, 2637]; let run = 0, slot = 0, ended = -9, spin = 0;
 /** A tiny struck metal bar: a clean note, the uneven overtones of real metal dying off faster, and a click for the strike. It skips the main compressor so gunshots don't duck it. */
 const METAL: Record<string, { oct: number; ring: number; click: number; parts: readonly (readonly [number, number, number])[] }> = {
-  // Orc: thick iron. Elf: a thin silver bell. Goblin: a tin music box.
+  // Orc: thick iron. Elf: a thin silver bell. Human: a tin music box.
   orc: { oct: 0.5, ring: 0.8, click: 0.4, parts: [[1, 0.46, 1], [1.007, 0.26, 0.8], [2.41, 0.26, 0.5], [3.9, 0.17, 0.3], [6.1, 0.08, 0.14]] },
   elf: { oct: 1, ring: 1.5, click: 0.14, parts: [[1, 0.5, 1], [1.003, 0.24, 1], [2.0, 0.14, 0.7], [3.01, 0.11, 0.5], [5.2, 0.05, 0.2]] },
-  goblin: { oct: 1, ring: 1, click: 0.25, parts: [[1, 0.5, 1], [1.004, 0.22, 0.9], [2.756, 0.2, 0.42], [5.404, 0.08, 0.16]] },
+  human: { oct: 1, ring: 1, click: 0.25, parts: [[1, 0.5, 1], [1.004, 0.22, 0.9], [2.756, 0.2, 0.42], [5.404, 0.08, 0.16]] },
 };
-function tink(f: number, vol: number, weight: number, at: number, gun = 'goblin') {
+function tink(f: number, vol: number, weight: number, at: number, gun = 'human') {
   if (!ctx || vol < 0.01) return; const c = ctx, g0 = c.createGain(), wet = c.createGain(); g0.gain.value = vol; wet.gain.value = 0.22; g0.connect(bells); g0.connect(wet).connect(hall);
   const kind = METAL[gun]!; f *= kind.oct; const cent = 1 + (Math.random() - 0.5) * 0.006, len = (0.2 + weight * 0.4) * kind.ring;
   for (const [k, v, l] of kind.parts) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = Math.min(15000, f * k * cent); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(v, at + 0.0015); g.gain.exponentialRampToValueAtTime(0.0004, at + len * l); o.connect(g).connect(g0); o.start(at); o.stop(at + len * l); }
@@ -53,28 +53,28 @@ function pluck(f: number, vol: number, len: number, wait = 0) {
 }
 /** A soft, deep drum. */
 function drum(f: number, vol: number, wait = 0) { if (!ctx) return; const t = ctx.currentTime + wait, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(f * 2.4, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.07); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.34); o.connect(g).connect(bells); o.start(t); o.stop(t + 0.35); }
-let struck = -9, tinged = -9, tings = 0, headed = -9; /** Each class strikes in its own octave: iron low, silver and tin higher. */ const PITCH: Record<string, number> = { orc: 0.5, elf: 1, goblin: 1 };
+let struck = -9, tinged = -9, tings = 0, headed = -9; /** Each class strikes in its own octave: iron low, silver and tin higher. */ const PITCH: Record<string, number> = { orc: 0.5, elf: 1, human: 1 };
 // ---- Music, under everything else.
-export type Tune = 'jig' | 'raid' | 'fury';
+export type Tune = 'anthem' | 'raid' | 'fury';
 /** The raid's music is two versions of the same bars, started together, so it can grow furious without missing a beat. */
-type Song = 'jig' | 'raid'; const scores: Partial<Record<Song, Promise<AudioBuffer[]>>> = {};
+type Song = 'anthem' | 'raid'; const scores: Partial<Record<Song, Promise<AudioBuffer[]>>> = {};
 let playing: { song: Song; s: AudioBufferSourceNode[]; g: GainNode[] } | null = null, wanted: Tune | null = null, near = true, loud = 0.36;
 /** Mixed once, a bar at a time between frames, then looped. */
-async function compose(c: BaseAudioContext, song: Song) { let last = performance.now(); const rest = async () => { if (performance.now() - last < 9) return; await new Promise(f => setTimeout(f)); last = performance.now(); }, all = song === 'jig' ? [await jig(rest)] : Object.values(await dirge(rest)); return all.map(([l, r]) => { const b = c.createBuffer(2, l.length, RATE); b.copyToChannel(l as Float32Array<ArrayBuffer>, 0); b.copyToChannel(r as Float32Array<ArrayBuffer>, 1); return b; }); }
+async function compose(c: BaseAudioContext, song: Song) { let last = performance.now(); const rest = async () => { if (performance.now() - last < 9) return; await new Promise(f => setTimeout(f)); last = performance.now(); }, all = song === 'anthem' ? [await anthem(rest)] : Object.values(await dirge(rest)); return all.map(([l, r]) => { const b = c.createBuffer(2, l.length, RATE); b.copyToChannel(l as Float32Array<ArrayBuffer>, 0); b.copyToChannel(r as Float32Array<ArrayBuffer>, 1); return b; }); }
 const level = () => { if (ctx && playing) for (const [n, g] of playing.g.entries()) g.gain.setTargetAtTime(playing.g.length > 1 && n !== +(wanted === 'fury') ? 0 : gain() * 2 * loud * (near ? 1 : 0.45), ctx.currentTime, 0.25); };
 /** How loud the music is next to everything else, 0 to 1. The main volume applies on top. */
 export function setMusic(v: number) { loud = v * v; level(); }
 /** Called every frame: what to play, if there is a match to play over, and whether the player is in it or in the menu, where the tune drops back. */
 export function music(tune: Tune | null, close: boolean) {
-  if (!ctx) return; if (close !== near) { near = close; level(); } if (tune === wanted) return; wanted = tune; const c = ctx, song: Song | null = tune && (tune === 'jig' ? 'jig' : 'raid');
+  if (!ctx) return; if (close !== near) { near = close; level(); } if (tune === wanted) return; wanted = tune; const c = ctx, song: Song | null = tune && (tune === 'anthem' ? 'anthem' : 'raid');
   if (playing && playing.song !== song) { const { s, g } = playing; playing = null; for (const q of g) q.gain.setTargetAtTime(0, c.currentTime, 0.3); for (const q of s) q.stop(c.currentTime + 1.6); } if (!song) return; if (playing) { level(); return; }
-  (scores[song] ??= compose(c, song)).then(list => { if (!wanted || playing || (wanted === 'jig') !== (song === 'jig')) return; const at = c.currentTime + 0.05, all = list.map(b => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(c.destination); s.start(at); return { s, g }; }); playing = { song, s: all.map(q => q.s), g: all.map(q => q.g) }; level(); }).catch(() => { /* no music is better than no game */ });
+  (scores[song] ??= compose(c, song)).then(list => { if (!wanted || playing || (wanted === 'anthem') !== (song === 'anthem')) return; const at = c.currentTime + 0.05, all = list.map(b => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(c.destination); s.start(at); return { s, g }; }); playing = { song, s: all.map(q => q.s), g: all.map(q => q.g) }; level(); }).catch(() => { /* no music is better than no game */ });
 }
 export const sfx = {
   /** A bullet hitting a fighter. Your own hits climb the scale while they keep coming, then play around its top; pellets that land together become a quick strum. */
   /** Your headshot: a high fifth struck on silver, on top of the hit's own tink. */
   head() { if (!ctx) return; const t = ctx.currentTime; if (t - headed < 0.06) return; headed = t; tink(2093, 0.4, 0.8, t + 0.012, 'elf'); tink(3136, 0.34, 0.8, t + 0.05, 'elf'); },
-  tink(who: 'mine' | 'me' | 'other', dmg: number, v: number, gun = 'goblin') {
+  tink(who: 'mine' | 'me' | 'other', dmg: number, v: number, gun = 'human') {
     if (!ctx) return; const t = ctx.currentTime, w = Math.min(1, dmg / 52);
     if (who === 'me') { tink(SCALE[Math.floor(Math.random() * 3)]! / 2, 0.16, w, t, gun); return; } if (who === 'other') { tink(SCALE[Math.floor(Math.random() * 4)]!, 0.09 * v, w * 0.5, t, gun); return; }
     if (t - ended > 1.3) run = 0; ended = t; const top = SCALE.length, n = run < top ? run : top - 3 + [1, 0, 2, 1, 2, 0][(run - top) % 6]!; run++; slot = Math.max(t, slot + 0.032); if (slot - t > 0.25) { slot -= 0.032; return; } tink(SCALE[n]!, 0.3 + 0.16 * w, w, slot, gun);
@@ -82,7 +82,7 @@ export const sfx = {
   /** The Orc's gun is a heap of struck iron. The other two throw something light: mostly the snap that sends it and the air it cuts, with a touch of their own metal in the hits' key. */
   shot(c: string, v: number) {
     if (!ctx || v < 0.02) return; const t = ctx.currentTime;
-    // Orc: a great iron bell with a slab dropped under it. Elf: a taut string and a long whistle through the air. Goblin: quick little flicks that still play a tune.
+    // Orc: a great iron bell with a slab dropped under it. Elf: a taut string and a long whistle through the air. Human: quick little flicks that still play a tune.
     if (c === 'orc') { forge(130.8, 0.66 * v, 1, 49, 0.8, 0.7); forge(196, 0.26 * v, 0.5, 0, 0.4, 0.4, 0.018); tone(110, 49, 0.36, 0.55 * v, 'sine', 0.006); rush(900, 0.15, 0.3 * v, 0.008); tink(784, 0.34 * v, 0.7, t + 0.012, c); tink(523.3, 0.36 * v, 0.6, t + 0.045, c); }
     else if (c === 'elf') { zip(6200, 1300, 0.26, 1.5 * v, 3); zip(2600, 900, 0.05, 1 * v, 1.2); tone(784, 392, 0.055, 0.42 * v, 'triangle'); tone(196, 130.8, 0.07, 0.26 * v); tink(1174.7, 0.13 * v, 0.25, t + 0.006, c); }
     else { const f = [523.3, 784, 659.3, 880, 784, 587.3, 659.3, 784][spin++ % 8]!; zip(5200 + f, 1900, 0.075, 0.95 * v, 2); tone(f, f / 2, 0.035, 0.3 * v, 'triangle'); tink(f * 2, 0.09 * v, 0, t, c); }
@@ -117,6 +117,8 @@ export const sfx = {
   dead() { tone(300, 90, 0.6, 0.4, 'triangle'); },
   /** A full charge biting into a block: a deep iron bar under the clang. */
   crush(v: number) { forge(98, 0.4 * v, 0.9, 41.2, 1, 0.5, 0.02); },
+  /** Thrown into stone or onto the ground by a Charge: a low iron body and a dull knock. */
+  crash(v: number) { forge(130.8, 0.6 * v, 0.6, 49, 0.9, 0.6); forge(196, 0.24 * v, 0.35, 0, 0.4, 0.4, 0.02); rush(800, 0.2, 0.45 * v, 0.006); },
   block(v: number) { clang(v); }, cast(v: number) { tone(330, 700, 0.22, 0.25 * v, 'triangle'); }, big(v: number) { tone(80, 30, 0.6, 1 * v); rush(900, 0.5, 0.7 * v); },
   /** A great iron bell, low in the same key: the demons wake, or grow angry. */
   /** The pit lord's voice: a low growl that opens and closes like a throat, over his bell. */
@@ -126,8 +128,8 @@ export const sfx = {
     for (const [f, a] of [[65.4, 0.5], [67.2, 0.4], [98.6, 0.3], [49, 0.4]] as const) { const o = c.createOscillator(), q = c.createGain(), shake = c.createOscillator(), deep = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 0.8, t); o.frequency.linearRampToValueAtTime(f * 1.25, t + 0.45); o.frequency.exponentialRampToValueAtTime(f * 0.7, t + 2); shake.frequency.value = 23 + f / 9; deep.gain.value = f * 0.1; shake.connect(deep).connect(o.frequency); q.gain.value = a; o.connect(q).connect(mouth); for (const s of [o, shake]) { s.start(t); s.stop(t + 2.05); } }
     const s = c.createBufferSource(), q = c.createGain(); s.buffer = noise; s.loop = true; q.gain.value = 0.35; s.connect(q).connect(mouth); s.start(t); s.stop(t + 2);
   },
-  /** An iron chain: links running out of a hand one after another, or snapping tight on somebody. */
-  chain(v: number, caught: boolean) { if (!ctx || v < 0.02) return; const t = ctx.currentTime; if (caught) { forge(392, 0.9 * v, 0.5, 0, 0.6, 0.4, 0); for (const [n, f] of [784, 659.3, 523.3].entries()) tink(f, 0.26 * v, 0.3, t + 0.03 + n * 0.035, 'orc'); } else { rush(1500, 0.25, 0.3 * v, 0.05); for (let n = 0; n < 8; n++) tink([1046.5, 1174.7, 1318.5, 1568][n % 4]!, 0.17 * v, 0.05, t + n * 0.032, 'orc'); } },
+  /** The Orc's thrown axe: iron turning over in the air, then biting. */
+hurl(v: number, hit: boolean) { if (!ctx || v < 0.02) return; const t = ctx.currentTime; if (hit) { forge(196, 0.7 * v, 0.5, 49, 0.7, 0.5); tink(523.3, 0.34 * v, 0.4, t + 0.01, 'orc'); tink(784, 0.24 * v, 0.35, t + 0.04, 'orc'); } else { rush(1300, 0.3, 0.36 * v, 0.08); for (let n = 0; n < 4; n++) tink([523.3, 659.3, 784, 1046.5][n]!, 0.1 * v, 0.07, t + 0.03 + n * 0.075, 'orc'); } },
   /** Rock grinding out of the ground. */
   stone(v: number) { tone(65.4, 49, 0.45, 0.8 * v); rush(520, 0.5, 0.9 * v, 0.06); forge(196, 0.3 * v, 0.25, 0.4, 0.3, 0.3); },
   /** One beat of great wings: just the air they move. */

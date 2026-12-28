@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CLASSES, COUNCIL, DT, FOES, RAID, SOAR, STONES, VENOM, def, idle, mapNow, setMap, type Input, type Match, type Unit } from '../src/sim.ts';
 import { GuestGame, HostGame, build, lineUp, pack, unpack, type Player } from '../src/net.ts';
 import { flow } from '../src/bots.ts';
-const people: Player[] = [{ id: 'host', name: 'Ann', team: 0, cls: 'orc' }, { id: 'g1', name: 'Bo', team: 1, cls: 'elf' }, { id: 'g2', name: 'Cy', team: 0, cls: 'goblin' }];
+const people: Player[] = [{ id: 'host', name: 'Ann', team: 0, cls: 'orc' }, { id: 'g1', name: 'Bo', team: 1, cls: 'elf' }, { id: 'g2', name: 'Cy', team: 0, cls: 'human' }];
 const raid = () => { const m = build(lineUp(people, [5, 5], 'raid').seats, 7); for (const u of m.units) u.safe = 0; return m; };
 const go = (m: Match, t: number, f: (u: Unit) => Partial<Input> = () => ({})) => { for (let i = 0; i < t / DT; i++) m.step(m.units.map(u => ({ ...idle(), aim: u.aim, ...f(u) }))); };
 const of = (m: Match, foe: string) => m.units.find(u => u.foe === foe)!;

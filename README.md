@@ -1,6 +1,6 @@
 # Ruins arena
 
-A 5v5 arena game for the browser with a watercolor look and a camera behind the player. Three classes (Orc, Elf and Goblin) fight over three zones with guns, abilities, light and heavy melee, and a block. This is a prototype: play against bots, or online with friends and bots in the empty places.
+A 5v5 arena game for the browser with a watercolor look and a camera behind the player. Three classes (Orc, Elf and Human) fight over three zones with guns, abilities, light and heavy melee, and a block. This is a prototype: play against bots, or online with friends and bots in the empty places.
 
 ## Run it
 
@@ -24,7 +24,7 @@ The web version is built from `main` by `.github/workflows/pages.yml`. It needs 
 Choose **Demon raid** at the top of the lobby, alone or with friends: up to five of you, with bots in the empty places, against Gorrath the pit lord and his council. The Demons menu sets how hard they hit.
 
 - The fight starts when someone comes near. Each living member of the council (the Hellbrute, the Warlock and the Dark priest) takes 20% off the damage Gorrath suffers.
-- The council can be controlled, and it never wears off: the Elf's Venom shot puts one to sleep for 10 seconds and the Goblin's Hex takes one out for 12 (6 and 7.5 on the Hellbrute). Hitting a held demon shortens the hold. Nothing controls Gorrath.
+- The council can be controlled, and it never wears off: the Elf's Venom shot puts one to sleep for 10 seconds and the Human's Hex takes one out for 12 (6 and 7.5 on the Hellbrute). Hitting a held demon shortens the hold. Nothing controls Gorrath.
 - A melee hit interrupts the priest's healing. Block Gorrath's blows to keep his attention.
 - His quake fills a red ring: jump it, block it or get out. Leave the fire. At half health he is enraged, calls two imps and takes to the air: he rains fire, then dives into a red ring. Leave it, jump, block or get behind a rock. He does it again about every 28 seconds, and shots can reach him up there.
 - The fallen come back after 20 seconds, unless everyone is down at once.
@@ -36,11 +36,11 @@ Choose **Demon raid** at the top of the lobby, alone or with friends: up to five
 | WASD | Move |
 | Mouse | Look and shoot. Hits to the head do 1.5 times the damage, and the crosshair turns gold on a head |
 | Q or right mouse | Melee: tap for light, which chains up to three when it lands, or hold for heavy. Keep holding, up to a second more, to charge it like a smash attack: it goes further (more than twice as far at full charge) and hits harder, and takes longer to recover from. A full charge does double damage to a block's charge, unless the block is perfect, and it knocks people out of the air. It does not aim itself: it goes where you look, curves a little as you turn, and dives or climbs with your view in the air. You can walk and jump while charging. The Orc’s axe also leaves people bleeding: the longer the charge, the bigger the share of their health it takes, and every further hit adds to the bleeding. Little whirlwinds circle anyone charging. A rising three-note chime means a heavy is coming |
-| F (hold) | Block, on the ground or in the air: soaks up 300 damage (the gold part of the health bar) and heals you for what it soaks. It stops melee and abilities completely (except the Elf's Venom shot and Starfall and the Goblin's Hex, which knocks the block down) but only 75% of bullet damage. It recharges only while lowered, takes all the damage for a teammate standing inside it, and is weak in the back. Blocking melee powers you up: per person blocked, you deal 15% more damage and take 15% less. If it breaks you are stunned and take more damage |
+| F (hold) | Block, on the ground or in the air: soaks up 300 damage (the gold part of the health bar) and heals you for what it soaks. It stops melee and abilities completely (except the Elf's Venom shot and Starfall and the Human's Hex, which knocks the block down) but only 75% of bullet damage. It recharges only while lowered, takes all the damage for a teammate standing inside it, and is weak in the back. Blocking melee powers you up: per person blocked, you deal 15% more damage and take 15% less. If it breaks you are stunned and take more damage |
 | Shift | Dash, further when already running. Just as your feet leave the ground in a jump: wavedash, which costs no cooldown, and crouch at the end of it to slide on. Just after a wall jump, or pressing into a wall in the air: the same along the wall. At a corner you fly straight off. Higher in the air: an air dash, as strong as the ground dash and on the same cooldown, except that the Elf's has its own cooldown of one second |
 | F, just as a hit lands | Perfect block: costs no charge, and the block stays up for 0.8 seconds even if you let go, leaving your hands free. A hit just as you start climbing onto a stone counts too |
 | Space | Jump: tap for a short hop, hold for a full hop, press again in the air. Against a wall: wall jump the way you hold, or hold into the wall to go up it and climb on top, behind a brief shield that also heals you for what it soaks. The Orc climbs at half the speed, with no shield |
-| Melee, tapped in the air | Each class's own air attack. The Orc hangs in place for as long as you hold it, charging, then drops axe first, harder the further he falls, hits everyone where he lands and leaves a deep wound that halves healing. The Elf does a flying kick where she looks and springs off whoever she hits, ready to kick again. The Goblin whirls and floats, and each hit heals her and nearby teammates. Landing any of them gives back your dash and second jump. For the Elf and the Goblin, holding still charges a heavy |
+| Melee, tapped in the air | Each class's own air attack. The Orc hangs in place for as long as you hold it, charging, then drops axe first, harder the further he falls, hits everyone where he lands and leaves a deep wound that halves healing. The Elf does a flying kick where she looks and springs off whoever she hits, ready to kick again. The Human whirls and floats, and each hit heals her and nearby teammates. Landing any of them gives back your dash and second jump. For the Elf and the Human, holding still charges a heavy |
 | Ctrl or Z (hold) | Crouch: slower, steadier aim. During a dash: slide. While falling: drop fast |
 | 1, 2, 3 | Abilities. Using any ability or the ultimate restores 12 health and 24 block charge |
 | 4 | Ultimate |
@@ -60,6 +60,10 @@ These are the usual keys. **Key bindings**, on the start screen and in the Esc m
 - `src/raid.ts`: how the demons of the raid think.
 - `src/pit.ts`: the raid's map.
 - `src/world.ts`, `src/art.ts`, `src/paint.ts`: 3D arena, characters and painted textures.
+- `src/body.ts`: the skeletons: how fighters walk, swing, and carry cloaks and hair.
+- `src/dragon.ts`: the dragon in the arena's sky.
+- `src/ouroboros.ts`: the reload ring.
+- `src/clip.ts`: measures what goes through what, for `tools/clip.cjs`.
 - `src/view.ts`: effects, aiming and radar.
 - `src/camera.ts`: the follow camera.
 - `src/audio.ts`: sounds, all generated in code.
@@ -74,7 +78,7 @@ These are the usual keys. **Key bindings**, on the start screen and in the Esc m
 
 Ctrl+W closes a browser tab, and a page cannot block that. Play in full screen (Chrome and Edge hand those keys to the game there), or crouch with Z.
 
-The Orc's melee is an axe in his left hand, and its bleeding stacks. The Elf's leg sweep knocks down everyone nearby unless they jump. The Orc's chain hook drags the first enemy it catches to him. His standing stone raises a slab of rock for 7 seconds: cover, a lift, a wall to climb, or a way to throw an enemy into the air. A fully charged heavy knocks it down early.
+The Orc's melee is an axe in his left hand, and its bleeding stacks. The Elf's leg sweep knocks down everyone nearby unless they jump. The Orc's Charge goes in shoulder first and throws people ahead of him: anyone who hits a stone, was in the air or falls off something is knocked down. His throwing axe opens a wound and roots for a moment, and brings down anyone in the air. His standing stone raises a slab of rock for 7 seconds: cover, a lift, a wall to climb, or a way to throw an enemy into the air. A fully charged heavy knocks it down early.
 
 Not built yet: matchmaking with strangers, gamepad and touch controls.
 

@@ -1,4 +1,4 @@
-import { RAID, SOAR, HOOK, SLAB, FIXED, tamed, mapNow, girth, VENOM, room, CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, SWEEP, W, ZONES, ZONE_R, edgeOf, idle, inZone as holds, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
+import { KICK, MANTLE, type Stone, RAID, SOAR, HURL, SLAB, FIXED, tamed, mapNow, girth, VENOM, room, CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, SWEEP, W, ZONES, ZONE_R, edgeOf, idle, inZone as holds, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
 /** Bots plan on the ground, in cells this wide. Small enough to find the gaps between turned stones. */
 export const CELL = 20;
 const GW = W / CELL, GH = H / CELL, N = GW * GH, mid = (k: number) => (k + 0.5) * CELL;
@@ -32,11 +32,64 @@ export function skirt(m: Match, u: Unit, i: Input) {
     if (Math.abs(off) > near || my * off >= 0) continue; const meet = along + mx * Math.abs(off / (my || 0.01)); if (Math.abs(meet) > half || Math.abs(along) > half) continue; const to = Math.abs(mx) > 0.25 ? Math.sign(mx) : along >= 0 ? 1 : -1; i.mx = c * to; i.my = n * to; return; }
 }
 
+/** Standing somewhere on top of a stone. */
+const on = (s: Stone, x: number, y: number) => { const e = edgeOf(s, x, y); return Math.hypot(e.x - x, e.y - y) < 10; };
+/** Whether a body can walk straight there on the ground. */
+const clear = (u: Unit, x: number, y: number) => { const d = Math.hypot(x - u.x, y - u.y), n = Math.ceil(d / 15); for (let k = 1; k < n; k++) { const px = u.x + (x - u.x) * k / n, py = u.y + (y - u.y) * k / n; if (STONES.some(s => { if (s.lo || s.top <= LEDGE) return false; const e = edgeOf(s, px, py); return Math.hypot(px - e.x, py - e.y) < R + 1; })) return false; } return true; };
+
 /** Plays with the same inputs a person has: it aims with error, reacts late and misses blocks. */
 export class Brain {
   private zone = -1; private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private combo = false; private chase: Int16Array | null = null; private out = idle(); private blockRoll = false; private guard = 0; private coverRoll = false; private bait = false; private hop = 0; private sky = 0; private wavy = 0; private spring = false; private shade = false; private still = 0; private push = 0; private spot = { x: 0, y: 0 }; private mend = -1; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
   constructor(skill = 0.5) { this.skill = skill; }
-  decide(m: Match, u: Unit): Input { const i = this.plan(m, u); if (m.raid && u.alive) this.heed(m, u, i); skirt(m, u, i); return i; }
+  decide(m: Match, u: Unit): Input { const i = this.plan(m, u); if (m.raid && u.alive) this.heed(m, u, i); else if (!m.raid) this.heights(m, u, i); skirt(m, u, i); return i; }
+  /** Climbing: the stone this bot is on its way up or standing on, where it starts from, and which way the wall is. */
+  private perch: { s: Stone; x: number; y: number; nx: number; ny: number; t: number; up: boolean; hunt: boolean; stay: number } | null = null; private rest = 2; private look = 0; private press = 0; private pounce = 0;
+  /** Up a stone and along its top: after someone who went up there, or for a better place to shoot from. It presses the same keys a person does: jump, jump again into the wall, and let the climb carry on. */
+  private heights(m: Match, u: Unit, i: Input) {
+    const dt = 1 / 60; this.rest -= dt; this.look -= dt; if (!u.alive) { this.perch = null; this.pounce = 0; return; }
+    if (!m.free(u) || u.root > 0 || u.rush > 0) { if (this.perch && !this.perch.up) this.perch.t += dt; return; }
+    const foe = m.units.filter(o => o.team !== u.team && o.alive && o.stealth <= 0 && o.safe <= 0 && Math.hypot(o.x - u.x, o.y - u.y) < 800).sort((a, b) => Math.hypot(a.x - u.x, a.y - u.y) - Math.hypot(b.x - u.x, b.y - u.y))[0], d = foe ? Math.hypot(foe.x - u.x, foe.y - u.y) : 1e9;
+    // Off the edge and down onto someone, with the class's air attack.
+    if (this.pounce > 0) { this.pounce -= dt; if (foe && u.z > foe.z + 20) { i.mx = (foe.x - u.x) / (d || 1); i.my = (foe.y - u.y) / (d || 1); i.block = false; } else this.pounce = 0; }
+    this.away -= dt; if (this.away > 0 && !u.air && u.z > 60) { [i.mx, i.my] = this.off; i.jump = i.dash = false; }
+    const under = this.away > 0 ? undefined : STONES.slice(0, FIXED).find(s => !s.capped && s.top > 60 && Math.abs(u.z - s.top) < 3 && !u.air && on(s, u.x, u.y));
+    if (!this.perch && under && this.pounce <= 0) this.perch = { s: under, x: u.x, y: u.y, nx: 0, ny: 0, t: 0, up: true, hunt: false, stay: 1.5 + m.rnd() * 2 };
+    if (!this.perch && this.look <= 0 && !u.air && !u.squat && !u.climb && !u.melee && !u.cast && u.block <= 0 && !this.cover && foe && this.pounce <= 0) {
+      this.look = 0.4; const hunted = foe.z > u.z + 62 && !foe.air ? STONES.slice(0, FIXED).find(s => !s.capped && Math.abs(foe.z - s.top) < 3 && on(s, foe.x, foe.y)) : undefined;
+      const far = u.cls !== 'orc' && d > 230 && d < 700 && u.hp > CLASSES[u.cls].hp * 0.4, ambush = u.cls === 'orc' && d > 260 && d < 520;
+      if (hunted && d < 420) this.scale(u, [hunted], 330, true, m);
+      else if (this.rest <= 0) { this.rest = 1.5 + m.rnd() * 2; if ((far && m.rnd() < 0.3 + this.skill * 0.5) || (ambush && m.rnd() < 0.1 + this.skill * 0.25)) this.scale(u, STONES.slice(0, FIXED).filter(s => !s.capped && s.top > 70 && Math.hypot(s.x - foe.x, s.y - foe.y) < CLASSES[u.cls].gun.range * 0.85), 230, false, m); }
+    }
+    const p = this.perch; if (!p) return; p.t += dt;
+    if (!p.up) {
+      if (!u.air && Math.abs(u.z - p.s.top) < 3 && on(p.s, u.x, u.y)) { p.up = true; p.t = 0; i.jump = false; return; }
+      // Give up when it takes too long, someone gets close, or the one up there has come down.
+      if (p.t > 4.5 || (!u.air && !u.climb && ((!p.hunt && d < 130) || (p.hunt && foe && foe.z < p.s.top - 40 && !foe.air)))) { this.perch = null; this.rest = 2 + m.rnd() * 2; return; }
+      this.melee = this.hop = this.wavy = this.sky = this.guard = 0; i.melee = i.light = i.block = i.dash = i.crouch = i.jump = false; if (!u.cast) i.q = i.e = i.r = i.c = false;
+      const gx = p.x - u.x, gy = p.y - u.y, g = Math.hypot(gx, gy), wall = edgeOf(p.s, u.x, u.y), close = Math.hypot(wall.x - u.x, wall.y - u.y) < R + KICK.near - 5;
+      if (!u.air && !u.squat && !u.climb) { this.press = 0; if (g > 16) { i.mx = gx / g; i.my = gy / g; return; } i.mx = p.nx; i.my = p.ny; i.jump = !u.prev.jump; return; }
+      i.mx = p.nx; i.my = p.ny; if (u.squat > 0) { i.jump = true; return; } if (u.climb) return;
+      // Hold for the full height, let go near the top, and press again there: that grabs the edge, or kicks up the wall, or spends the second jump.
+      this.press -= dt; const reach = p.s.top - u.z <= MANTLE.reach; if (u.vz > 260 && !(reach && u.vz < 420)) i.jump = u.kicked < 0; else if (this.press <= 0 && (reach ? close : u.vz < 70)) { i.jump = !u.prev.jump; if (i.jump) this.press = 0.12; }
+      return;
+    }
+    // Up on top.
+    if (u.air || !on(p.s, u.x, u.y)) { this.perch = null; this.rest = 2 + m.rnd() * 3; return; }
+    const low = foe ? foe.z < u.z - 62 : false; if (!foe || (low && d < 170) || !low) p.stay -= dt; else p.stay -= dt * 0.35;
+    if (p.stay <= 0) { this.perch = null; this.rest = 3 + m.rnd() * 4; this.away = 1.2; /* Off over the nearer long side, toward the fight if there is one. */ const flat = p.s.w >= p.s.d, q = p.s.a + (flat ? Math.PI / 2 : 0), x = Math.cos(q), y = Math.sin(q), to = foe ? (foe.x - u.x) * x + (foe.y - u.y) * y : (u.x - p.s.x) * x + (u.y - p.s.y) * y, f = to < 0 ? -1 : 1; this.off = [x * f, y * f]; return; }
+    if (low && foe && d < (u.cls === 'elf' ? 240 : u.cls === 'orc' ? 210 : 130) && d > 30 && foe.block <= 0 && !u.melee && !u.cast && m.rnd() < 0.02 + 0.05 * this.skill) { this.perch = null; this.rest = 3 + m.rnd() * 3; this.pounce = 1.2; this.hop = 0.05; this.sky = 1.3; i.mx = (foe.x - u.x) / d; i.my = (foe.y - u.y) / d; i.jump = true; return; }
+    // Move as planned, but keep off the edges; where that leaves nowhere to go, pace along the length of the stone.
+    const c = Math.cos(p.s.a), n = Math.sin(p.s.a), ox = u.x - p.s.x, oy = u.y - p.s.y, a = ox * c + oy * n, b = oy * c - ox * n, ha = Math.max(0, p.s.w / 2 - 14), hb = Math.max(0, p.s.d / 2 - 14); let ma = i.mx * c + i.my * n, mb = i.my * c - i.mx * n; const long = ha >= hb; /* A small top is no place to stand about. */ if (Math.max(ha, hb) < 45) p.stay = Math.min(p.stay, 2.6) - dt * 0.65;
+    if (Math.abs(a) > ha - 6 && ma * a > 0) { ma = 0; if (long) this.side = -this.side; } if (Math.abs(b) > hb - 6 && mb * b > 0) mb = 0; if (Math.abs(a) > ha) ma = -Math.sign(a) * 0.5; if (Math.abs(b) > hb) mb = -Math.sign(b) * 0.5;
+    i.mx = ma * c - mb * n; i.my = ma * n + mb * c; i.dash = i.crouch = false; this.wavy = 0; if (!u.melee) i.jump = false; this.still = 0;
+  }
+  /** Seconds left of walking off the edge after deciding to come down. */ private away = 0; private off: [number, number] = [0, 0];
+  /** Pick the nearest face of one of these stones with a clear walk to its foot. The ends of a lintel are where its uprights stand, so there is a wall to kick off under them. */
+  private scale(u: Unit, list: Stone[], reach: number, hunt: boolean, m: Match) {
+    let best = reach; for (const s of list) { const c = Math.cos(s.a), n = Math.sin(s.a), gap = R + 5; if (m.units.some(o => o !== u && o.team === u.team && o.alive && Math.abs(o.z - s.top) < 4 && on(s, o.x, o.y))) continue;
+      const spots: [number, number, number, number][] = []; for (const f of [-1, 1]) { for (const e of s.lo ? [-1, 1] : [0]) spots.push([e * Math.min(66, s.w / 2 - 20), f * (s.d / 2 + gap), 0, -f]); if (!s.lo) spots.push([f * (s.w / 2 + gap), 0, -f, 0]); }
+      for (const [a, b, na, nb] of spots) { const x = s.x + a * c - b * n, y = s.y + a * n + b * c, d = Math.hypot(x - u.x, y - u.y); if (d >= best || Math.hypot(x - W / 2, y - H / 2) > RIM - R - 6 || !open[cell(x, y)] || (d > 20 && !clear(u, x, y))) continue; best = d; this.perch = { s, x, y, nx: na * c - nb * n, ny: na * n + nb * c, t: 0, up: false, hunt, stay: hunt ? 5 : 3 + m.rnd() * 4 }; } }
+  }
   /** Raids: which held or loose demon this bot is casting its control on, and for how much longer it aims. */ private tame = -1; private aiming = 0; private brave = false; private roll = -1;
   /** Raids: who to fight. Priest, warlock, imps, brute, then the boss, but whoever is close counts for more. An Orc stays on the boss to hold his attention. Demons held by control are left alone. */
   private prey(u: Unit, foes: Unit[]): Unit | undefined {
@@ -66,7 +119,7 @@ export class Brain {
     this.push = Math.max(0, this.push - dt); if (inZone || (m.raid && !this.chase) || Math.hypot(u.x - this.spot.x, u.y - this.spot.y) > 40 || u.cast || u.block > 0 || u.root > 0 || !m.free(u)) { this.spot.x = u.x; this.spot.y = u.y; this.still = 0; } else if ((this.still += dt) > 0.9) { this.still = 0; this.push = 1; this.side = -this.side; }
     if (!foe) { this.react = 0; const l = Math.hypot(mx, my); if (l > 5) i.aim = Math.atan2(my, mx); else i.aim = u.aim + 0.02 * hand; i.reload = u.ammo < CLASSES[u.cls].gun.mag * 0.5; const n = l || 1; i.mx = mx / n; i.my = my / n; this.heal(m, u, i); return i; }
     this.react += dt; const d = D(foe), lead = d / CLASSES[u.cls].gun.speed, to = Math.atan2(foe.y + foe.vy * lead - u.y, foe.x + foe.vx * lead - u.x); i.aim = to + this.err; i.slope = (foe.z + (foe.slide > 0 ? 25 : foe.low ? 34 : 50) + foe.vz * lead * 0.5 - muzzle(u)) / Math.max(12, d) + this.err * 0.25; i.tx = foe.x; i.ty = foe.y; if (u.cast?.slot === 'e' && this.mend >= 0) { const o = m.units[this.mend]!; i.tx = o.x; i.ty = o.y; }
-    const weak = u.hp < CLASSES[u.cls].hp * 0.4, want = u.ultT > 0 ? 40 : { orc: 70, elf: 480, goblin: 360 }[u.cls] + (weak ? 200 : 0), ax = (foe.x - u.x) / (d || 1), ay = (foe.y - u.y) / (d || 1), apart = Math.abs(foe.z - u.z) > 62;
+    const weak = u.hp < CLASSES[u.cls].hp * 0.4, want = u.ultT > 0 ? 40 : { orc: 70, elf: 480, human: 360 }[u.cls] + (weak ? 200 : 0), ax = (foe.x - u.x) / (d || 1), ay = (foe.y - u.y) / (d || 1), apart = Math.abs(foe.z - u.z) > 62;
     if (this.push > 0 && !inZone && d > 110) { /* keep to the path */ }
     else if ((d > want + 60 || (apart && u.cls === 'orc')) && this.chase && (u.cls === 'orc' || !inZone)) { const [a, b] = u.cls === 'orc' ? follow(u, this.chase) : [mx, my]; const l = Math.hypot(a, b) || 1; mx = a / l - ay * hand * 0.5; my = b / l + ax * hand * 0.5; }
     else { const p = d < want - 50 ? -1 : 0; mx = ax * p - ay * hand; my = ay * p + ax * hand; }
@@ -98,9 +151,9 @@ export class Brain {
     if (!u.air && !u.melee && u.block <= 0 && u.root <= 0 && this.hop <= 0 && this.sky <= 0 && this.wait <= 0 && !apart && !guarded && d < (u.cls === 'elf' ? 220 : 150) && m.rnd() < 0.01 + 0.03 * this.skill) { this.wait = 0.7 + m.rnd() * 0.9; this.hop = 0.12; this.sky = 0.8; }
     if (d < meleeReach(u, 'light') + meleeLunge(u, 'light') * 0.7 + girth(foe) - R && !apart && !u.melee && u.block <= 0 && this.wait <= (fooled ? 0.35 : 0) && (!guarded || fooled || weakSide(foe, u))) { this.wait = 0.5 + m.rnd() * 0.9; this.melee = m.rnd() < (foe.stun > 0 || foe.root > 0 ? 0.9 : 0.35) ? MELEE.hold + 0.08 + (m.rnd() < 0.35 ? 0.42 + m.rnd() * (foe.stun > 0 || foe.root > 0 ? 1 : 0.6) : 0) : 0.05; this.combo = m.rnd() < 0.15 + this.skill * 0.5; i.melee = true; return i; }
     // Now and then a charged heavy from further off, to close the gap.
-    if (d > 210 && d < 380 && !apart && !u.melee && !u.cast && !u.air && u.block <= 0 && u.root <= 0 && this.wait <= 0 && !guarded && u.cls !== 'goblin' && m.rnd() < 0.004) { this.wait = 1.5 + m.rnd(); this.melee = MELEE.hold + MELEE.heavy.wind + 0.3 + m.rnd() * 0.5; this.combo = false; i.melee = true; return i; }
+    if (d > 210 && d < 380 && !apart && !u.melee && !u.cast && !u.air && u.block <= 0 && u.root <= 0 && this.wait <= 0 && !guarded && u.cls !== 'human' && m.rnd() < 0.004) { this.wait = 1.5 + m.rnd(); this.melee = MELEE.hold + MELEE.heavy.wind + 0.3 + m.rnd() * 0.5; this.combo = false; i.melee = true; return i; }
     // An Elf dropping low or an Orc lifting a foot is about to knock people down: jump it.
-    if (!u.air && this.hop <= 0 && m.rnd() < 0.09 * this.skill && foes.some(o => o.cast?.slot === ({ orc: o.foe ? 'e' : '', elf: 'r', goblin: '' })[o.cls] && o.cast.t > 0.1 && D(o) < SWEEP.r + 50)) this.hop = 0.12;
+    if (!u.air && this.hop <= 0 && m.rnd() < 0.09 * this.skill && foes.some(o => o.cast?.slot === ({ orc: o.foe ? 'e' : '', elf: 'r', human: '' })[o.cls] && o.cast.t > 0.1 && D(o) < SWEEP.r + 50)) this.hop = 0.12;
     // Now and then a hop to spoil someone's aim.
     if (!u.air && this.hop <= 0 && !u.cast && u.calm < 1 && m.rnd() < 0.006 * this.skill) this.hop = m.rnd() < 0.5 ? 0.02 : 0.12;
     if ((foe.hex > 0 || (foe.sleep > 0 && foe.sleep < VENOM.sleep - 0.2)) && foes.length > 1) return i;
@@ -109,17 +162,17 @@ export class Brain {
     if (weak && u.cd.dash <= 0 && d < 300 && m.rnd() < 0.03) { i.dash = true; i.mx = -ax; i.my = -ay; }
     const ok = (s: 'q' | 'e' | 'r') => u.cd[s] <= 0 && u.res >= kit[s].cost && u.gcd <= 0 && !u.cast && u.lock <= 0; const p = m.rnd() < 0.05; if (u.cls === 'orc' && u.cast?.slot === 'r' && this.shade) { i.tx = u.x + ax * 90; i.ty = u.y + ay * 90; }
     if (p && u.ult >= 100 && !u.cast && (u.cls === 'orc' ? d < 450 : d < 560)) i.c = true;
-    else if (p && u.cls === 'orc') { if (!guarded && ok('q') && d > 130 && d < 400) i.q = true; else if (!guarded && ok('e') && d > 190 && d < HOOK.range - 60 && foe.foe !== 'boss' && Math.abs(turn(u.aim, to)) < 0.12) i.e = true; /* A stone goes up in front as cover from someone out of reach, or under someone close. */ else if (ok('r') && d > 300 && (weak || u.calm < 0.5) && m.rnd() < 0.35) { i.r = this.shade = true; i.tx = u.x + ax * 90; i.ty = u.y + ay * 90; } else if (!guarded && ok('r') && d > 90 && d < SLAB.range && foe.foe !== 'boss' && !foe.air && m.rnd() < 0.3) { i.r = true; this.shade = false; i.tx = foe.x; i.ty = foe.y; } }
+    else if (p && u.cls === 'orc') { if (!guarded && ok('q') && d > 130 && d < 400) i.q = true; else if (!guarded && ok('e') && d > 160 && d < HURL.range - 60 && foe.foe !== 'boss' && Math.abs(turn(u.aim, to)) < 0.12) i.e = true; /* A stone goes up in front as cover from someone out of reach, or under someone close. */ else if (ok('r') && d > 300 && (weak || u.calm < 0.5) && m.rnd() < 0.35) { i.r = this.shade = true; i.tx = u.x + ax * 90; i.ty = u.y + ay * 90; } else if (!guarded && ok('r') && d > 90 && d < SLAB.range && foe.foe !== 'boss' && !foe.air && m.rnd() < 0.3) { i.r = true; this.shade = false; i.tx = foe.x; i.ty = foe.y; } }
     else if (p && u.cls === 'elf') { if (!guarded && ok('r') && d < SWEEP.r - 15 && !u.air && foe.z - u.z < SWEEP.over && foe.stun <= 0) i.r = true; else if (!m.raid && ok('e') && foe.venom <= 0) i.e = true; else if (ok('q') && weak) i.q = true; }
-    else if (p && u.cls === 'goblin') { // Mend whoever is worst off, unless someone is close enough to interrupt it. Rime fills a reload, reaches past the gun or slows an Orc on the way in.
+    else if (p && u.cls === 'human') { // Mend whoever is worst off, unless someone is close enough to interrupt it. Rime fills a reload, reaches past the gun or slows an Orc on the way in.
       const hurt = ok('e') && (d > 200 || m.raid) ? m.units.filter(o => o.team === u.team && o.alive && D(o) < 560 && (o === u ? weak : o.hp < CLASSES[o.cls].hp * 0.6) && sees(u, o)).sort((a, b) => a.hp - b.hp)[0] ?? null : weak && ok('e') ? u : null;
       if (hurt) { i.e = true; this.mend = hurt.id; i.tx = hurt.x; i.ty = hurt.y; } else if (!m.raid && ok('r') && d < 540 && d > 130 && foe.drN === 0) i.r = true; else if (!guarded && ok('q') && d > 130 && (u.reload > 0.4 || d > 480 || (foe.cls === 'orc' && foe.slow <= 0 && d < 330))) i.q = true; }
     if (!u.cast && !i.q && !i.e && !i.r && !i.c && !(guarded && foe.stam > 0.4 && m.rnd() < 0.4 + this.skill * 0.6) && Math.abs(turn(u.aim, to)) < 0.3 && d < CLASSES[u.cls].gun.range * 0.95) i.fire = true;
     return i;
   }
-  /** Raids: the Elf puts loose demons to sleep and the Goblin hexes them, whichever nobody is fighting. True while busy with it. */
+  /** Raids: the Elf puts loose demons to sleep and the Human hexes them, whichever nobody is fighting. True while busy with it. */
   private control(m: Match, u: Unit, i: Input, foe: Unit, foes: Unit[]): boolean {
-    const slot = u.cls === 'elf' ? 'e' : u.cls === 'goblin' ? 'r' : null; if (!slot || u.melee || u.volley > 0) return false; const kit = CLASSES[u.cls].kit[slot], at = m.units[this.tame], point = (o: Unit) => { i.aim = Math.atan2(o.y - u.y, o.x - u.x); i.slope = (o.z + 50 - muzzle(u)) / Math.max(12, Math.hypot(o.x - u.x, o.y - u.y)); i.tx = o.x; i.ty = o.y; };
+    const slot = u.cls === 'elf' ? 'e' : u.cls === 'human' ? 'r' : null; if (!slot || u.melee || u.volley > 0) return false; const kit = CLASSES[u.cls].kit[slot], at = m.units[this.tame], point = (o: Unit) => { i.aim = Math.atan2(o.y - u.y, o.x - u.x); i.slope = (o.z + 50 - muzzle(u)) / Math.max(12, Math.hypot(o.x - u.x, o.y - u.y)); i.tx = o.x; i.ty = o.y; };
     if (u.cast?.slot === slot && at?.alive) { point(at); return true; } if (u.cast) return false;
     if (this.aiming > 0) { this.aiming -= 1 / 60; if (at?.alive && u.cd[slot] <= 0) { point(at); if (Math.abs(turn(u.aim, i.aim)) < 0.05) { i[slot] = true; this.aiming = 0; } return true; } this.aiming = 0; }
     if (u.cd[slot] > 0 || u.res < kit.cost || u.gcd > 0 || u.lock > 0 || m.rnd() > 0.06 + 0.1 * this.skill) return false;
@@ -144,5 +197,5 @@ export class Brain {
     const c = this.cover, o = m.units[c.by]!, a = m.units[c.ally]!; c.t += dt; if (!o.alive || !a.alive || o.stun > 0 || c.t > 0.9 || (o.melee?.phase !== 'wind' && o.melee?.phase !== 'strike')) { this.cover = null; return false; }
     const s = spot(o, a), go = s.d > 14 ? 1 / s.d : 0; i.mx = (s.x - u.x) * go; i.my = (s.y - u.y) * go; i.aim = Math.atan2(o.y - u.y, o.x - u.x); i.block = u.stam > 0.12; return true;
   }
-  private heal(m: Match, u: Unit, i: Input) { if (u.cls !== 'goblin' || u.cd.e > 0 || u.cast || u.res < 45) { if (u.cast) { i.tx = u.cast.tx; i.ty = u.cast.ty; } return; } const o = m.units.filter(q => q.team === u.team && q.alive && q.hp < CLASSES[q.cls].hp * 0.75 && Math.hypot(q.x - u.x, q.y - u.y) < 560 && sees(u, q))[0]; if (o) { this.mend = o.id; i.e = !u.prev.e; i.tx = o.x; i.ty = o.y; } }
+  private heal(m: Match, u: Unit, i: Input) { if (u.cls !== 'human' || u.cd.e > 0 || u.cast || u.res < 45) { if (u.cast) { i.tx = u.cast.tx; i.ty = u.cast.ty; } return; } const o = m.units.filter(q => q.team === u.team && q.alive && q.hp < CLASSES[q.cls].hp * 0.75 && Math.hypot(q.x - u.x, q.y - u.y) < 560 && sees(u, q))[0]; if (o) { this.mend = o.id; i.e = !u.prev.e; i.tx = o.x; i.ty = o.y; } }
 }
