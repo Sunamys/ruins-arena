@@ -66,7 +66,7 @@ export const JUMP = { squat: 0.067, full: 560, short: 350, again: 500, gravity: 
 /** Wavedash, as in Melee: dash within `height` of the ground while in the air and you angle into it, then skid with your hands and aim free. The press has to come after the jump: from the last `early` seconds of the squat until the feet are above `height`. Any higher and it is an air dash. The dash comes back after `cd` seconds instead of the full wait. Crouching at any point in the skid, or up to `late` seconds after it, carries on into a slide at no less than `slide` speed. */
 export const WAVE = { height: 40, early: 0.035, drag: 900, to: 230, cd: 1.1, late: 0.18, slide: 430 };
 /** Wall jump: press jump in the air within `near` of a wall. It does not use up the double jump, but the same wall works only once until you land or kick off another. */
-export const KICK = { near: 18, up: 540, out: 380, rim: 62 };
+export const KICK = { near: 18, up: 540, out: 300, rim: 62 };
 /** What `kicked` holds after a kick off the bank; anything lower is a stone. */
 const EDGE = 120;
 /** Mantle: jump at a wall whose top is within `reach` of the feet, about head height, and you climb onto it instead of kicking off. The climb takes `time` seconds behind a small shield that soaks `ward` damage and costs nothing if it breaks. */
