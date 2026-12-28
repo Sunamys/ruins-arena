@@ -4,7 +4,7 @@ A third-person 5v5 PvP arena game against bots or online with friends, for the b
 
 ## This is a separate copy
 
-This repository, `ruins-arena-next`, was copied from `Sunamys/ruins-arena` at commit 5316bc4 for a new round of edits. The original is the live game. Until the owner says otherwise, work here must not touch it: do not push to `ruins-arena`, and skip steps 4 to 6 of "After every change", because the web version, the play link and the game note all belong to the original.
+This repository, `ruins-arena-next`, was copied from `Sunamys/ruins-arena` at commit 5316bc4 for a new round of edits. The original is the live game. Until the owner says otherwise, work here must not touch it: do not push to `ruins-arena`, and skip steps 4 to 6 of "After every change", because the web version, the play link and the game note all belong to the original. This copy has its own private play link, https://claude.ai/artifact/1dpvW2ybS31cDyxxhVkL6N, made of `dist/index.html`: update that one after every change.
 
 ## What the owner wants
 
