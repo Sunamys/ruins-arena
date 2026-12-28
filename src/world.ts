@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { INKS, M, cloth, paintGround, rock, sky, tree, tuft, turf } from './art';
+import { INKS, M, cloth, paintGround, rock, sky, tree, tuft, turf, zenith } from './art';
 import { H, RIM, STONES, W, ZONES, ZONE_R, edgeOf, type Cls, type Stone } from './sim';
 const tex = (c: HTMLCanvasElement, wrap = true) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (wrap) t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
 // Three soft tones instead of smooth shading, like layered washes.
@@ -30,6 +30,7 @@ export function buildWorld(scene: T.Scene) {
   const ground = paintGround(), gt = tex(ground.c, false), gm = new T.Mesh(new T.PlaneGeometry(W + M * 2, H + M * 2), new T.MeshLambertMaterial({ map: gt })); gm.rotation.x = -Math.PI / 2; gm.position.set(W / 2, 0, H / 2); gm.receiveShadow = true; scene.add(gm);
   const outer = new T.Mesh(new T.CircleGeometry(5200, 40), new T.MeshLambertMaterial({ color: '#8fae72' })); outer.rotation.x = -Math.PI / 2; outer.position.set(W / 2, -3, H / 2); scene.add(outer);
   const dome = new T.Mesh(new T.CylinderGeometry(4200, 4200, 2700, 48, 1, true), new T.MeshBasicMaterial({ map: tex(sky()), side: T.BackSide, fog: false })); dome.position.set(W / 2, 1010, H / 2); scene.add(dome);
+  const lid = new T.Mesh(new T.CircleGeometry(4205, 48), new T.MeshBasicMaterial({ map: tex(zenith(), false), fog: false })); lid.rotation.x = Math.PI / 2; lid.position.set(W / 2, 2355, H / 2); scene.add(lid);
   let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   const henge = new T.Mesh(mergeGeometries(STONES.map(hew))!, toon(tex(rock()), { vertexColors: true })); henge.castShadow = henge.receiveShadow = true; scene.add(henge);
   // The bank that rings the arena, with its ditch outside, and round barrows out on the plain.

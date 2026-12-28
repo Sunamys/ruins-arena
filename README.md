@@ -30,7 +30,7 @@ The web version is built from `main` by `.github/workflows/pages.yml`. It needs 
 | Shift | Dash, further when already running. Just as your feet leave the ground in a jump: wavedash, and crouch at the end of it to slide on. Higher in the air: a small air dash |
 | Space | Jump: tap for a short hop, hold for a full hop, press again in the air. Against a wall: wall jump, or climb up if the top is within reach, behind a brief shield that also heals you for what it soaks |
 | Ctrl or Z (hold) | Crouch: slower, steadier aim. During a dash: slide. While falling: drop fast |
-| 1, 2, 3 | Abilities. Using any ability or the ultimate restores 12 health and 24 shield |
+| 1, 2, 3 | Abilities. Using any ability or the ultimate restores 12 health and 24 block charge |
 | 4 | Ultimate |
 | R | Reload |
 | F1 (hold) | Read your abilities |

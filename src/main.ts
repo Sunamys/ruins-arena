@@ -3,7 +3,7 @@ import '@fontsource/alegreya-sans/latin-700.css';
 import '@fontsource/alegreya-sans/latin-800.css';
 import '@fontsource/alegreya-sans-sc/latin-800.css';
 import './style.css';
-import { AIRDASH, CLASSES, DT, FLOW, MATCH, Match, BLOCK, POWER, SHIELD, TEAM_SIZE, idle, level, type Cls, type Ev, type Input, type Slot, type Unit } from './sim';
+import { AIRDASH, CLASSES, DT, FLOW, MATCH, Match, BLOCK, POWER, TEAM_SIZE, idle, level, type Cls, type Ev, type Input, type Slot, type Unit } from './sim';
 import { Brain } from './bots';
 import { EVERY, GuestGame, HostGame, NAMES, PROTO, cleanName, fill, isCls, lean, type Bots, type Player, type Seat } from './net';
 import { canPlay, host, inviteCode, inviteLink, join, newCode, type Wire } from './link';
@@ -28,7 +28,9 @@ const down = (k: string) => { held.add(k); taps.add(k); }, on = (a: binds.Action
 const press = (k: string) => { down(k); const a = binds.actionOf(k); if (a === 'scores') board('Scores', false); if (a === 'info') $('info').hidden = false; }, release = (k: string) => { held.delete(k); if (binds.actionOf(k) === 'info') $('info').hidden = true; if (binds.actionOf(k) === 'scores' && match && !match.over) $('board').hidden = true; };
 addEventListener('keydown', e => { if (e.code === 'Escape' && !$('binds').hidden) { shut(); return; } if (e.code === 'Escape' && match && !match.over && !attract) { live ? stop() : resume(); return; } if (!live || e.metaKey) return; unlock(); e.preventDefault(); if (!e.repeat) press(binds.same(e.code)); });
 addEventListener('keyup', e => release(binds.same(e.code)));
-addEventListener('mousemove', e => { mouse.x = e.clientX; if (!live) return; const x = Math.max(-250, Math.min(250, e.movementX)), y = Math.max(-250, Math.min(250, e.movementY)); look.yaw += x * 0.0023 * speed; look.pitch = Math.max(-0.62, Math.min(0.38, look.pitch - y * 0.0019 * speed)); }); $('view').addEventListener('click', () => { if (live) { unlock(); void capture(); } }); addEventListener('mousedown', e => { if (live) { press('M' + e.button); e.preventDefault(); } }); /* The side buttons would otherwise go back a page. */ addEventListener('mouseup', e => { release('M' + e.button); if (e.button > 2 && (live || !$('binds').hidden)) e.preventDefault(); }); addEventListener('contextmenu', e => { if (live || !$('binds').hidden) e.preventDefault(); }); addEventListener('blur', () => { held.clear(); if (live && !match?.over) stop(); });
+/** Straight up to straight down, a degree short of each so the picture never flips over. */
+const LOOK = 1.55;
+addEventListener('mousemove', e => { mouse.x = e.clientX; if (!live) return; const x = Math.max(-250, Math.min(250, e.movementX)), y = Math.max(-250, Math.min(250, e.movementY)); look.yaw += x * 0.0023 * speed; look.pitch = Math.max(-LOOK, Math.min(LOOK, look.pitch - y * 0.0019 * speed)); }); $('view').addEventListener('click', () => { if (live) { unlock(); void capture(); } }); addEventListener('mousedown', e => { if (live) { press('M' + e.button); e.preventDefault(); } }); /* The side buttons would otherwise go back a page. */ addEventListener('mouseup', e => { release('M' + e.button); if (e.button > 2 && (live || !$('binds').hidden)) e.preventDefault(); }); addEventListener('contextmenu', e => { if (live || !$('binds').hidden) e.preventDefault(); }); addEventListener('blur', () => { held.clear(); if (live && !match?.over) stop(); });
 // Crouch is on Control, and no page can stop Ctrl+W from closing its tab. So: ask before closing mid-match, and in full screen take those keys over where the browser allows it.
 addEventListener('beforeunload', e => { if ((live && !match?.over) || (net?.kind === 'host' && net.wires.size)) e.preventDefault(); });
 const keys = (navigator as Navigator & { keyboard?: { lock?: (k: string[]) => Promise<void> } }).keyboard;
@@ -85,11 +87,11 @@ function dock() {
   $('info').replaceChildren(...defs.map(([key, name, about]) => { const r = document.createElement('div'), b = document.createElement('b'), d = document.createElement('p'), n = document.createElement('strong'), c = document.createElement('small'), a = key === 'q' || key === 'e' || key === 'r' ? k[key] : null; b.dataset.k = key; b.textContent = binds.first(key); n.textContent = name; c.textContent = key === 'c' ? 'Ultimate: needs a full charge' : key === 'dash' ? `${FLOW.dashCd} s cooldown, ${AIRDASH.cd} s in the air` : a ? [a.cost ? `${a.cost} ${CLASSES[me.cls].resource.toLowerCase()}` : '', `${a.cd} s cooldown`, a.cast ? `${a.cast} s to cast` : ''].filter(Boolean).join(', ') : ''; d.append(n, ' ', c, document.createElement('br'), about.replace('Ultimate. ', '')); r.append(b, icon(me.cls, key), d); return r; })); $('keys').replaceChildren(...boxes.map(b => b.el));
 }
 const q1 = (s: string) => document.querySelector<HTMLElement>(s)!, sx = (s: string, v: number) => { q1(s).style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; }, text = (e: HTMLElement, s: string) => { if (e.textContent !== s) e.textContent = s; };
-/** One bar for everything that keeps you alive: health, then shield, then the block charge as a gold overshield. They sit end to end, so its length is how much you can take. */
+/** One bar for everything that keeps you alive: health, then the block charge as a gold overshield. They sit end to end, so its length is how much you can take. */
 function life(max: number) {
-  const all = max + SHIELD + BLOCK.hp, gold = me.alive ? me.stam * BLOCK.hp : 0, box = $('life'), put = (s: string, from: number, n: number) => { const e = q1('#life ' + s); e.style.left = `${from / all * 100}%`; e.style.width = `${n / all * 100}%`; };
-  put('.h', 0, me.hp); put('.s', me.hp, me.sh); put('.g', me.hp + me.sh, gold); put('u', 0, me.hp + me.sh + gold); q1('#life em').style.backgroundSize = `${50 / all * 100}% 100%`;
-  text(q1('#life b'), String(Math.ceil(me.hp + me.sh))); text(q1('#life span'), me.broken > 0 ? 'Broken' : String(Math.ceil(gold))); box.classList.toggle('held', me.block > 0); box.classList.toggle('broke', me.broken > 0); box.classList.toggle('hurt', me.alive && me.hp < max * 0.35);
+  const all = max + BLOCK.hp, gold = me.alive ? me.stam * BLOCK.hp : 0, box = $('life'), put = (s: string, from: number, n: number) => { const e = q1('#life ' + s); e.style.left = `${from / all * 100}%`; e.style.width = `${n / all * 100}%`; };
+  put('.h', 0, me.hp); put('.g', me.hp, gold); put('u', 0, me.hp + gold); q1('#life em').style.backgroundSize = `${50 / all * 100}% 100%`;
+  text(q1('#life b'), String(Math.ceil(me.hp))); text(q1('#life span'), me.broken > 0 ? 'Broken' : String(Math.ceil(gold))); box.classList.toggle('held', me.block > 0); box.classList.toggle('broke', me.broken > 0); box.classList.toggle('hurt', me.alive && me.hp < max * 0.35);
 }
 function hud(dt: number) {
   const m = match!, c = CLASSES[me.cls], left = Math.max(0, MATCH - m.time); text($('s0'), String(m.score[0])); text($('s1'), String(m.score[1])); text($('clock'), `${left / 60 | 0}:${String(left % 60 | 0).padStart(2, '0')}`); m.zones.forEach((z, i) => { ($('zones').children[i] as HTMLElement).className = z.owner < 0 ? '' : 't' + z.owner; });

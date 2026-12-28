@@ -37,6 +37,11 @@ export function tree(kind: number): HTMLCanvasElement {
   for (const [x, y, r] of lumps) { const o = smooth(ellipse(x, y, r, r * 0.8, 10)); g.fillStyle = css(t[0]!, 0.97); g.fill(path(o)); for (let i = 0; i < r * 7; i++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * r, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d * 0.82, l = Math.max(0, Math.min(0.99, 0.5 - (py - y) / r * 0.42 - (px - x) / r * 0.24 + gauss() * 0.2)) * 3, k = l | 0; stroke(g, px, py, 0.9 + gauss(), 8 + rnd() * 9, 6.5, css(mix(t[k]!, t[k + 1]!, l - k), 0.72)); } } settle(s, 0.45); return s.c;
 }
 export function tuft(): HTMLCanvasElement { reseed(88); const s = sheet(48, 34, 24, 33, 3); for (let i = 0; i < 34; i++) stroke(s.g, gauss() * 9, 1, -down + gauss() * 0.5, 14 + rnd() * 17, 3.6, css(mix(hex('#4d7850'), hex('#dcd98a'), rnd()), 0.95), gauss() * 0.25); return s.c; }
+/** The sky straight overhead: a disc that meets the top of `sky` in the same blue. */
+export function zenith(): HTMLCanvasElement {
+  reseed(334); const s = sheet(1024, 1024, 512, 512, 1), g = s.g; g.fillStyle = '#6aa9b8'; g.fillRect(-512, -512, 1024, 1024);
+  for (let i = 0; i < 26; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 360; wash(g, ellipse(Math.cos(a) * r, Math.sin(a) * r, 40 + rnd() * 70, 14 + rnd() * 24), hex(['#5b9db1', '#7fb8c0', '#fff6de', '#5b9db1', '#93c4c6'][i % 5]!), i % 5 === 2 ? 0.34 : 0.4, 8, 0.42); } settle(s, 0.35); return s.c;
+}
 /** Morning sky and far woods, wrapped around the arena. */
 export function sky(): HTMLCanvasElement {
   reseed(333); const s = sheet(1024, 384, 0, 0, 2), g = s.g, q = g.createLinearGradient(0, 0, 0, 384); q.addColorStop(0, '#6aa9b8'); q.addColorStop(0.45, '#b5d6c6'); q.addColorStop(0.75, '#fbe9b9'); q.addColorStop(1, '#eccf97'); g.fillStyle = q; g.fillRect(0, 0, 1024, 384);
