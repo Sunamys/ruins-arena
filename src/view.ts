@@ -66,7 +66,7 @@ export class View {
   /** Behind a heavy: ribbons of wind, and a gust that blows dust back the way it came. */
   private gale(u: Unit, p: Pose, at: At) {
     const m = u.melee; if (m?.phase !== 'strike' || (m.kind !== 'heavy' && !(m.sky && u.cls !== 'goblin')) || (!m.v && !m.sky) || this.calm) { if (p.wake) p.wake.live = false; p.wake = null; return; }
-    const pw = m.sky ? 0.35 : m.power ?? 0, dir = m.dir ?? u.aim, c = Math.cos(dir), s = Math.sin(dir), floor = floorAt(at.x, at.y, at.z), low = at.z - floor < 30;
+    const pw = m.sky ? 0.35 + 0.65 * (m.power ?? 0) : m.power ?? 0, dir = m.dir ?? u.aim, c = Math.cos(dir), s = Math.sin(dir), floor = floorAt(at.x, at.y, at.z), low = at.z - floor < 30;
     if (!p.wake) {
       const g = new T.BufferGeometry(), n = WAKE * 2 * 5; g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(n * 4), 4)); const idx: number[] = []; for (let k = 0; k < 5; k++) for (let i = 0; i < WAKE - 1; i++) { const o = (k * WAKE + i) * 2; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } g.setIndex(idx);
       const mesh = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide })); mesh.frustumCulled = false; this.scene.add(mesh); p.wake = { m: mesh, pts: [{ ...at }], dir, power: pw, t: 0, live: true }; this.wakes.push(p.wake); if (!low) return;
