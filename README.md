@@ -19,6 +19,16 @@ The match runs in the browser of whoever opened the lobby, so that page has to s
 
 The web version is built from `main` by `.github/workflows/pages.yml`. It needs one setting, once: repository Settings, Pages, Source: GitHub Actions.
 
+## Demon raid
+
+Choose **Demon raid** at the top of the lobby, alone or with friends: up to five of you, with bots in the empty places, against Gorrath the pit lord and his council. The Demons menu sets how hard they hit.
+
+- The fight starts when someone comes near. Each living member of the council (the Hellbrute, the Warlock and the Dark priest) takes 20% off the damage Gorrath suffers.
+- The council can be controlled, and it never wears off: the Elf's Venom shot puts one to sleep for 10 seconds and the Goblin's Hex takes one out for 12 (6 and 7.5 on the Hellbrute). Hitting a held demon shortens the hold. Nothing controls Gorrath.
+- A melee hit interrupts the priest's healing. Block Gorrath's blows to keep his attention.
+- His quake fills a red ring: jump it, block it or get out. Leave the fire. At half health he is enraged and calls two imps.
+- The fallen come back after 20 seconds, unless everyone is down at once.
+
 ## Controls
 
 | Key | Action |
@@ -47,6 +57,8 @@ These are the usual keys. **Key bindings**, on the start screen and in the Esc m
 - `src/net.ts`: online matches: packing, the host, and guests who play ahead and correct themselves. No browser parts.
 - `src/link.ts`: connections between browsers and invite links.
 - `src/bots.ts`: bots, using the same inputs as players.
+- `src/raid.ts`: how the demons of the raid think.
+- `src/pit.ts`: the raid's map.
 - `src/world.ts`, `src/art.ts`, `src/paint.ts`: 3D arena, characters and painted textures.
 - `src/view.ts`: effects, aiming and radar.
 - `src/camera.ts`: the follow camera.

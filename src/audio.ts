@@ -114,6 +114,8 @@ export const sfx = {
   /** A full charge biting into a block: a deep iron bar under the clang. */
   crush(v: number) { forge(98, 0.4 * v, 0.9, 41.2, 1, 0.5, 0.02); },
   block(v: number) { clang(v); }, cast(v: number) { tone(330, 700, 0.22, 0.25 * v, 'triangle'); }, big(v: number) { tone(80, 30, 0.6, 1 * v); rush(900, 0.5, 0.7 * v); },
+  /** A great iron bell, low in the same key: the demons wake, or grow angry. */
+  gong(v: number) { for (const [f, l, a] of [[65.4, 3.2, 0.7], [98, 2.6, 0.34], [156.8, 1.9, 0.26], [181, 1.4, 0.2], [262, 1.1, 0.16], [418, 0.6, 0.1]] as const) tone(f, f * 0.995, l, a * v); rush(700, 0.35, 0.4 * v); },
   zone(us: boolean) { (us ? [392, 523, 659] : [392, 330, 262]).forEach((f, i) => tone(f, f, 0.18, 0.25, 'triangle', i * 0.1)); }, deny() { tone(190, 150, 0.09, 0.2, 'square'); }, broke() { tone(620, 160, 0.2, 0.3, 'sawtooth'); },
   /** One bolt of the Elf's ultimate: a sharp cut of air with a light bar of the block's steel in it, climbing the scale as the volley goes on. */
   star(n: number, v: number) { if (!ctx) return; zip(5200, 900, 0.09, 0.5 * v); tink([523.3, 587.3, 659.3, 784, 880, 1046.5][n >> 1]!, 0.3 * v, 0.35, ctx.currentTime, 'elf'); },

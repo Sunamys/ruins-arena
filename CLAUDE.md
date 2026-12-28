@@ -30,6 +30,7 @@ A third-person 5v5 PvP arena game against bots or online with friends, for the b
 - A powered-up fighter disturbs the ground around them. No flames or glow on the body.
 - Classes are named after their races: Orc, Elf, Goblin. The Goblin is a short, attractive, motherly woman with long wild hair. No apron. She must look like she belongs with the Orc and Elf, whose art they prefer: the same belted tunic, cloak and leggings, brushed paint on everything, and a simple face (no big doll eyes or blush). Her description in the game must not mention being a mother.
 - The map is a replica of Stonehenge in the game's watercolor style, which the owner asked for in place of the bridge map (commit 3843d3f has the bridge; before 5f67733 is the first map). They once asked for a map selector with all three, then changed that to this. They like climbing, which reminds them of a karate movie.
+- The demon raid (`Match.raid`) is the second mode, which the owner asked for: a small raid boss with adds that crowd control can hold, like Gruul's Lair, in a demon theme. Gorrath cannot be controlled; his council can, for long and with no wearing off (`tame` in `FOES`), and damage shortens a hold instead of ending it. Each council member shields him (`RAID.ward`). Demons are `Unit`s on team 1 with `foe` set, who borrow a class's body. Red ground marks are allowed there for the boss's quake and falling fire, since people have to see those to dodge them.
 - No roguelikes. Ignore match length, timeouts and ties for now.
 
 ## After every change
@@ -47,6 +48,8 @@ Build first. The browser scripts write to `dist/checks/`.
 
 - `node tools/look.cjs classes` and `node tools/look.cjs map`: pictures.
 - `node tools/keys.cjs`: volume, melee, ability and pause with real key presses.
+- `node tools/raid.ts 0 16 0.45`: raids played by bots alone (0.15 Easy, 0.45 Normal, 0.85 Hard). When it was made they won about 95%, 88% and 57%, in a little over a minute each.
+- `node tools/raid-play.cjs`: a raid in real pages, alone and with a friend. `node tools/raid.cjs demons`, `pit` or `fight`: pictures.
 - `node tools/online.cjs`: a host and two guests in real browser pages: lobby, teams, joining late, leaving, rematch.
 - `node tools/sounds.cjs orc-gun goblin-light elf-heavy orc-cue orc-block orc-kill orc-assist`: records sounds and measures them.
 - `node tools/music.cjs`: records the match music and measures it.
@@ -57,12 +60,14 @@ Build first. The browser scripts write to `dist/checks/`.
 - `src/sim.ts` is the whole game, stepped 60 times a second from one `Input` per fighter, with seeded randomness and no graphics. Tests import it directly, so `sim.ts` and `bots.ts` need `.ts` in imports and only type syntax that can be stripped.
 - Online: the host's browser runs the match (`HostGame` in `src/net.ts`). Guests send inputs, step their own copy of the whole match, and on each snapshot go back and replay what the host has not seen. So **every new field on `Unit`, `Shot` or `Field` must be added to the packing in `net.ts`**, and `PROTO` raised when messages or rules change. The snapshot test checks that no unit field is missing.
 - `src/link.ts` uses PeerJS. It cannot work inside a claude.ai artifact, so the play link there is solo and points to the web version, which GitHub Pages builds from `main`.
-- An online match always has ten `Unit`s. An empty slot is one with `out` set: it never lives, and a friend who joins late takes it first.
+- An online arena match always has ten `Unit`s, and a raid eleven: five people or bots, then `COUNCIL`. An empty slot is one with `out` set: it never lives, and a friend who joins late takes it first.
 - Assists (`with` on the `kill` event) go to teammates who hurt or hexed the victim, or mended the killer, in the last 8 seconds. The host works them out; guests get them in the event.
 - `me` can be on either team and at any index. Never assume team 0 or unit 0.
 - Units: 40 = 1 meter. The sim's (x, y) is the ground plane and `z` is height; in three.js they become X, Z and Y.
 - The map is a list of turned boxes, `STONES` in `sim.ts`, mirrored left to right: `put` places one and its reflection. Team 1 is the mirror image of team 0, so anything a bot does to one side (`hand` in `bots.ts`) must flip for team 1, or one team wins more. Bots walk on a 20-unit grid (`CELL`); keep gaps about 70 wide.
 - Lintels make a second floor. Anything that checks distance usually needs to check height too (`level2`, `floorAt`, `roofAt`, `ray`).
+- There are two maps, `henge` and `pit`. `STONES` always holds the one in play: `setMap` refills the same list, and `Match` calls it on every step. Use `def(u)`, not `CLASSES[u.cls]`, for anything a demon might be, and `girth(u)` for how wide a body is.
+- `src/raid.ts` is the demons' brain. Our own bots' raid sense (`prey`, `heed`, `control`) is in `bots.ts`.
 - Ability slots are called `q`, `e`, `r` and `c` in code, but they start on the **1, 2, 3 and 4** keys. Q is melee and R is reload. Players can change every key (`src/keys.ts`), so never write a key name into the page: use `data-k` or `data-ks` and `relabel()` fills it in.
 - `Input.light` is a melee that swings at once. Only bots use it; people tap `melee`.
 - `SIZE` in `sim.ts` sets a class's height for both the hitbox and the drawing.
