@@ -52,8 +52,8 @@ export const CLASSES: Record<Cls, ClassDef> = {
 };
 export const MELEE = { light: { wind: 0.17, rec: 0.3, dmg: 42, reach: 62, arc: 1.4, lunge: 105, speed: 900 }, heavy: { wind: 0.5, rec: 0.55, dmg: 95, reach: 70, arc: 0.8, lunge: 205, speed: 980 }, assist: 0.55, stop: 52, hold: 0.2,
   /** Quick strikes chain: one that lands cuts its recovery to `next`, up to `chain` in a row. A press up to `early` seconds too soon still counts. */ chain: 3, next: 0.09, early: 0.28, keep: 0.8 };
-/** Holding a heavy past its wind-up charges it like a smash attack, for up to `time` seconds more. A full charge adds this much to its lunge, speed, recovery, damage and push. `walk` is how fast people can shuffle while charging. A full charge also takes this much more (`crush`, as a share of its damage) out of a block's charge, unless the block is perfect, and slams anyone it hits in the air to the ground, down for `down` seconds. It can pick out people in the air up to `high` above or below, and follows them a little: `track` radians a second sideways and `rise` units a second up or down. */
-export const SMASH = { time: 1, lunge: 215, speed: 320, rec: 0.55, dmg: 38, push: 330, walk: 0.15, crush: 1, down: 1.3, high: 110, track: 1.2, rise: 230 };
+/** Holding a heavy past its wind-up charges it like a smash attack, for up to `time` seconds more. A full charge adds this much to its lunge, speed, recovery, damage and push. `walk` is the share of their speed people keep while charging, and they can jump. The heavy never aims itself: it goes where its owner looks, all the way, bends by up to `steer` radians a second as they turn, and stops on the first body it hits. In the air it also dives or climbs with the look, climbing at `rise` at most, and `lift` is how much further up or down it hits when they look that way. A full charge also takes this much more (`crush`, as a share of its damage) out of a block's charge, unless the block is perfect, and slams anyone it hits in the air to the ground, down for `down` seconds. */
+export const SMASH = { time: 1, lunge: 215, speed: 320, rec: 0.55, dmg: 38, push: 330, walk: 0.6, crush: 1, down: 1.3, steer: 2.5, rise: 230, lift: 55 };
 /** How long a swing leaves its owner open, hit or miss. */
 export const recovery = (m: { kind: 'light' | 'heavy'; power?: number }) => MELEE[m.kind].rec + SMASH.rec * (m.power ?? 0);
 /** The Elf's poison: for `time` seconds the target loses this share of their speed and the Elf gains it. Several targets at once do not add up. The bolt also puts them to sleep for `sleep` seconds, unless a block is up; any damage but the poison's wakes them. */
@@ -72,7 +72,7 @@ export const WEAPON = { orc: { long: 85, high: 90 }, elf: { long: 82, high: 78 }
 /** How far to each side a swing hits. The third quick strike comes straight down, so it is narrow like a heavy. */
 export const meleeArc = (u: Unit, kind: 'light' | 'heavy') => u.ultT > 0 ? Math.PI : kind === 'heavy' || u.jab === MELEE.chain - 1 ? MELEE.heavy.arc : MELEE.light.arc;
 /** Close enough in height for this fighter's swing. */
-const inSwing = (u: Unit, o: Unit) => o.z - u.z < WEAPON[u.cls].high * bulk(u) && u.z - o.z < 62;
+const inSwing = (u: Unit, o: Unit) => { const lift = u.melee?.kind === 'heavy' ? Math.max(-1, Math.min(1, u.tilt)) * SMASH.lift : 0; return o.z - u.z < WEAPON[u.cls].high * bulk(u) + Math.max(0, lift) && u.z - o.z < 62 + Math.max(0, -lift); };
 /** Crouch halves speed and steadies aim. Crouching out of a dash above `from` slides: it keeps the speed, sheds `drag` a second, steers a little, and ends below `to`. */
 export const SLIDE = { from: 410, to: 230, drag: 750, steer: 1.7, walk: 0.5, late: 0.7 };
 /** How wide shots spread right now: worse on the move, tighter when low. */
@@ -284,13 +284,13 @@ export class Match {
   private shatter(u: Unit) { this.lower(u); u.ultT = 0; u.stam = BLOCK.back; u.stun = u.broken = BLOCK.stun; u.cast = null; u.melee = null; u.hold = 0; u.slide = 0; u.vx *= 0.2; u.vy *= 0.2; u.vz = BLOCK.pop; u.air = true; u.fast = false; this.events.push({ type: 'broken', id: u.id }); }
 
   private leap(u: Unit, i: Input, free: boolean, edge: (k: keyof Input) => boolean) {
-    const can = free && u.root <= 0 && u.rush <= 0 && !u.melee, up = (v: number, again: boolean) => { u.vz = v; u.air = true; u.fast = false; u.slide = u.airT = u.ride = 0; this.events.push({ type: 'jump', id: u.id, again }); };
+    const can = free && u.root <= 0 && u.rush <= 0 && (!u.melee || (u.melee.kind === 'heavy' && u.melee.phase === 'wind')), up = (v: number, again: boolean) => { u.vz = v; u.air = true; u.fast = false; u.slide = u.airT = u.ride = 0; this.events.push({ type: 'jump', id: u.id, again }); };
     if (u.squat > 0) { u.squat = Math.max(0, u.squat - DT); if (!can) u.squat = 0; else if (!u.squat) up(i.jump ? JUMP.full : JUMP.short, false); return; }
     if (edge('jump') && can) { if (!u.air) u.squat = JUMP.squat;
-      else if (this.mantle(u, i) || this.kick(u, i)) u.slide = 0;
+      else if (!u.melee && (this.mantle(u, i) || this.kick(u, i))) u.slide = 0;
       else if (u.jumps > 0) { u.jumps--; const l = Math.hypot(i.mx, i.my); if (l > 0.1) { const v = Math.max(Math.hypot(u.vx, u.vy) * 0.9, CLASSES[u.cls].speed * 0.8); u.vx = i.mx / l * v; u.vy = i.my / l * v; } up(JUMP.again, true); } }
     // Up the wall and still holding into it: climb on by itself.
-    else if (can && u.air && u.kicked >= 0 && u.ride <= 0 && !u.cast && u.hold <= 0 && this.mantle(u, i, -0.5)) u.slide = 0;
+    else if (can && !u.melee && u.air && u.kicked >= 0 && u.ride <= 0 && !u.cast && u.hold <= 0 && this.mantle(u, i, -0.5)) u.slide = 0;
     if (u.air && edge('crouch') && free && u.vz < 150 && !u.fast) { u.airT = 0; u.fast = true; u.vz = -JUMP.fast; }
   }
   /** Start climbing if a wall top is near enough to grab. Holding away from the wall means a kick is wanted. */
@@ -413,30 +413,30 @@ export class Match {
   private swing(u: Unit, kind: 'light' | 'heavy') { u.hold = u.want = 0; u.jab = kind === 'light' && u.jabT > 0 && u.jab < MELEE.chain - 1 ? u.jab + 1 : 0; u.jabT = 0; u.melee = { kind, phase: 'wind', t: 0, hit: [] }; u.melee.tgt = this.foeAhead(u, 90); u.reload = 0; this.events.push({ type: 'swing', id: u.id, heavy: kind === 'heavy' }); }
   private stepMelee(u: Unit, i: Input) {
     const m = u.melee!, d = MELEE[m.kind]; m.t += DT;
-    if (m.phase === 'wind') m.tgt = this.meant(u)?.id ?? m.tgt; // stay on whoever the marker shows, unless they get away
+    if (m.phase === 'wind') m.tgt = m.kind === 'heavy' ? this.meant(u)?.id : this.meant(u)?.id ?? m.tgt; // a light stays on whoever the marker shows, unless they get away
     if (m.phase === 'wind' && m.t >= d.wind) { if (m.kind === 'heavy' && i.melee && (m.power ?? 0) < 1) { m.t = d.wind; m.power = Math.min(1, (m.power ?? 0) + DT / SMASH.time); } else this.lunge(u); }
-    else if (m.phase === 'strike') { if (m.power === 1) this.track(u); this.strike(u); }
+    else if (m.phase === 'strike') { if (m.kind === 'heavy') this.steer(u, i); this.strike(u); }
     else if (m.phase === 'rec' && m.t >= (m.kind === 'light' && m.hit.length && u.jab < MELEE.chain - 1 ? MELEE.next : recovery(m))) { if (m.kind === 'light' && m.hit.length) u.jabT = MELEE.keep; u.melee = null; }
   }
   /** The enemy a swing is meant for. `extra` allows for ground covered during the wind-up. */
   private foeAhead(u: Unit, extra: number, only?: number): number | undefined {
     const m = u.melee!, far = (u.root > 0 ? 0 : meleeLunge(u, m.kind)) + meleeReach(u, m.kind) + R + extra; let best = Infinity, id: number | undefined;
-    for (const o of this.units) { if (o.team === u.team || !o.alive || o.stealth > 0 || (only !== undefined && o.id !== only)) continue; const q = dist(o, u), off = Math.abs(turn(u.aim, Math.atan2(o.y - u.y, o.x - u.x))); if (q > far || (off > MELEE.assist * Math.min(1, 290 / q) && q > 60) || off > 1.2 || !(inSwing(u, o) || (m.power === 1 && o.air && Math.abs(o.z - u.z) < SMASH.high)) || !sees(u, o)) continue; const score = q + off * 120; if (score < best) { best = score; id = o.id; } } return id;
+    for (const o of this.units) { if (o.team === u.team || !o.alive || o.stealth > 0 || (only !== undefined && o.id !== only)) continue; const q = dist(o, u), off = Math.abs(turn(u.aim, Math.atan2(o.y - u.y, o.x - u.x))); if (q > far || (off > MELEE.assist * Math.min(1, 290 / q) && q > 60) || off > 1.2 || !inSwing(u, o) || !sees(u, o)) continue; const score = q + off * 120; if (score < best) { best = score; id = o.id; } } return id;
   }
   /** Commit to a direction: step toward the target, just far enough to connect. The step does not track, so it can be dodged.
    *  The target is chosen when the wind-up starts, so someone who jumps in front is an interceptor and not the new target. */
   private lunge(u: Unit) {
     const m = u.melee!, d = MELEE[m.kind], o = this.meant(u), p = m.power ?? 0, w = this.swath(u, o), fast = d.speed + SMASH.speed * p; m.phase = 'strike'; m.t = 0; m.tgt = o?.id; m.dir = w.dir;
     // Whole steps, at the speed that covers exactly the ground shown.
-    m.len = Math.ceil(Math.max(p === 1 && o?.air ? 0.17 : 0.08, w.go / fast) / DT - 0.001) * DT; m.v = w.go / m.len; if (p > 0.1) this.events.push({ type: 'smash', id: u.id, power: p });
+    m.len = Math.ceil(Math.max(0.08, w.go / fast) / DT - 0.001) * DT; m.v = w.go / m.len; if (p > 0.1) this.events.push({ type: 'smash', id: u.id, power: p });
   }
   /** Whether this Elf is running on someone else's stolen speed. */
   thief(u: Unit) { return u.cls === 'elf' && this.units.some(o => o.alive && o.venom > 0 && o.venomBy === u.id); }
-  /** Who a swing would go for if it were let go now. */
+  /** Who a swing would go for if it were let go now. A heavy goes for nobody: there this is only a guess at who is in the way, for the warning sound, the bots and the word on a block. */
   meant(u: Unit): Unit | null { const m = u.melee!, id = (m.tgt === undefined ? undefined : this.foeAhead(u, 0, m.tgt)) ?? this.foeAhead(u, 0); return id === undefined ? null : this.units[id]!; }
   /** The ground a swing let go now would cover: it carries `go` along `dir`, and hits every body it touches within `r` and `arc` to each side on the way. The picture draws exactly this. */
   swath(u: Unit, o: Unit | null) {
-    const m = u.melee!, max = u.root > 0 ? 0 : meleeLunge(u, m.kind); return { dir: o ? Math.atan2(o.y - u.y, o.x - u.x) : u.aim, go: o ? Math.max(0, Math.min(max, dist(o, u) - MELEE.stop)) : max * (0.5 + 0.5 * (m.power ?? 0)), r: meleeReach(u, m.kind), arc: meleeArc(u, m.kind) };
+    const m = u.melee!, max = u.root > 0 ? 0 : meleeLunge(u, m.kind); if (m.kind === 'heavy') return { dir: u.aim, go: max * (0.8 + 0.2 * (m.power ?? 0)), r: meleeReach(u, m.kind), arc: meleeArc(u, m.kind) }; return { dir: o ? Math.atan2(o.y - u.y, o.x - u.x) : u.aim, go: o ? Math.max(0, Math.min(max, dist(o, u) - MELEE.stop)) : max * 0.5, r: meleeReach(u, m.kind), arc: meleeArc(u, m.kind) };
   }
   /** The teammate whose raised block this fighter is standing in, the nearest if there are several. */
   private sheltered(o: Unit): Unit | null {
@@ -454,19 +454,20 @@ export class Match {
     const touches = (o: Unit, back: number) => { const x = o.x - u.x + u.vx * DT * back, y = o.y - u.y + u.vy * DT * back, l = Math.hypot(x, y); return l <= reach && Math.abs(turn(dir, Math.atan2(y, x))) <= arc + Math.asin(Math.min(1, R / Math.max(1, l))); };
     const near = this.units.filter(o => o.team !== u.team && o.alive && !m.hit.includes(o.id) && inSwing(u, o) && sees(u, o) && (touches(o, 0) || touches(o, 0.5) || touches(o, 1)));
     // Settle every block before any damage. The lunge itself also stops on a shield standing in front of its target.
-    const tgt = m.tgt === undefined ? null : this.units[m.tgt]!, aimed = tgt?.alive && !m.hit.includes(tgt.id) && !near.includes(tgt) ? this.blocker(u, tgt) : null;
+    const tgt = m.tgt === undefined ? null : this.units[m.tgt]!, aimed = m.kind === 'light' && tgt?.alive && !m.hit.includes(tgt.id) && !near.includes(tgt) ? this.blocker(u, tgt) : null;
     const by = (aimed && aimed !== tgt && dist(aimed, u) <= reach ? aimed : null) ?? near.map(o => this.blocker(u, o)).find(p => p); if (by) { this.blocked(u, by); return; }
     for (const o of near) {
       m.hit.push(o.id); const back = m.kind === 'heavy' ? 420 + SMASH.push * (m.power ?? 0) : 150, a = Math.atan2(o.y - u.y, o.x - u.x), hid = u.stealth > 0; o.vx += Math.cos(a) * back; o.vy += Math.sin(a) * back; this.hurt(o, u.id, (d.dmg + SMASH.dmg * (m.power ?? 0)) * (hid ? 1.6 : 1), true); if (m.power === 1 && o.air && o.alive && o.safe <= 0) this.slam(o);
+      // A heavy carries on only as far as the first body it struck stood, unless that finished them.
+      if (m.kind === 'heavy' && m.v && o.alive && Math.abs(turn(dir, a)) < 1.2) m.len = Math.min(m.len!, m.t + Math.max(0, dist(o, u) - MELEE.stop) / m.v);
     }
-    if (tgt && m.v && dist(tgt, u) <= MELEE.stop) { m.v = 0; u.vx *= 0.3; u.vy *= 0.3; }
+    if (m.kind === 'light' && tgt && m.v && dist(tgt, u) <= MELEE.stop) { m.v = 0; u.vx *= 0.3; u.vy *= 0.3; }
     if (m.t >= (m.len ?? 0.08) - 0.001) { m.phase = 'rec'; m.t = 0; m.v = 0; u.vx *= 0.35; u.vy *= 0.35; u.stealth = 0; }
   }
-  /** A full charge bends a little toward a target in the air. Everyone else can still step out of its way. */
-  private track(u: Unit) {
-    const m = u.melee!, o = m.tgt === undefined ? null : this.units[m.tgt]!; if (!o?.alive || !o.air || o.stealth > 0 || u.root > 0 || m.hit.includes(o.id) || m.dir === undefined) return; const most = SMASH.track * DT, up = o.z - u.z;
-    if (dist(o, u) <= MELEE.stop + 12) { m.v = 0; u.vx *= 0.3; u.vy *= 0.3; } // rise from right below, not past them
-    m.dir += Math.max(-most, Math.min(most, turn(m.dir, Math.atan2(o.y - u.y, o.x - u.x)))); if (up > 12) { u.vz = Math.max(u.vz, SMASH.rise); u.air = true; u.fast = false; } else if (up < -12 && u.air) u.vz = Math.min(u.vz, -SMASH.rise);
+  /** A heavy in flight follows its owner's look: it bends a little to the side, and in the air it dives or climbs. It pays no attention to where anyone else is. */
+  private steer(u: Unit, i: Input) {
+    const m = u.melee!, most = SMASH.steer * DT, v = m.v ?? 0; if (!v) return; m.dir! += Math.max(-most, Math.min(most, turn(m.dir!, i.aim))); u.aim = m.dir!;
+    if (u.air && u.tilt > 0.25) { u.vz = Math.max(u.vz, Math.min(SMASH.rise, v * u.tilt)); u.fast = false; } else if (u.air && u.tilt < -0.25) u.vz = Math.min(u.vz, Math.max(-JUMP.fast, v * u.tilt));
   }
   /** Struck out of the air by a full charge: straight down, and knocked down. */
   private slam(o: Unit) { const was = o.stun; o.vz = -JUMP.fast; o.fast = true; o.skim = o.airT = o.ride = 0; o.vx *= 0.4; o.vy *= 0.4; this.cc(o, 'stun', SMASH.down, 'Knocked down'); if (o.stun > was) o.trip = o.stun; }
@@ -498,7 +499,7 @@ export class Match {
       let sp = free && u.root <= 0 && l > 0.1 ? c.speed : 0; const along = dx * Math.cos(u.aim) + dy * Math.sin(u.aim);
       sp *= 0.84 + 0.16 * along; // walking backwards is slower
       if (u.low) sp *= SLIDE.walk; const running = free && !u.low && sp > 0 && along > -0.3 && !u.cast && !u.melee && !u.pOn && u.slow <= 0; u.flow = running ? Math.min(1, u.flow + DT / FLOW.build) : Math.max(0, u.flow - DT * FLOW.fade); if (u.fireCd > 0) u.flow = Math.max(0, u.flow - DT * 0.9); sp *= 1 + FLOW.speed * u.flow;
-      if (u.slow > 0) sp *= 0.5; if (u.venom > 0) sp *= 1 - VENOM.steal; if (this.thief(u)) sp *= 1 + VENOM.steal; if (u.cast) sp *= 0.35; if (u.volley > 0) sp *= STAR.walk; if (u.pOn) sp *= 0.5; if (u.melee) sp *= u.melee.phase === 'wind' && u.melee.power ? SMASH.walk : u.melee.kind === 'heavy' ? 0.35 : 0.7; if (u.stealth > 0) sp *= 1.2; sp *= 1 + POWER.speed * level(u); if (u.ultT > 0) sp *= 1.25; if (u.fireCd > 0 && c.gun.cd < 0.2) sp *= 0.85;
+      if (u.slow > 0) sp *= 0.5; if (u.venom > 0) sp *= 1 - VENOM.steal; if (this.thief(u)) sp *= 1 + VENOM.steal; if (u.cast) sp *= 0.35; if (u.volley > 0) sp *= STAR.walk; if (u.pOn) sp *= 0.5; if (u.melee) sp *= u.melee.kind === 'light' ? 0.7 : u.melee.phase === 'wind' ? SMASH.walk : 0.35; if (u.stealth > 0) sp *= 1.2; sp *= 1 + POWER.speed * level(u); if (u.ultT > 0) sp *= 1.25; if (u.fireCd > 0 && c.gun.cd < 0.2) sp *= 0.85;
       const v = Math.hypot(u.vx, u.vy), // A raised block plants the feet: the dash stops where it ends, or early if you pull back against it.
         rate = u.pOn && v > sp + 30 && (u.dashT <= 0 || dx * u.vx + dy * u.vy < -0.3 * v) ? BLOCK.brake : u.dashT > 0 ? 300 : v > sp + 30 ? (sp && u.flow > 0.3 ? 900 : 2000) : sp ? 1250 : 1500, tx = dx * sp, ty = dy * sp, ex = tx - u.vx, ey = ty - u.vy, e = Math.hypot(ex, ey), k = Math.min(1, rate * DT / (e || 1)); u.vx += ex * k; u.vy += ey * k;
     }

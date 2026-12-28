@@ -3,7 +3,7 @@ import '@fontsource/alegreya-sans/latin-700.css';
 import '@fontsource/alegreya-sans/latin-800.css';
 import '@fontsource/alegreya-sans-sc/latin-800.css';
 import './style.css';
-import { AIRDASH, CLASSES, DT, FLOW, MATCH, Match, BLOCK, POWER, TEAM_SIZE, idle, level, room as holds, type Cls, type Ev, type Input, type Slot, type Unit } from './sim';
+import { AIRDASH, STEEP, CLASSES, DT, FLOW, MATCH, Match, BLOCK, POWER, TEAM_SIZE, idle, level, room as holds, type Cls, type Ev, type Input, type Slot, type Unit } from './sim';
 import { Brain } from './bots';
 import { EVERY, GuestGame, HostGame, NAMES, PROTO, cleanName, fill, isCls, lean, type Bots, type Player, type Seat } from './net';
 import { canPlay, host, inviteCode, inviteLink, join, newCode, type Wire } from './link';
@@ -39,7 +39,7 @@ const grab = async () => { await keys?.lock?.([...new Set(['ControlLeft', 'Contr
 async function full() { try { if (document.fullscreenElement) { await document.exitFullscreen(); return; } await document.documentElement.requestFullscreen(); await grab(); } catch { /* not allowed here: the window stays as it is */ } }
 function read(): Input {
   const i = idle(), t = view.target(match!, me, look), f = +on('up') - +on('down'), d = +on('right') - +on('left'), c = Math.cos(look.yaw), n = Math.sin(look.yaw); i.mx = c * f - n * d; i.my = n * f + c * d; i.aim = t.aim; i.tx = t.x; i.ty = t.y; i.slope = t.slope;
-  for (const a of ['fire', 'melee', 'block', 'dash', 'crouch', 'jump', 'reload', 'q', 'e', 'r', 'c'] as const) i[a] = on(a); taps.clear(); /* Aim swings in to meet whatever the crosshair rests on. A raised shield just faces where you look. */ if (me.pOn) i.aim = look.yaw; return i;
+  for (const a of ['fire', 'melee', 'block', 'dash', 'crouch', 'jump', 'reload', 'q', 'e', 'r', 'c'] as const) i[a] = on(a); taps.clear(); /* Aim swings in to meet whatever the crosshair rests on. A raised shield just faces where you look. */ /* A heavy goes exactly where you look, with no help. */ if (me.pOn || me.melee?.kind === 'heavy') i.aim = look.yaw; if (me.melee?.kind === 'heavy') i.slope = Math.max(-STEEP, Math.min(STEEP, Math.tan(look.pitch))); return i;
 }
 const go = (v: boolean) => { live = v; $('info').hidden = true; held.clear(); taps.clear(); document.body.classList.toggle('live', v); };
 function stop() { go(false); if (locked()) document.exitPointerLock(); $('board').hidden = true; $('pause').hidden = false; kits(); $('resume').focus(); } function resume() { $('pause').hidden = true; go(true); void capture(); (document.activeElement as HTMLElement | null)?.blur(); }
