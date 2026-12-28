@@ -1,8 +1,8 @@
-let ctx: AudioContext | undefined, out: GainNode, noise: AudioBuffer, hall: ConvolverNode, muted = false;
-export function unlock() { try { if (!ctx) { ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = muted ? 0 : 0.5; { const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; c.attack.value = 0.004; c.release.value = 0.16; out.connect(c).connect(ctx.destination); } noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+let ctx: AudioContext | undefined, out: GainNode, bells: GainNode, noise: AudioBuffer, hall: ConvolverNode, muted = false;
+export function unlock() { try { if (!ctx) { ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = muted ? 0 : 0.5; bells = ctx.createGain(); bells.gain.value = muted ? 0 : 0.5; bells.connect(ctx.destination); { const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; c.attack.value = 0.004; c.release.value = 0.16; out.connect(c).connect(ctx.destination); } noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   // A stone hall: three seconds of fading noise that darkens as it dies away.
   const ir = ctx.createBuffer(2, ctx.sampleRate * 3, ctx.sampleRate); for (let c = 0; c < 2; c++) { const h = ir.getChannelData(c); let low = 0; for (let i = 0; i < h.length; i++) { const q = i / h.length; low += (Math.random() * 2 - 1 - low) * (0.6 - 0.5 * q); h[i] = low * (1 - q) ** 3.2; } } hall = ctx.createConvolver(); hall.buffer = ir; hall.connect(out); } if (ctx.state === 'suspended') void ctx.resume().catch(() => {}); } catch { ctx = undefined; } }
-export function setMuted(m: boolean) { muted = m; if (ctx) out.gain.value = m ? 0 : 0.5; }
+export function setMuted(m: boolean) { muted = m; if (ctx) out.gain.value = bells.gain.value = m ? 0 : 0.5; }
 function tone(a: number, b: number, len: number, vol: number, type: OscillatorType = 'sine', wait = 0) { if (!ctx || vol < 0.01) return; const t = ctx.currentTime + wait, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len); }
 function rush(f0: number, len: number, vol: number, rise = 0.004) { if (!ctx || vol < 0.01) return; const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; f.type = 'lowpass'; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(100, t + len); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(vol, t + rise); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(f).connect(g).connect(out); s.start(t, Math.random() * 0.4, len); }
 /** A gunshot built from the bottom up: sub drop, chest thump, crushed low blast, rolling tail. */
@@ -22,7 +22,23 @@ function clang(vol: number) {
   for (const [f, len, v] of [[294, 2.7, 0.36], [298, 2.6, 0.28], [501, 2.2, 0.28], [812, 1.8, 0.24], [818, 1.7, 0.17], [1290, 1.3, 0.27], [1940, 0.9, 0.32], [2900, 0.55, 0.3], [4400, 0.3, 0.26]] as const) part(f * 1.012, f, len, v);
   const s = c.createBufferSource(), hp = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise; hp.type = 'highpass'; hp.frequency.value = 1500; g.gain.setValueAtTime(2.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09); s.connect(hp).connect(g).connect(dry); s.start(t, Math.random() * 0.4, 0.09);
 }
+/** Notes for bullet hits: C major pentatonic, so any run of them sounds in tune with each other and with the kill chime. */
+const SCALE = [1046.5, 1174.7, 1318.5, 1568, 1760, 2093, 2349.3, 2637]; let run = 0, slot = 0, ended = -9;
+/** A tiny struck metal bar: a clean note, the uneven overtones of real metal dying off faster, and a click for the strike. It skips the main compressor so gunshots don't duck it. */
+function tink(f: number, vol: number, weight: number, at: number) {
+  if (!ctx || vol < 0.01) return; const c = ctx, g0 = c.createGain(), wet = c.createGain(); g0.gain.value = vol; wet.gain.value = 0.22; g0.connect(bells); g0.connect(wet).connect(hall);
+  const cent = 1 + (Math.random() - 0.5) * 0.006, len = 0.2 + weight * 0.4;
+  for (const [k, v, l] of [[1, 0.5, 1], [1.004, 0.22, 0.9], [2.756, 0.2, 0.42], [5.404, 0.08, 0.16]] as const) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = Math.min(15000, f * k * cent); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(v, at + 0.0015); g.gain.exponentialRampToValueAtTime(0.0004, at + len * l); o.connect(g).connect(g0); o.start(at); o.stop(at + len * l); }
+  const s = c.createBufferSource(), hp = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise; hp.type = 'highpass'; hp.frequency.value = 5000; g.gain.setValueAtTime(0.25, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.012); s.connect(hp).connect(g).connect(g0); s.start(at, Math.random() * 0.4, 0.012);
+  if (weight > 0.6) { const o = c.createOscillator(), q = c.createGain(); o.frequency.value = f / 2; q.gain.setValueAtTime(0.22 * weight, at); q.gain.exponentialRampToValueAtTime(0.0004, at + 0.3); o.connect(q).connect(g0); o.start(at); o.stop(at + 0.3); }
+}
 export const sfx = {
+  /** A bullet hitting a fighter. Your own hits climb the scale while they keep coming, then play around its top; pellets that land together become a quick strum. */
+  tink(who: 'mine' | 'me' | 'other', dmg: number, v: number) {
+    if (!ctx) return; const t = ctx.currentTime, w = Math.min(1, dmg / 40);
+    if (who === 'me') { tink(SCALE[Math.floor(Math.random() * 3)]! / 2, 0.16, w, t); return; } if (who === 'other') { tink(SCALE[Math.floor(Math.random() * 4)]!, 0.09 * v, w * 0.5, t); return; }
+    if (t - ended > 1.3) run = 0; ended = t; const top = SCALE.length, n = run < top ? run : top - 3 + [1, 0, 2, 1, 2, 0][(run - top) % 6]!; run++; slot = Math.max(t, slot + 0.032); if (slot - t > 0.25) { slot -= 0.032; return; } tink(SCALE[n]!, 0.3 + 0.16 * w, w, slot);
+  },
   shot(c: string, v: number) { if (c === 'warden') boom(36, 0.5, 1500, 1.7 * v, 1.5); else if (c === 'stalker') boom(44, 0.4, 1900, 1.5 * v, 1.2); else boom(56, 0.14, 1300, 0.8 * v, 0); },
   deflect(v: number) { tone(980, 620, 0.12, 0.28 * v, 'triangle'); tone(190, 90, 0.1, 0.4 * v); },
   slide(v: number) { rush(620, 0.75, 0.5 * v, 0.06); },
