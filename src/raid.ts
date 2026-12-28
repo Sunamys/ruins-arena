@@ -1,16 +1,16 @@
 // How the demons of the raid think. Like the bots, they only ever press the keys a person could.
-import { STONES, edgeOf, perched, R, FOES, MELEE, RAID, SWEEP, def, girth, idle, meleeLunge, meleeReach, muzzle, sees, turn, type Input, type Match, type Unit } from './sim.ts';
+import { STONES, edgeOf, perched, R, FOES, MELEE, RAID, RITE, SWEEP, def, girth, idle, meleeLunge, meleeReach, muzzle, sees, turn, type Input, type Match, type Unit } from './sim.ts';
 import { flow, follow, seen, skirt } from './bots.ts';
 
 /** How hard the demons hit for a difficulty, which is a bot skill from 0 to 1. */
 export const FIERCE = (skill: number) => 0.64 + 0.68 * skill;
 export class Demon {
-  private think = 0; private prey = -1; private side = 1; private wait = 1; private press = 0; private combo = false; private way: Int16Array | null = null; private out = idle(); private casts = 4; private hop = 0; private seen = 0; private skill: number;
+  private think = 0; private prey = -1; private side = 1; private wait = 1; private press = 0; private combo = false; private way: Int16Array | null = null; private out = idle(); private casts = 4; private rite = 6; private hop = 0; private seen = 0; private skill: number;
   constructor(skill = 0.5) { this.skill = skill; }
   decide(m: Match, u: Unit): Input { const i = this.plan(m, u); skirt(m, u, i); return i; }
   private plan(m: Match, u: Unit): Input {
     const i = this.out = { ...idle(), aim: u.aim }, dt = 1 / 60; if (!u.alive || u.out || !m.pulled || u.soar > 0 || !m.free(u)) { this.press = 0; return i; } const D = (o: { x: number; y: number }) => Math.hypot(o.x - u.x, o.y - u.y);
-    this.wait -= dt; this.casts -= dt; if (this.hop > 0) { this.hop -= dt; i.jump = true; }
+    this.wait -= dt; this.casts -= dt; this.rite -= dt; if (this.hop > 0) { this.hop -= dt; i.jump = true; }
     const party = m.units.filter(o => o.team !== u.team && o.alive && o.stealth <= 0); let foe: Unit | undefined = m.units[this.prey]; if (foe && (!foe.alive || foe.stealth > 0)) foe = undefined;
     if ((this.think -= dt) <= 0 || !foe) {
       this.think = 0.4 + m.rnd() * 0.3; if (m.rnd() < 0.25) this.side = -this.side;
@@ -48,6 +48,7 @@ export class Demon {
     if (this.press > 0) { this.press -= dt; i.melee = true; if (d > girth(foe) + girth(u)) go(ax, ay); return i; }
     if (this.combo && u.melee?.kind === 'light' && u.melee.phase === 'rec' && u.melee.hit.length && u.jab < MELEE.chain - 1) { i.light = true; return i; }
     if (this.casts <= 0) {
+      if (u.foe === 'boss' && this.rite <= 0 && u.hp < def(u).hp * RITE.from && d < 480 && ready('e')) { i.c = true; this.rite = RITE.every + m.rnd() * 6; this.casts = 6; this.wait = Math.max(this.wait, 1); return i; }
       const spell = u.foe === 'boss' ? near > 0 && ready('e') ? 'e' : ready('r') ? 'r' : lit && d > 280 && d < 560 && ready('q') ? 'q' : null : u.foe === 'brute' && near > 0 && ready('e') ? 'e' : null;
       if (spell) { i[spell] = true; this.casts = (u.foe === 'boss' ? m.rage ? 2.6 : 3.6 : 5) + m.rnd() * 2; this.wait = Math.max(this.wait, 0.5); return i; }
     }

@@ -1,4 +1,4 @@
-import { ruins, NIGHT, KICK, MANTLE, type Stone, RAID, SOAR, HURL, SLAB, FIXED, tamed, mapNow, girth, VENOM, room, CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, SWEEP, WHEEL, VAULT, VAULTS, W, WISP, edgeOf, idle, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
+import { ruins, NIGHT, KICK, MANTLE, type Stone, RAID, RITE, SOAR, HURL, SLAB, FIXED, tamed, mapNow, girth, VENOM, room, CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, SWEEP, WHEEL, VAULT, VAULTS, W, WISP, edgeOf, idle, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
 /** Bots plan on the ground, in cells this wide. Small enough to find the gaps between turned stones. */
 export const CELL = 20;
 const GW = W / CELL, GH = H / CELL, N = GW * GH, mid = (k: number) => (k + 0.5) * CELL;
@@ -106,7 +106,9 @@ export class Brain {
   private heed(m: Match, u: Unit, i: Input) {
     if (!m.free(u)) return; const away = (x: number, y: number) => { const a = Math.hypot(u.x - x, u.y - y) > 6 ? Math.atan2(u.y - y, u.x - x) : u.id; i.mx = Math.cos(a); i.my = Math.sin(a); };
     for (const f of m.fields) if (f.team !== u.team && Math.hypot(f.x - u.x, f.y - u.y) < f.r + R + 14) { away(f.x, f.y); if (Math.hypot(f.x - u.x, f.y - u.y) < f.r && u.hp < CLASSES[u.cls].hp * 0.5 && !u.melee) i.melee = false; break; }
-    const doom = m.fields.find(f => f.kind === 'doom'), boss = m.units.find(o => o.foe === 'boss' && o.alive), quake = boss?.cast?.slot === 'e' ? boss.cast : null, b = doom ?? boss; if (!b || (!doom && !quake)) { this.roll = -1; return; } if (this.roll < 0) { this.roll = 0; this.brave = m.rnd() < 0.35 + this.skill * 0.6; }
+    const doom = m.fields.find(f => f.kind === 'doom'), boss = m.units.find(o => o.foe === 'boss' && o.alive);
+    if (boss?.cast?.slot === 'c') { /* The rite: walk out of the next ring, or block it as it bursts. */ const t = boss.cast.t, n = RITE.at.findIndex(q => q > t); if (n >= 0) { const far = Math.hypot(boss.x - u.x, boss.y - u.y), r = RITE.r[Math.min(2, n + (this.skill > 0.3 ? 1 : 0))]! + R + 20; if (far < r) away(boss.x, boss.y); if (far < RITE.r[n]! + R && RITE.at[n]! - t < 0.3 && u.id % 3 === 0) { i.block = true; i.melee = i.light = i.fire = false; } } return; }
+    const quake = boss?.cast?.slot === 'e' ? boss.cast : null, b = doom ?? boss; if (!b || (!doom && !quake)) { this.roll = -1; return; } if (this.roll < 0) { this.roll = 0; this.brave = m.rnd() < 0.35 + this.skill * 0.6; }
     const d = Math.hypot(b.x - u.x, b.y - u.y), left = doom ? doom.t : quake!.dur - quake!.t, r = doom ? SOAR.r : RAID.quake.r; if (d > r + R + 30) return; if (doom || d > r * 0.55) away(b.x, b.y); if (this.brave && d < r + R + 8 && left < 0.24) { i.jump = true; i.melee = false; i.block = false; }
   }
   private plan(m: Match, u: Unit): Input {

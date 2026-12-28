@@ -7,8 +7,8 @@ h1, h2, h3, .cls strong, #info strong, #teams h3, #foes b, #meter h3, #msg, #pop
 h1, h2, h3, .cls strong, #info strong { color: var(--rubric); }
 
 /* Pages: vellum in a border of gold leaf and vines. */
-.panel { border: 38px solid transparent; border-image: var(--page) 76 / 44px / 4px round; background: var(--vellum) center / 100% 100% padding-box; border-radius: 0; padding: 12px 18px 16px; }
-.panel.small { border-width: 30px; border-image-width: 36px; }
+.panel { border: 32px solid transparent; border-image: var(--page) 81 / 38px / 4px round; background: var(--vellum) center / 100% 100% padding-box; border-radius: 0; padding: 12px 18px 16px; }
+.panel.small { border-width: 26px; border-image-width: 31px; }
 #lobby h1 { font-size: clamp(30px, 4vw, 44px); display: flex; align-items: center; } #lobby h1::first-letter { color: #f7d873; }
 #lobby h1 .cap { display: inline-grid; place-items: center; width: 1.75em; height: 1.75em; margin-right: .16em; background: var(--capital) center / 100% 100%; color: #fbdc78; text-shadow: 0 1px 0 #7a4a0c, 0 0 2px #3a2208, 0 0 3px #3a2208; font-size: 1.12em; line-height: 1; }
 #lead::first-letter { font: 400 1.5em/1 var(--hand); color: var(--lapis); } #how b, #info div > b { color: var(--rubric); }
@@ -22,32 +22,39 @@ button:hover, select:hover { background: none; filter: brightness(1.06) saturate
 option { background: #fbf1d9; }
 
 /* The three fighters are miniatures, each in its own frame. The chosen one is washed with rose. */
-.cls { overflow: visible; border-image: var(--card) 36 fill / 18px / 4px stretch; padding: 10px 10px 14px; } .cls canvas { padding: 0; border: 7px solid transparent; border-image: var(--frame) 30 / 11px / 1px stretch; }
+.cls { overflow: visible; border-image: var(--card) 124 fill / 34px / 8px stretch; padding: 10px 10px 14px; } .cls canvas { padding: 0; border: 7px solid transparent; border-image: var(--frame) 66 / 15px / 3px stretch; }
 .cls[aria-pressed=true] { background: none; outline: none; border-image-source: var(--rose); } .cls[aria-pressed=true] strong { color: #7a1a10; } .cls strong { font-size: 23px; }
 
 input[type=range] { appearance: none; -webkit-appearance: none; background: none; cursor: pointer; }
-input[type=range]::-webkit-slider-runnable-track { height: 12px; border: 1px solid transparent; background: var(--w-gold) center / 240px 100%; border-image: var(--frame) 26 / 5px / 2px stretch; } input[type=range]::-moz-range-track { height: 12px; background: var(--w-gold) center / 240px 100%; border: 2px solid #4a3020; }
+input[type=range]::-webkit-slider-runnable-track { height: 12px; border: 1px solid transparent; background: var(--w-gold) center / 240px 100%; border-image: var(--frame) 60 / 7px / 3px stretch; } input[type=range]::-moz-range-track { height: 12px; background: var(--w-gold) center / 240px 100%; border: 2px solid #4a3020; }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -5px; border-radius: 48% 52% 55% 45%; background: var(--w-red) center / 90px 40px; border: 2px solid #4a1c14; } input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 48% 52% 55% 45%; background: var(--w-red) center / 90px 40px; border: 2px solid #4a1c14; }
 th { font: 400 16px/1.2 var(--hand); color: var(--lapis); } th, td { border-bottom-color: #b98f45; } .me td { background: var(--w-gold) center / 600px 100%; }
 
-/* In a fight: small leaves of the same book. */
-#score, #dock, #meter, #info, #foes, #feed div, #pops .assist { background: none; border: 1px solid transparent; border-radius: 0; border-image: var(--card) 36 fill / 16px / 5px stretch; }
-#score, #info { border-image-source: var(--plate); border-image-width: 20px; } #score { padding: 7px 20px; } #score b, #clock { font-weight: 800; } #info { padding: 14px 20px; } #feed div { border-image-width: 12px; border-image-outset: 3px; padding: 3px 12px; } #feed { gap: 9px; right: 18px; }
+/* In a fight: small leaves of the same book, kept to the edges and no bigger than they must be. */
+#score, #meter, #info, #foes, #feed div, #pops .assist { background: none; border: 1px solid transparent; border-radius: 0; border-image: var(--card) 124 fill / 26px / 8px stretch; }
+#score, #info { border-image-source: var(--plate); } #info { border-image-width: 40px; border-image-outset: 10px; padding: 14px 20px; }
+#score { top: 14px; gap: 9px; padding: 2px 14px; } #score b { font-size: 23px; font-weight: 800; } #clock { font-size: 15px; font-weight: 800; } #wisp { width: 19px; height: 19px; border-width: 2px; }
+#score::before, #score::after, #life::before, #life::after { content: ''; position: absolute; top: 50%; left: calc(100% + 5px); width: 46px; height: 40px; translate: 0 -50%; background: var(--finial) center / 100% 100% no-repeat; } #score::before, #life::before { left: auto; right: calc(100% + 5px); scale: -1 1; }
+#feed { gap: 13px; right: 20px; top: 18px; font-size: 15px; } #feed div { border-image-width: 17px; border-image-outset: 5px; padding: 0 9px; }
 #wisp { background: linear-gradient(225deg, #fff4d2 calc(100% - var(--n)), transparent 0), var(--w-bright) center / 90px 40px; }
 
-.hp { background: var(--w-dark) center / 100% 100%; border: 5px solid transparent; border-image: var(--frame) 26 / 9px / 1px stretch; border-radius: 0 !important; overflow: visible; } .hp b { line-height: 30px; } #guard b { line-height: 18px; }
+.hp { background: var(--w-dark) center / 100% 100%; border: 4px solid transparent; border-image: var(--frame) 60 / 12px / 3px stretch; border-radius: 0 !important; overflow: visible; }
+#life { height: 29px; } #life b { font-size: 19px; line-height: 20px; } #guard { width: 62%; height: 18px; justify-self: center; } #guard b { font-size: 13px; line-height: 10px; } #guard::before { content: ''; position: absolute; left: 50%; bottom: calc(100% + 1px); width: 116px; height: 34px; translate: -50%; background: var(--crest) center / 100% 100% no-repeat; }
+#dock { background: none; padding: 0; width: min(390px, calc(100% - 100px)); bottom: 12px; gap: 6px 9px; }
 .hp > i, .hp > u, .bar i, #cast i, #foes i, #meter i { -webkit-mask: linear-gradient(#000 0 0) left / calc(100% - 7px) 100% no-repeat, var(--tear) right / 8px 100% no-repeat; mask: linear-gradient(#000 0 0) left / calc(100% - 7px) 100% no-repeat, var(--tear) right / 8px 100% no-repeat; }
 .hp > u { background: var(--w-pale) left / 480px 100%; }
 #life i { background: var(--w-green) left / 480px 100%; } #life.hurt i { background: var(--w-red) left / 480px 100%; }
 #guard i { background: var(--w-gold) left / 480px 100%; } #guard.held i { background: var(--w-bright) left / 480px 100%; box-shadow: none; } #guard.perfect i { background: var(--w-pale) left / 480px 100%; } #guard.broke i { background: var(--w-rust) left / 480px 100%; }
-.bar, #meter div, #foes .line { background: var(--w-sand) center / 480px 100%; border-radius: 0; } .rs i { background: var(--w-gold) left / 480px 100%; } #dock .rs { overflow: visible; outline: 1.5px solid #5a3a22; }
-#cast { background: var(--w-dark) center / 100% 100%; border: 4px solid transparent; border-image: var(--frame) 26 / 8px / 1px stretch; border-radius: 0; height: 32px; } #cast i { background: var(--w-gold) left / 480px 100%; } #cast span { line-height: 23px; }
+.bar, #meter div, #foes .line { background: var(--w-sand) center / 480px 100%; border-radius: 0; } .rs i { background: var(--w-gold) left / 480px 100%; } #dock .rs { height: 15px; overflow: visible; border: 2px solid transparent; border-image: var(--frame) 60 / 8px / 3px stretch; } #dock .rs span { font-size: 12px; line-height: 11px; }
+#ammo { min-width: 0; padding: 0 2px; } #ammo, #ammo * { text-shadow: 0 0 3px #fbf1d9, 0 0 3px #fbf1d9, 0 0 6px #fbf1d9, 0 0 9px #fbf1d9; } #ammo b { font-size: 22px; }
+#cast { background: var(--w-dark) center / 100% 100%; border: 4px solid transparent; border-image: var(--frame) 60 / 11px / 3px stretch; border-radius: 0; overflow: visible; width: 220px; height: 26px; bottom: 154px; } #cast i { background: var(--w-gold) left / 480px 100%; } #cast span { font-size: 15px; line-height: 17px; }
 #foes .line { background: var(--w-dark) center / 480px 100%; } #foes i { background: var(--w-rust) left / 480px 100%; } #foes .rage i { background: var(--w-red) left / 480px 100%; } #foes .held i { background: var(--w-violet) left / 480px 100%; }
-#meter { left: 18px; } #meter h3 { font-size: 14px; } #meter i { background: var(--w-red) left / 480px 100%; opacity: .55; } #meter .them i { background: var(--w-blue) left / 480px 100%; } #meter .mine i { background: var(--w-gold) left / 480px 100%; opacity: .9; }
+#meter { top: 166px; left: 20px; width: 134px; gap: 2px; padding: 2px 4px 4px; } #meter h3 { font-size: 10.5px; text-align: center; white-space: nowrap; } #meter div { height: 15px; padding: 0 5px; font-size: 12px; line-height: 15px; }
+#foes { top: 14px; width: min(430px, calc(100% - 440px)); gap: 3px; padding: 1px 9px 5px; } #foes b { font-size: 16px; } #foes .line { height: 14px; } #foes span { font-size: 12px; line-height: 14px; } #foes .add b { font-size: 12.5px; } #foes .add .line { height: 11px; } #foes .add span { font-size: 10.5px; line-height: 11px; } #meter i { background: var(--w-red) left / 480px 100%; opacity: .55; } #meter .them i { background: var(--w-blue) left / 480px 100%; } #meter .mine i { background: var(--w-gold) left / 480px 100%; opacity: .9; }
 
 /* Each ability is a miniature in a gold frame. */
-#keys { gap: 8px; } .key, .key.up, .key.low { width: 42px; height: 42px; background: none; border: 0; border-radius: 0; overflow: visible; } .icon { display: block; border: 3px solid transparent; border-image: var(--frame) 26 / 6px / 2px stretch; }
-.key .icon { position: absolute; inset: 0; width: 100%; height: 100%; } .key em { background: rgb(38 24 34 / .7); inset: 3px; } .key b { top: -5px; left: -3px; z-index: 1; padding: 0 3px; font-size: 12px; line-height: 14px; background: var(--w-sand) center / 90px 100%; outline: 1px solid #5a3a22; text-shadow: none; } .key.no { opacity: 1; } .key.no .icon { filter: grayscale(.75) brightness(.85); } .key.low { outline: 3px solid var(--rubric); }
+#keys { gap: 8px; } .key, .key.up, .key.low { width: 36px; height: 36px; background: none; border: 0; border-radius: 0; overflow: visible; } .icon { display: block; border: 3px solid transparent; border-image: var(--frame) 60 / 10px / 3px stretch; }
+.key .icon { position: absolute; inset: 0; width: 100%; height: 100%; } .key em { background: rgb(38 24 34 / .7); inset: 3px; } .key b { top: -7px; left: -5px; z-index: 1; padding: 0 3px; font-size: 12px; line-height: 14px; background: var(--w-sand) center / 90px 100%; outline: 1px solid #5a3a22; text-shadow: none; } .key.no { opacity: 1; } .key.no .icon { filter: grayscale(.75) brightness(.85); } .key.low { outline: 3px solid var(--rubric); }
 .key.up .icon { filter: saturate(1.3) brightness(1.1); } .key.up { outline: 3px solid #f3b93a; outline-offset: 2px; }
 #info { width: min(1180px, calc(100% - 20px)); grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); font-size: .84em; line-height: 1.2; } #info div { grid-template-columns: 40px 44px 1fr; align-items: start; line-height: 1.18; } #info .icon { width: 44px; height: 44px; } #info strong { font-size: 17px; } #info small { font-size: 13.5px; } #info div > b { padding-top: 11px; }
 @media (max-height: 720px) { .panel { padding: 6px 12px 8px; border-width: 28px; border-image-width: 32px; } #info { font-size: .76em; } #info small { font-size: 12.5px; } }
