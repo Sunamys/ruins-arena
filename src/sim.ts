@@ -38,7 +38,9 @@ export const bloom = (u: Unit) => (1 + Math.hypot(u.vx, u.vy) / 380 * (u.slide >
 /** Jumping, after Smash Bros. Melee: a short squat, then a short hop if the key is already up or a full hop if it is held. One more jump in the air. Crouch while falling to drop fast. */
 export const JUMP = { squat: 0.067, full: 560, short: 350, again: 500, gravity: 1500, fall: 620, fast: 950, drift: 850 };
 /** Wavedash, as in Melee: dash within `height` of the ground while in the air and you angle into it, then skid with your hands and aim free. The dash comes back after `cd` seconds instead of the full wait. Crouching at any point in the skid, or up to `late` seconds after it, carries on into a slide at no less than `slide` speed. */
-export const WAVE = { height: 60, drag: 900, to: 230, cd: 1.1, late: 0.18, slide: 520 };
+export const WAVE = { height: 20, drag: 900, to: 230, cd: 1.1, late: 0.18, slide: 520 };
+/** Dashing higher up than that: straight through the air along the movement keys, without falling for `hover` seconds, or straight down if none are held. */
+export const AIRDASH = { hover: 0.2 };
 /** Wall jump: press jump in the air within `near` of a wall. It does not use up the double jump, but the same wall works only once until you land or kick off another. */
 export const KICK = { near: 18, up: 540, out: 380, rim: 62 };
 /** Tops of the ruins can be stood on. The outer wall cannot be crossed. */
@@ -63,7 +65,7 @@ const GCD = 0.7;
 
 export interface Unit {
   id: number; team: 0 | 1; cls: Cls; bot: boolean; name: string; x: number; y: number; vx: number; vy: number; aim: number;
-  z: number; vz: number; air: boolean; jumps: number; squat: number; land: number; fast: boolean; skim: number; wave: number; after: number; dashNext: boolean; kicked: number; tilt: number; broken: number; pow: number; powWho: number[];
+  z: number; vz: number; air: boolean; jumps: number; squat: number; land: number; fast: boolean; skim: number; hover: number; wave: number; after: number; dashNext: boolean; kicked: number; tilt: number; broken: number; pow: number; powWho: number[];
   hp: number; sh: number; res: number; ult: number; calm: number; alive: boolean; respawn: number; safe: number;
   cd: Record<'q' | 'e' | 'r' | 'dash' | 'parry', number>; gcd: number; lock: number;
   cast: { slot: Slot; t: number; dur: number; tx: number; ty: number } | null;
@@ -105,7 +107,7 @@ export class Match {
   }
   spawn(u: Unit) {
     const c = CLASSES[u.cls], i = this.units.filter(o => o.team === u.team).indexOf(u), y = H / 2 + (i - 1) * 90 * (u.team ? -1 : 1); // the map is turned half way round for team 1, so its line-up is too
-    Object.assign(u, { x: u.team ? W - 170 : 170, y, vx: 0, vy: 0, aim: u.team ? Math.PI : 0, hp: c.hp, sh: SHIELD, res: u.cls === 'warden' ? 30 : 100, calm: 9, alive: true, respawn: 0, safe: 1.5, cd: { q: 0, e: 0, r: 0, dash: 0, parry: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, parry: 0, pOn: false, pT: 9, stam: 1, z: 0, vz: 0, air: false, jumps: 1, squat: 0, land: 0, fast: false, skim: 0, wave: 0, after: 0, dashNext: false, kicked: -1, tilt: 0, broken: 0, pow: 0, powWho: [], flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, stealth: 0, trip: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, venom: 0, venomBy: -1, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
+    Object.assign(u, { x: u.team ? W - 170 : 170, y, vx: 0, vy: 0, aim: u.team ? Math.PI : 0, hp: c.hp, sh: SHIELD, res: u.cls === 'warden' ? 30 : 100, calm: 9, alive: true, respawn: 0, safe: 1.5, cd: { q: 0, e: 0, r: 0, dash: 0, parry: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, parry: 0, pOn: false, pT: 9, stam: 1, z: 0, vz: 0, air: false, jumps: 1, squat: 0, land: 0, fast: false, skim: 0, hover: 0, wave: 0, after: 0, dashNext: false, kicked: -1, tilt: 0, broken: 0, pow: 0, powWho: [], flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, stealth: 0, trip: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, venom: 0, venomBy: -1, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
     this.events.push({ type: 'spawn', id: u.id });
   }
 
@@ -122,7 +124,7 @@ export class Match {
   private tick(u: Unit, i: Input) {
     const c = CLASSES[u.cls], down = (v: number) => Math.max(0, v - DT);
     for (const k of ['q', 'e', 'r', 'dash', 'parry'] as const) u.cd[k] = down(u.cd[k]);
-    for (const k of ['gcd', 'lock', 'stun', 'root', 'slow', 'hex', 'stealth', 'trip', 'ultT', 'fireCd', 'dashT', 'parry', 'safe', 'broken', 'pow', 'land', 'skim', 'after'] as const) u[k] = down(u[k]);
+    for (const k of ['gcd', 'lock', 'stun', 'root', 'slow', 'hex', 'stealth', 'trip', 'ultT', 'fireCd', 'dashT', 'parry', 'safe', 'broken', 'pow', 'land', 'skim', 'after', 'hover'] as const) u[k] = down(u[k]);
     if ((u.drT = down(u.drT)) === 0) u.drN = 0; if (u.pow <= 0 && u.powWho.length) u.powWho = [];
     u.calm += DT; if (u.calm > 4.5) { u.sh = Math.min(SHIELD, u.sh + 84 * DT); if (u.calm > 8) u.hp = Math.min(c.hp, u.hp + 12 * DT); }
     u.res = Math.max(0, Math.min(100, u.res + (u.cls === 'warden' ? (u.calm > 5 ? -1.5 : 2) : u.cls === 'stalker' ? 12 : 4.5) * DT)); u.ult = Math.min(100, u.ult + 0.85 * DT);
@@ -144,7 +146,7 @@ export class Match {
     // A dash pressed during the crouch before a jump waits for the feet to leave the ground, which makes a clean wavedash.
     const go = edge('dash') || (u.dashNext && u.air); if (u.air || !u.squat) u.dashNext = false;
     if (go && !u.air && (u.squat > 0 || edge('jump')) && u.cd.dash <= 0 && u.root <= 0 && !u.melee && !u.rush) u.dashNext = true;
-    else if (go && !u.rush) { if (u.cd.dash > 0) this.deny(u, 'Dash not ready'); else if (u.root > 0) this.deny(u, 'Rooted'); else if (!u.melee) { const l = Math.hypot(i.mx, i.my), dx = l ? i.mx / l : Math.cos(u.aim), dy = l ? i.my / l : Math.sin(u.aim); const v = FLOW.dash + FLOW.dashFlow * u.flow; u.vx = dx * v; u.vy = dy * v; u.dashT = 0.2; u.flow = 1; u.cd.dash = FLOW.dashCd; u.cast = null; if (u.air) { const h = u.z - floorAt(u.x, u.y, u.z); u.fast = false; if (h < WAVE.height) { u.vz = -Math.max(300, h / 0.06); u.skim = 0.2; } else u.vz = -150; } } }
+    else if (go && !u.rush) { if (u.cd.dash > 0) this.deny(u, 'Dash not ready'); else if (u.root > 0) this.deny(u, 'Rooted'); else if (!u.melee) { const l = Math.hypot(i.mx, i.my), dx = l ? i.mx / l : Math.cos(u.aim), dy = l ? i.my / l : Math.sin(u.aim); const v = FLOW.dash + FLOW.dashFlow * u.flow; u.vx = dx * v; u.vy = dy * v; u.dashT = 0.2; u.flow = 1; u.cd.dash = FLOW.dashCd; u.cast = null; if (u.air) { const h = u.z - floorAt(u.x, u.y, u.z); u.fast = false; if (h < WAVE.height) { u.vz = -Math.max(300, h / 0.06); u.skim = 0.2; } else if (l > 0.1) { u.vz = 0; u.hover = AIRDASH.hover; } else { u.vx = u.vy = 0; u.dashT = 0; u.vz = -JUMP.fast; u.fast = true; } } } }
     // Melee: tap for light, hold for heavy.
     if (!u.melee && u.parry <= 0 && !u.rush) {
       if (i.melee && (u.hold > 0 || edge('melee'))) { u.hold += DT; u.cast = null; if (u.hold >= MELEE.hold) this.swing(u, 'heavy'); }
@@ -170,20 +172,21 @@ export class Match {
   private shatter(u: Unit) { this.lower(u); u.stam = PARRY.back; u.stun = u.broken = PARRY.stun; u.cast = null; u.melee = null; u.hold = 0; u.slide = 0; u.vx *= 0.2; u.vy *= 0.2; u.vz = PARRY.pop; u.air = true; u.fast = false; this.events.push({ type: 'broken', id: u.id }); }
 
   private leap(u: Unit, i: Input, free: boolean, edge: (k: keyof Input) => boolean) {
-    const can = free && u.root <= 0 && u.rush <= 0 && !u.melee, up = (v: number, again: boolean) => { u.vz = v; u.air = true; u.fast = false; u.slide = 0; if (u.pOn) this.lower(u); this.events.push({ type: 'jump', id: u.id, again }); };
+    const can = free && u.root <= 0 && u.rush <= 0 && !u.melee, up = (v: number, again: boolean) => { u.hover = 0; u.vz = v; u.air = true; u.fast = false; u.slide = 0; if (u.pOn) this.lower(u); this.events.push({ type: 'jump', id: u.id, again }); };
     if (u.squat > 0) { u.squat = Math.max(0, u.squat - DT); if (!can) u.squat = 0; else if (!u.squat) up(i.jump ? JUMP.full : JUMP.short, false); return; }
     if (edge('jump') && can) { if (!u.air) { u.squat = JUMP.squat; if (u.pOn) this.lower(u); }
       else if (this.kick(u, i)) u.slide = 0;
       else if (u.jumps > 0) { u.jumps--; const l = Math.hypot(i.mx, i.my); if (l > 0.1) { const v = Math.max(Math.hypot(u.vx, u.vy) * 0.9, CLASSES[u.cls].speed * 0.8); u.vx = i.mx / l * v; u.vy = i.my / l * v; } up(JUMP.again, true); } }
-    if (u.air && edge('crouch') && free && u.vz < 150 && !u.fast) { u.fast = true; u.vz = -JUMP.fast; }
+    if (u.air && edge('crouch') && free && u.vz < 150 && !u.fast) { u.fast = true; u.hover = 0; u.vz = -JUMP.fast; }
   }
   /** Kick off a wall within reach, keeping any speed along it. */
   private kick(u: Unit, i: Input) {
     let best = R + KICK.near, id = -1, nx = 0, ny = 0; for (const [n, w] of WALLS.entries()) { if (n === u.kicked || u.z >= (n < INNER ? TOP - LEDGE : KICK.rim)) continue; const ox = u.x - Math.max(w.x, Math.min(u.x, w.x + w.w)), oy = u.y - Math.max(w.y, Math.min(u.y, w.y + w.h)), d = Math.hypot(ox, oy); if (d > 0.001 && d < best) { best = d; id = n; nx = ox / d; ny = oy / d; } }
-    if (id < 0) return false; const l = Math.hypot(i.mx, i.my), t = u.vx * -ny + u.vy * nx + (l > 0.1 ? (i.mx * -ny + i.my * nx) / l * 90 : 0); u.vx = nx * KICK.out - ny * t; u.vy = ny * KICK.out + nx * t; u.vz = KICK.up; u.fast = false; u.skim = 0; u.kicked = id; this.events.push({ type: 'kick', id: u.id, nx, ny }); return true;
+    if (id < 0) return false; const l = Math.hypot(i.mx, i.my), t = u.vx * -ny + u.vy * nx + (l > 0.1 ? (i.mx * -ny + i.my * nx) / l * 90 : 0); u.vx = nx * KICK.out - ny * t; u.vy = ny * KICK.out + nx * t; u.vz = KICK.up; u.hover = 0; u.fast = false; u.skim = 0; u.kicked = id; this.events.push({ type: 'kick', id: u.id, nx, ny }); return true;
   }
   private fall(u: Unit) {
     const f = floorAt(u.x, u.y, u.z); if (!u.air) { if (u.z > f + 1) { u.air = true; u.vz = 0; } else { u.z = f; return; } }
+    if (u.hover > 0 && this.free(u)) { u.vz = 0; return; }
     u.vz = Math.max(u.fast ? -JUMP.fast : -JUMP.fall, u.vz - JUMP.gravity * DT); u.z += u.vz * DT; const g = floorAt(u.x, u.y, Math.max(u.z, u.z - u.vz * DT)); if (u.vz <= 0 && u.z <= g) { this.events.push({ type: 'land', id: u.id, v: -u.vz }); u.z = g; u.vz = 0; u.air = u.fast = false; u.jumps = 1; u.kicked = -1; u.land = 0.12; if (u.skim > 0 && this.free(u)) { u.skim = 0; u.wave = 1; u.dashT = 0; u.cd.dash = WAVE.cd; this.events.push({ type: 'wave', id: u.id }); } }
   }
   private deny(u: Unit, why: string) { if (!u.bot) this.events.push({ type: 'deny', id: u.id, why }); }
