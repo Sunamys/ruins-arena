@@ -1,5 +1,5 @@
 // How the demons of the raid think. Like the bots, they only ever press the keys a person could.
-import { FOES, MELEE, RAID, SWEEP, def, girth, idle, meleeLunge, meleeReach, muzzle, sees, turn, type Input, type Match, type Unit } from './sim.ts';
+import { STONES, edgeOf, perched, R, FOES, MELEE, RAID, SWEEP, def, girth, idle, meleeLunge, meleeReach, muzzle, sees, turn, type Input, type Match, type Unit } from './sim.ts';
 import { flow, follow, seen, skirt } from './bots.ts';
 
 /** How hard the demons hit for a difficulty, which is a bot skill from 0 to 1. */
@@ -20,6 +20,19 @@ export class Demon {
     }
     if (!foe) return i; const kit = def(u).kit, d = D(foe), to = Math.atan2(foe.y - u.y, foe.x - u.x), lit = sees(u, foe), ax = Math.cos(to), ay = Math.sin(to), go = (x: number, y: number) => { const l = Math.hypot(x, y) || 1; i.mx = x / l; i.my = y / l; }, ready = (s: 'q' | 'e' | 'r') => !u.cast && u.cd[s] <= 0 && u.gcd <= 0 && u.lock <= 0 && !u.melee && !u.air;
     i.tx = foe.x; i.ty = foe.y; i.aim = u.cast && u.foe !== 'warlock' ? to : lit || !this.way ? to : (([x, y]) => Math.atan2(y, x))(follow(u, this.way)); this.seen = lit ? this.seen + dt : 0;
+    // Someone out of reach on top of a pillar is not safe there: bring the pillar down.
+    const pier = perched(foe), tall = foe.z - u.z >= 62 * FOES[u.foe!].size;
+    if (pier >= 0 && tall && !u.cast) {
+      const s = STONES[pier]!, e = edgeOf(s, u.x, u.y), far = Math.hypot(e.x - u.x, e.y - u.y), at = Math.atan2(s.y - u.y, s.x - u.x), face = far > 1 ? Math.atan2(e.y - u.y, e.x - u.x) : at, near = () => { if (far < 160 || !this.way) go(Math.cos(face), Math.sin(face)); else go(...follow(u, this.way)); };
+      if (u.foe === 'warlock' || u.foe === 'priest') { if (!lit) { if (far > 420) near(); else { i.aim = face; i.slope = (s.top * 0.5 - muzzle(u)) / Math.max(30, far); i.fire = true; } return i; } }
+      else {
+        i.aim = face; if (this.press > 0) { this.press -= dt; i.melee = true; return i; } if (far > girth(u) + 10) near();
+        // Whoever is down here with them still has to mind the quake.
+        if (u.foe === 'boss' && this.casts <= 0 && ready('e') && party.some(o => D(o) < RAID.quake.r - 20 && Math.abs(o.z - u.z) < 60)) { i.e = true; this.casts = 5; return i; }
+        if (far < meleeReach(u, 'light') + girth(u) - R && !u.melee && this.wait <= 0 && Math.abs(turn(u.aim, face)) < 0.6) { this.wait = (u.foe === 'imp' ? 0.7 : 1) + m.rnd() * 0.5; if (u.foe !== 'imp' && m.rnd() < 0.4) { this.press = MELEE.hold + MELEE.heavy.wind * 0.9 + m.rnd() * 0.4; i.melee = true; } else i.light = true; }
+        return i;
+      }
+    }
     // Step out of the way of a wall between us, or walk straight when there is none.
     const chase = () => { if (lit && d < 420) go(ax, ay); else if (this.way) go(...follow(u, this.way)); };
     if (u.foe === 'warlock' || u.foe === 'priest') {

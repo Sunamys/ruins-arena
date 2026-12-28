@@ -1,15 +1,15 @@
-import { NIGHT, KICK, MANTLE, type Stone, RAID, SOAR, HURL, SLAB, FIXED, tamed, mapNow, girth, VENOM, room, CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, SWEEP, W, ZONES, ZONE_R, edgeOf, idle, inZone as holds, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
+import { ruins, NIGHT, KICK, MANTLE, type Stone, RAID, SOAR, HURL, SLAB, FIXED, tamed, mapNow, girth, VENOM, room, CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, SWEEP, W, ZONES, ZONE_R, edgeOf, idle, inZone as holds, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
 /** Bots plan on the ground, in cells this wide. Small enough to find the gaps between turned stones. */
 export const CELL = 20;
 const GW = W / CELL, GH = H / CELL, N = GW * GH, mid = (k: number) => (k + 0.5) * CELL;
 const open = new Uint8Array(N); let drawn = '';
 /** Work out where there is room to walk on the map in play. */
-function survey() { drawn = mapNow; for (let i = 0; i < N; i++) { const x = mid(i % GW), y = mid(i / GW | 0); open[i] = Math.hypot(x - W / 2, y - H / 2) < RIM - R - 4 && !STONES.slice(0, FIXED).some(s => { if (s.lo || s.top <= LEDGE) return false; const e = edgeOf(s, x, y); return Math.hypot(x - e.x, y - e.y) < R - 2; }) ? 1 : 0; } }
+function survey() { drawn = mapNow + ruins; for (let i = 0; i < N; i++) { const x = mid(i % GW), y = mid(i / GW | 0); open[i] = Math.hypot(x - W / 2, y - H / 2) < RIM - R - 4 && !STONES.slice(0, FIXED).some(s => { if (s.lo || s.top <= LEDGE) return false; const e = edgeOf(s, x, y); return Math.hypot(x - e.x, y - e.y) < R - 2; }) ? 1 : 0; } }
 const cell = (x: number, y: number) => Math.min(GW - 1, Math.max(0, x / CELL | 0)) + Math.min(GH - 1, Math.max(0, y / CELL | 0)) * GW;
 const AROUND = [1, -1, GW, -GW, GW + 1, GW - 1, 1 - GW, -1 - GW], queue = new Int32Array(N);
 /** Steps to a goal from every cell, walking around the stones; -1 where there is no way. */
 export function flow(x: number, y: number): Int16Array {
-  if (drawn !== mapNow) survey(); const d = new Int16Array(N).fill(-1), from = cell(x, y); let head = 0, tail = 0; const add = (k: number, v: number) => { d[k] = v; queue[tail++] = k; };
+  if (drawn !== mapNow + ruins) survey(); const d = new Int16Array(N).fill(-1), from = cell(x, y); let head = 0, tail = 0; const add = (k: number, v: number) => { d[k] = v; queue[tail++] = k; };
   if (open[from]) add(from, 0); else { d[from] = 0; for (let r = 1; r < 6 && !tail; r++) for (let ay = -r; ay <= r; ay++) for (let ax = -r; ax <= r; ax++) { const k = from + ax + ay * GW; if (open[k] && d[k]! < 0) add(k, r); } }
   while (head < tail) { const c = queue[head++]!, v = d[c]! + 1; for (let n = 0; n < 4; n++) { const k = c + AROUND[n]!; if (open[k] && d[k]! < 0) add(k, v); } } // the bank is closed, so a neighbour never wraps round the grid
   return d;
@@ -82,7 +82,7 @@ export class Brain {
     if (u.air || !on(p.s, u.x, u.y)) { this.perch = null; this.rest = 2 + m.rnd() * 3; return; }
     const low = foe ? foe.z < u.z - 62 : false; if (!foe || (low && d < 170) || !low) p.stay -= dt; else p.stay -= dt * 0.35;
     if (p.stay <= 0) { this.perch = null; this.rest = 3 + m.rnd() * 4; this.away = 1.2; /* Off over the nearer long side, toward the fight if there is one. */ const flat = p.s.w >= p.s.d, q = p.s.a + (flat ? Math.PI / 2 : 0), x = Math.cos(q), y = Math.sin(q), to = foe ? (foe.x - u.x) * x + (foe.y - u.y) * y : (u.x - p.s.x) * x + (u.y - p.s.y) * y, f = to < 0 ? -1 : 1; this.off = [x * f, y * f]; return; }
-    if (low && foe && d < (u.cls === 'elf' ? 240 : u.cls === 'orc' ? 210 : 130) && d > 30 && foe.block <= 0 && !u.melee && !u.cast && m.rnd() < 0.02 + 0.05 * this.skill) { this.perch = null; this.rest = 3 + m.rnd() * 3; this.pounce = 1.2; this.hop = 0.05; this.sky = 1.3; i.mx = (foe.x - u.x) / d; i.my = (foe.y - u.y) / d; i.jump = true; return; }
+    if (low && foe && d < (u.cls === 'elf' ? 170 : u.cls === 'orc' ? 210 : 130) && d > 30 && foe.block <= 0 && !u.melee && !u.cast && m.rnd() < 0.02 + 0.05 * this.skill) { this.perch = null; this.rest = 3 + m.rnd() * 3; this.pounce = 1.2; this.hop = 0.05; this.sky = 1.3; i.mx = (foe.x - u.x) / d; i.my = (foe.y - u.y) / d; i.jump = true; return; }
     // Move as planned, but keep off the edges; where that leaves nowhere to go, pace along the length of the stone.
     const c = Math.cos(p.s.a), n = Math.sin(p.s.a), ox = u.x - p.s.x, oy = u.y - p.s.y, a = ox * c + oy * n, b = oy * c - ox * n, ha = Math.max(0, p.s.w / 2 - 14), hb = Math.max(0, p.s.d / 2 - 14); let ma = i.mx * c + i.my * n, mb = i.my * c - i.mx * n; const long = ha >= hb; /* A small top is no place to stand about. */ if (Math.max(ha, hb) < 45) p.stay = Math.min(p.stay, 2.6) - dt * 0.65;
     if (Math.abs(a) > ha - 6 && ma * a > 0) { ma = 0; if (long) this.side = -this.side; } if (Math.abs(b) > hb - 6 && mb * b > 0) mb = 0; if (Math.abs(a) > ha) ma = -Math.sign(a) * 0.5; if (Math.abs(b) > hb) mb = -Math.sign(b) * 0.5;
@@ -151,9 +151,9 @@ export class Brain {
     this.wait -= dt;
     if (this.combo && u.melee?.kind === 'light' && u.melee.phase === 'rec' && u.melee.hit.length && u.jab < MELEE.chain - 1) { i.light = true; return i; }
     // Jump in with the class's air attack, and follow a landed one with another.
-    if (this.sky > 0) { this.sky -= dt; if (u.air && !u.melee && u.vz < 260 && d < (u.cls === 'elf' ? 230 : u.cls === 'orc' ? 170 : 95)) { this.sky = u.cls === 'elf' ? 0.7 : 0; i.light = true; i.aim = to; i.slope = Math.min(0, (foe.z + 28 - u.z - 21) / Math.max(30, d)); return i; } if (u.air || this.hop > 0) return i; }
+    if (this.sky > 0) { this.sky -= dt; if (u.air && !u.melee && u.vz < 260 && d < (u.cls === 'elf' ? u.z > foe.z + 40 ? 58 : 0 : u.cls === 'orc' ? 170 : 95)) { this.sky = u.cls === 'elf' ? 1.1 : 0; i.light = true; i.aim = to; i.slope = Math.min(0, (foe.z + 28 - u.z - 21) / Math.max(30, d)); return i; } if (u.air || this.hop > 0) { if (u.cls === 'elf') { i.mx = ax; i.my = ay; } return i; } }
     if (this.melee > 0) { this.melee -= dt; i.melee = true; return i; }
-    if (!u.air && !u.melee && u.block <= 0 && u.root <= 0 && this.hop <= 0 && this.sky <= 0 && this.wait <= 0 && !apart && !guarded && d < (u.cls === 'elf' ? 220 : 150) && m.rnd() < 0.01 + 0.03 * this.skill) { this.wait = 0.7 + m.rnd() * 0.9; this.hop = 0.12; this.sky = 0.8; }
+    if (!u.air && !u.melee && u.block <= 0 && u.root <= 0 && this.hop <= 0 && this.sky <= 0 && this.wait <= 0 && !apart && !guarded && d < (u.cls === 'elf' ? 170 : 150) && m.rnd() < 0.01 + 0.03 * this.skill) { this.wait = 0.7 + m.rnd() * 0.9; this.hop = 0.12; this.sky = 0.8; }
     if (d < meleeReach(u, 'light') + meleeLunge(u, 'light') * 0.7 + girth(foe) - R && !apart && !u.melee && u.block <= 0 && this.wait <= (fooled ? 0.35 : 0) && (!guarded || fooled || weakSide(foe, u))) { this.wait = 0.5 + m.rnd() * 0.9; this.melee = m.rnd() < (foe.stun > 0 || foe.root > 0 ? 0.9 : 0.35) ? MELEE.hold + 0.08 + (m.rnd() < 0.35 ? 0.42 + m.rnd() * (foe.stun > 0 || foe.root > 0 ? 1 : 0.6) : 0) : 0.05; this.combo = m.rnd() < 0.15 + this.skill * 0.5; i.melee = true; return i; }
     // Now and then a charged heavy from further off, to close the gap.
     if (d > 210 && d < 380 && !apart && !u.melee && !u.cast && !u.air && u.block <= 0 && u.root <= 0 && this.wait <= 0 && !guarded && u.cls !== 'human' && m.rnd() < 0.004) { this.wait = 1.5 + m.rnd(); this.melee = MELEE.hold + MELEE.heavy.wind + 0.3 + m.rnd() * 0.5; this.combo = false; i.melee = true; return i; }

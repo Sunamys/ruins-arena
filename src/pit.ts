@@ -8,11 +8,13 @@ import { hew, tex, toon, type World } from './world';
 const down = Math.PI / 2, CHAR = ['#2a1c24', '#4d2f33', '#7a4540', '#b0705a', '#dda983'].map(hex);
 
 /** Black basalt with a rusty bloom, 256 units square. */
-function basalt(): HTMLCanvasElement {
+function basalt(broken = 0): HTMLCanvasElement {
   reseed(81); const s = sheet(256, 256, 0, 0, 2), g = s.g, all = path([[-9, -9], [265, -9], [265, 265], [-9, 265]]), t = ['#241c28', '#443742', '#6d5a60', '#9a807c', '#cdb0a0'].map(hex); g.fillStyle = css(t[1]!); g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 26; i++) wash(g, ellipse(rnd() * 256, rnd() * 256, 34, 48), [t[0]!, t[2]!, hex('#7a3f3a'), t[2]!][i % 4]!, 0.4, 7, 0.42);
   brush(s, all, [-10, -10, 276, 286], { n: 2300, len: 44, w: 6, a: 0.42, tones: t, flow: () => down, light: x => 0.45 + Math.sin(x * 0.147) * 0.24, vary: 0.22 });
-  for (let x = 0; x < 256; x += 42) for (let y = 0; y < 256; y += 30) stroke(g, x + gauss() * 4, y, down + gauss() * 0.08, 34, 3.6, css(t[0]!, 0.6)); settle(s, 0.5); return s.c;
+  for (let x = 0; x < 256; x += 42) for (let y = 0; y < 256; y += 30) stroke(g, x + gauss() * 4, y, down + gauss() * 0.08, 34, 3.6, css(t[0]!, 0.6)); // Worn by blows: cracks run through it and the fire below shows in them.
+  for (let i = 0; i < broken * 5; i++) { let x = rnd() * 256, y = rnd() * 256, a = rnd() * 6.283; const pts: Pt[] = [[x, y]]; for (let k = 0; k < 6; k++) { a += gauss() * 0.7; x += Math.cos(a) * 24; y += Math.sin(a) * 24; pts.push([x, y]); } g.lineCap = g.lineJoin = 'round'; for (const [c, w] of [['#1c1219', 9], ['#a32a1c', 4.2], ['#ff9a3c', 1.8]] as const) for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); pts.forEach(([px, py], n) => n ? g.lineTo(px + ox, py + oy) : g.moveTo(px + ox, py + oy)); g.stroke(); } }
+  settle(s, 0.5); return s.c;
 }
 /** Smoke and fire-glow over broken mountains, wrapped around the pit. */
 function murk(): HTMLCanvasElement {
@@ -54,7 +56,10 @@ export function buildPit(scene: T.Object3D): World {
   const outer = new T.Mesh(new T.CircleGeometry(5200, 40), new T.MeshLambertMaterial({ color: '#6e4340' })); outer.rotation.x = -Math.PI / 2; outer.position.set(W / 2, -3, H / 2); scene.add(outer);
   const dome = new T.Mesh(new T.CylinderGeometry(4200, 4200, 2700, 48, 1, true), new T.MeshBasicMaterial({ map: tex(murk()), side: T.BackSide, fog: false })); dome.position.set(W / 2, 1010, H / 2); scene.add(dome);
   const lid = new T.Mesh(new T.CircleGeometry(4205, 48), new T.MeshBasicMaterial({ map: tex(smoke(), false), fog: false })); lid.rotation.x = Math.PI / 2; lid.position.set(W / 2, 2355, H / 2); scene.add(lid);
-  const fangs = new T.Mesh(mergeGeometries(STONES.map(hew))!, stone); fangs.castShadow = fangs.receiveShadow = true; scene.add(fangs);
+  const worn = [stone, ...[1, 2].map(n => toon(tex(basalt(n)), { vertexColors: true }))], fangs = STONES.map((s, k) => { const g = hew(s, k); g.translate(-s.x, 0, -s.y); const m = new T.Mesh(g, stone); m.position.set(s.x, 0, s.y); m.castShadow = m.receiveShadow = true; scene.add(m);
+    // What is left when it has come down: low broken pieces, flat enough to walk over.
+    const bits = Array.from({ length: 11 }, (_, i) => { const a = i * 2.4 + k, r = (0.18 + 0.1 * i) * 0.62 * Math.hypot(s.w, s.d), h = 11 + (i * 7 % 5) * 3, b = hew({ kind: 'basalt', x: 0, y: 0, w: 24 + (i * 13 % 7) * 4, d: 20 + (i * 5 % 6) * 4, a: i * 1.9, lo: 0, top: h, capped: false }, k + i); b.translate(Math.cos(a) * r, -3, Math.sin(a) * r); return b; }), heap = new T.Mesh(mergeGeometries(bits)!, stone); heap.position.set(s.x, 0, s.y); heap.castShadow = heap.receiveShadow = true; heap.visible = false; scene.add(heap); return { m, heap, s, jolt: 0, fall: 0, a: k * 2.1 }; });
+  const piers = { hit: (k: number) => { if (fangs[k]) fangs[k]!.jolt = 1; }, set: (left: number[], dt: number) => fangs.forEach((f, k) => { const n = left[k] ?? 1; f.jolt *= Math.exp(-9 * dt); f.fall = n > 0 ? 0 : Math.min(1, f.fall + dt / 0.55); f.m.material = worn[n > 0.7 ? 0 : n > 0.35 ? 1 : 2]!; const w = f.fall * f.fall, q = f.jolt * 1.6 * Math.sin(f.jolt * 40); f.m.visible = f.fall < 1; f.heap.visible = n <= 0; f.m.position.set(f.s.x + Math.cos(f.a) * q, -f.s.top * w, f.s.y + Math.sin(f.a) * q); f.m.rotation.set(Math.sin(f.a) * 0.4 * w, 0, -Math.cos(f.a) * 0.4 * w); }) };
   // The rim is broken rock, with great ribs curving in over it.
   let sd = 9; const roll = () => (sd = (sd * 16807) % 2147483647) / 2147483647, shards: T.BufferGeometry[] = [], ribs: T.BufferGeometry[] = [];
   { const ring = [[0, 0], [8, 40], [26, 66], [60, 78], [120, 60], [230, 0]].map(([r, y]) => new T.Vector2(RIM - 6 + r!, y! - 1)), g = new T.LatheGeometry(ring, 120), p = g.attributes.position!, uv = g.attributes.uv!; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)); p.setY(i, p.getY(i) * (1 + 0.22 * Math.sin(a * 31) + 0.14 * Math.sin(a * 53 + 1))); uv.setXY(i, uv.getX(i) * 34, uv.getY(i)); } g.computeVertexNormals(); const m = new T.Mesh(g, plain.clone()); (m.material as T.Material).side = T.DoubleSide; m.position.set(W / 2, 0, H / 2); m.receiveShadow = true; scene.add(m); }
@@ -73,5 +78,5 @@ export function buildPit(scene: T.Object3D): World {
   // Once he is enraged a black sun hangs between the horns, and the day goes dark.
   const sun = new T.Group(), flare = new T.Mesh(new T.PlaneGeometry(1240, 1240), new T.MeshBasicMaterial({ map: tex(crown(), false), transparent: true, depthWrite: false, fog: false })), disc = new T.Mesh(new T.CircleGeometry(292, 56), new T.MeshBasicMaterial({ color: '#150a10', transparent: true, fog: false })); disc.position.z = 6; sun.add(flare, disc); sun.position.set(W / 2, 1330, H / 2 - 2900); sun.rotation.x = 0.36; sun.visible = false; scene.add(sun);
   const day = new T.Color('#ffffff'), night = new T.Color('#6d4650'), omen = (out: number, burn: number, t: number) => { sun.visible = out > 0.01; for (const o of [dome, lid]) o.material.color.copy(day).lerp(night, out * (0.6 + 0.4 * burn)); disc.material.opacity = Math.min(1, out * 1.5); flare.material.opacity = out * (0.65 + 0.35 * burn); flare.rotation.z = t * 0.05; flare.scale.setScalar(0.94 + 0.16 * burn + 0.02 * Math.sin(t * 2.3)); };
-  return { stone, omen, face: () => {}, wind: { aura: { value: Array.from({ length: 12 }, () => new T.Vector3()) }, time: { value: 0 } }, ground: ground.c };
+  return { stone, omen, piers, face: () => {}, wind: { aura: { value: Array.from({ length: 12 }, () => new T.Vector3()) }, time: { value: 0 } }, ground: ground.c };
 }
