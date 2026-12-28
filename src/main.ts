@@ -43,7 +43,7 @@ function setup(player: boolean) {
   match = m; me = m.units[0]!; prev = []; view.reset(); m.events = []; attract = !player;
 }
 function begin() { unlock(); if (net) { net.kind === 'host' ? startOnline() : net.wire.send({ t: 'join' }); return; } setup(true); enter(); }
-function enter() { for (const id of ['lobby', 'board', 'pause']) $(id).hidden = true; $('hud').hidden = false; $('feed').replaceChildren(); dock(); say('Capture the zones', 2); $('ptitle').textContent = net ? 'Settings' : 'Paused'; $('swap').textContent = net ? net.kind === 'host' ? 'End match for everyone' : 'Leave match' : 'Change class'; look.yaw = me.aim; look.pitch = -0.1; go(true); void capture(); (document.activeElement as HTMLElement | null)?.blur(); }
+function enter() { for (const id of ['lobby', 'board', 'pause']) $(id).hidden = true; $('hud').hidden = false; $('feed').replaceChildren(); $('pops').replaceChildren(); dock(); say('Capture the zones', 2); $('ptitle').textContent = net ? 'Settings' : 'Paused'; $('swap').textContent = net ? net.kind === 'host' ? 'End match for everyone' : 'Leave match' : 'Change class'; look.yaw = me.aim; look.pitch = -0.1; go(true); void capture(); (document.activeElement as HTMLElement | null)?.blur(); }
 function lobby() { if (net?.game) { if (net.kind === 'host') { net.game = null; tell({ t: 'stop' }); } else { net.game = null; net.wire.send({ t: 'out' }); } } go(false); if (locked()) document.exitPointerLock(); for (const id of ['board', 'pause', 'hud']) $(id).hidden = true; $('lobby').hidden = false; setup(false); room(); }
 const say = (s: string, t = 1.1) => { $('msg').textContent = s; msgT = t; };
 function board(title: string, end: boolean) { $('result').textContent = title; $('after').hidden = !end; $('rows').replaceChildren(...match!.units.filter(u => !u.out).sort((a, b) => a.team - b.team || b.k - a.k).map(u => { const r = document.createElement('tr'); if (u === me) r.className = 'me'; [u.name, CLASSES[u.cls].name, u.k, u.d].forEach((v, i) => { const d = document.createElement('td'); d.textContent = String(v); if (!i) d.className = 't' + u.team; r.append(d); }); return r; })); $('board').hidden = false; }
@@ -73,11 +73,15 @@ function hud(dt: number) {
 function events(m: Match) {
   for (const e of m.events) {
     if (attract && e.type !== 'deny') { quiet(() => view.event(e, m, me)); continue; } view.event(e, m, me);
-    if (e.type === 'kill') { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('span'), k = m.units[e.by]!, v = m.units[e.id]!; a.className = 't' + k.team; a.textContent = k.name; b.className = 't' + v.team; b.textContent = v.name; d.append(a, ' beat ', b); $('feed').append(d); setTimeout(() => d.remove(), 5000); while ($('feed').children.length > 5) $('feed').firstChild!.remove(); }
+    if (e.type === 'kill') { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('span'), k = m.units[e.by]!, v = m.units[e.id]!; a.className = 't' + k.team; a.textContent = k.name; b.className = 't' + v.team; b.textContent = v.name; d.append(a, ' beat ', b); $('feed').append(d); setTimeout(() => d.remove(), 5000); while ($('feed').children.length > 5) $('feed').firstChild!.remove(); if (e.by === me.id && v !== me) pop('kill', ['Kill', 'Double kill', 'Triple kill', 'Quadruple kill', 'Rampage'][Math.min(5, view.streak) - 1] ?? 'Kill', v.name); else if (e.with.includes(me.id)) pop('assist', 'Assist', v.name); }
     else if (e.type === 'deny') { if (e.id === me.id) say(e.why, 0.8); } else if (e.type === 'zone') say(`Zone ${'ABC'[e.i]} ${e.team === me.team ? 'captured' : 'lost'}`, 1.4);
     else if (e.type === 'over') { go(false); if (locked()) document.exitPointerLock(); const [a, b] = me.team ? [m.score[1], m.score[0]] : m.score, guest = net?.kind === 'guest'; $('again').hidden = guest; $('back').textContent = net ? 'Back to lobby' : 'Change class'; board(a === b ? 'Draw' : a > b ? `Victory, ${a} to ${b}` : `Defeat, ${a} to ${b}`, true); (guest ? $('back') : $('again')).focus(); }
   }
   m.events = [];
+}
+/** Paint splashes for kills and a smaller note for assists, just above the middle of the screen. */
+function pop(kind: 'kill' | 'assist', title: string, who: string) {
+  const d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'); d.className = kind; b.textContent = title; s.textContent = who; if (kind === 'kill') { const i = document.createElement('i'); i.style.rotate = `${Math.random() * 16 - 8}deg`; d.append(i); $('pops').querySelectorAll('.kill').forEach(q => q.remove()); } d.append(b, s); kind === 'kill' ? $('pops').prepend(d) : $('pops').append(d); while ($('pops').children.length > 3) $('pops').lastChild!.remove(); setTimeout(() => d.remove(), kind === 'kill' ? 1900 : 1600);
 }
 /** The match behind the menu plays silently. */
 function quiet(f: () => void) { const saved = { ...sfx }; for (const k of Object.keys(sfx) as (keyof typeof sfx)[]) (sfx as Record<string, unknown>)[k] = () => {}; f(); Object.assign(sfx, saved); }

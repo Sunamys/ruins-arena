@@ -5,7 +5,7 @@ A third-person 5v5 PvP arena game against bots or online with friends, for the b
 ## What the owner wants
 
 - **The look comes first:** watercolor, like the first edition base set Pokémon cards. They love the brush effect over the whole picture (the painterly filter in `src/view.ts`). Never remove it, and check new art through it.
-- **The sounds they love:** the parry clang and the bullet hit "tinks" in `src/audio.ts`. Every other combat sound should be struck metal in the same key (C major pentatonic). No gunpowder booms.
+- **The sounds they love:** the parry clang and the bullet hit "tinks" in `src/audio.ts`. Every other combat sound should be struck metal in the same key (C major pentatonic). No gunpowder booms. Two exceptions they asked for: the Elf's and Goblin's shots sound like light physical projectiles cutting the air (the Orc's stays heavy iron), and kills and assists use plucked strings and a drum so they stand apart.
 - Weighty, intentional movement. Animation should be subtle and grounded, not cartoonish or exaggerated.
 - Dashes stay short and not too fast. There is no air dash, only the wavedash.
 - The parry is for jumping in front of allies, with a weak spot in the back. It heals its holder for what it soaks. Against bullets it is only 75% effective (a quarter gets through), but reflected bullets keep their damage.
@@ -30,7 +30,7 @@ Build first. The browser scripts write to `dist/checks/`.
 - `node tools/look.cjs classes` and `node tools/look.cjs map`: pictures.
 - `node tools/keys.cjs`: volume, melee, ability and pause with real key presses.
 - `node tools/online.cjs`: a host and two guests in real browser pages: lobby, teams, joining late, leaving, rematch.
-- `node tools/sounds.cjs orc-gun goblin-light elf-heavy orc-cue orc-parry`: records sounds and measures them.
+- `node tools/sounds.cjs orc-gun goblin-light elf-heavy orc-cue orc-parry orc-kill orc-assist`: records sounds and measures them.
 - `node tools/balance.ts 0 6`: bot matches. Judge fairness between teams on 100, because even 40 once came out 14 to 26 when 100 gave 49 to 51. Run several ranges at once.
 
 ## How the code works
@@ -39,6 +39,7 @@ Build first. The browser scripts write to `dist/checks/`.
 - Online: the host's browser runs the match (`HostGame` in `src/net.ts`). Guests send inputs, step their own copy of the whole match, and on each snapshot go back and replay what the host has not seen. So **every new field on `Unit`, `Shot` or `Field` must be added to the packing in `net.ts`**, and `PROTO` raised when messages or rules change. The snapshot test checks that no unit field is missing.
 - `src/link.ts` uses PeerJS. It cannot work inside a claude.ai artifact, so the play link there is solo and points to the web version, which GitHub Pages builds from `main`.
 - An online match always has ten `Unit`s. An empty slot is one with `out` set: it never lives, and a friend who joins late takes it first.
+- Assists (`with` on the `kill` event) go to teammates who hurt or hexed the victim, or mended the killer, in the last 8 seconds. The host works them out; guests get them in the event.
 - `me` can be on either team and at any index. Never assume team 0 or unit 0.
 - Units: 40 = 1 meter. The sim's (x, y) is the ground plane and `z` is height; in three.js they become X, Z and Y.
 - The map is point-symmetric: edit `half` in `sim.ts` and the other side follows. Bots walk on a 40-unit grid, so center gaps on odd multiples of 20 and keep them at least 80 wide.

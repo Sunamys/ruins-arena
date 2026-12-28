@@ -1,5 +1,5 @@
 // Records the game's own sounds to dist/checks/*.wav and prints peak, loudness and balance: node tools/sounds.cjs orc-gun goblin-light elf-heavy orc-parry ...
-// Kinds: gun (shots and hits), only (shots alone), light, heavy, cue, parry, crowd. A peak of 1.00 with many clipped samples is too loud.
+// Kinds: gun (shots and hits), only (shots alone), light, heavy, cue, parry, kill (three in a row), assist, crowd. A peak of 1.00 with many clipped samples is too loud.
 const { open, out } = require('./page.cjs'), fs = require('node:fs');
 (async () => {
   for (const mode of process.argv.slice(2)) {
@@ -13,6 +13,7 @@ const { open, out } = require('./page.cjs'), fs = require('node:fs');
       if (a === 'light') [0, 1, 2].forEach(j => { at(0.1 + j * 0.4, () => { me.jab = j; swing(me, 'light'); }); at(0.3 + j * 0.4, () => ev({ type: 'dmg', id: 5, by: 0, n: 42, melee: true, gun: false })); });
       if (a === 'heavy') { at(0.1, () => swing(me, 'heavy')); at(0.65, () => ev({ type: 'dmg', id: 5, by: 0, n: 95, melee: true, gun: false })); }
       if (a === 'cue') at(0.1, () => swing(o, 'heavy', me.id)); if (a === 'parry') at(0.1, () => ev({ type: 'parried', id: 0, by: 5, saved: -1 }));
+      if (a === 'kill') [0.1, 1.2, 2.3].forEach(t => at(t, () => ev({ type: 'kill', id: 5, by: 0, with: [] }))); if (a === 'assist') at(0.1, () => ev({ type: 'kill', id: 5, by: 1, with: [0] }));
       if (a === 'crowd') for (let i = 0; i < 36; i++) at(0.1 + i * 0.09, () => { const u = m.units[i % 10]; ev({ type: 'shot', id: u.id }); ev({ type: 'dmg', id: (i + 5) % 10, by: u.id, n: 20, melee: i % 5 === 0, gun: i % 5 !== 0 }); });
       return Array.from((await c.startRendering()).getChannelData(0));
     }, mode); await b.close();
