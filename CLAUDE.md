@@ -66,7 +66,7 @@ Build first. The browser scripts write to `dist/checks/`.
 
 ## Known gaps and ideas
 
-- The Goblin dies more than she kills in bot matches (about 0.56 kills per death), even though her bots now heal allies in fights; her gun does about half the damage of the others' guns, and the Elf does best (about 1.26, since her ultimate and poison were made stronger); the Orc is even (about 1.0).
+- The Goblin dies more than she kills in bot matches (about 0.52 kills per death), even though her bots now heal allies in fights; her gun does about half the damage of the others' guns, and the Elf (about 1.16, after the owner had her rifle and Venom shot cooldown trimmed) and the Orc (about 1.1) are close.
 - Bots rarely stand still for long now (about once in three matches). They do not climb or wall jump, so the lintels belong to people.
 - Speed on a real graphics card is untested with 10 fighters.
 - Online play is tested between browsers on one machine and over simulated lag, not yet between real homes. If the host leaves, the match ends.
