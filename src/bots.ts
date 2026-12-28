@@ -41,7 +41,12 @@ const clear = (u: Unit, x: number, y: number) => { const d = Math.hypot(x - u.x,
 export class Brain {
   private zone = -1; private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private combo = false; private chase: Int16Array | null = null; private out = idle(); private blockRoll = false; private guard = 0; private coverRoll = false; private bait = false; private hop = 0; private sky = 0; private wavy = 0; private spring = false; private shade = false; private still = 0; private push = 0; private spot = { x: 0, y: 0 }; private mend = -1; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
   constructor(skill = 0.5) { this.skill = skill; }
-  decide(m: Match, u: Unit): Input { const i = this.plan(m, u); if (m.raid && u.alive) this.heed(m, u, i); else if (!m.raid) this.heights(m, u, i); skirt(m, u, i); return i; }
+  decide(m: Match, u: Unit): Input { const i = this.plan(m, u); if (m.raid && u.alive) this.heed(m, u, i); else if (!m.raid) { this.heights(m, u, i); this.duck(m, u, i); } skirt(m, u, i); return i; }
+  /** An enemy's Final Dawn on its way in: jump it, if this bot is good enough to see it coming. */ private seen = 0; private spry = false;
+  private duck(m: Match, u: Unit, i: Input) {
+    const f = m.fields.find(q => q.kind === 'dawn' && q.team !== u.team && !((q.hit ?? 0) & 1 << u.id)); if (!f || !u.alive) { this.seen = 0; return; } if (this.seen !== f.x) { this.seen = f.x; this.spry = m.rnd() < 0.15 + this.skill * 0.5; } if (!this.spry || !m.free(u)) return;
+    const gap = Math.hypot(u.x - f.x, u.y - f.y) - f.r; if (gap > 100 || gap < -50) return; i.jump = true; i.crouch = i.melee = i.block = false; if (gap > 0 && !u.air) { i.dash = false; }
+  }
   /** Climbing: the stone this bot is on its way up or standing on, where it starts from, and which way the wall is. */
   private perch: { s: Stone; x: number; y: number; nx: number; ny: number; t: number; up: boolean; hunt: boolean; stay: number } | null = null; private rest = 2; private look = 0; private press = 0; private pounce = 0;
   /** Up a stone and along its top: after someone who went up there, or for a better place to shoot from. It presses the same keys a person does: jump, jump again into the wall, and let the climb carry on. */
@@ -93,7 +98,7 @@ export class Brain {
   /** Raids: which held or loose demon this bot is casting its control on, and for how much longer it aims. */ private tame = -1; private aiming = 0; private brave = false; private roll = -1;
   /** Raids: who to fight. Priest, warlock, imps, brute, then the boss, but whoever is close counts for more. An Orc stays on the boss to hold his attention. Demons held by control are left alone. */
   private prey(u: Unit, foes: Unit[]): Unit | undefined {
-    const order = { priest: 0, warlock: 130, imp: 90, brute: 420, boss: 700 }, free = foes.filter(o => !tamed(o)), v = (o: Unit) => Math.hypot(o.x - u.x, o.y - u.y) * 0.8 + (u.cls === 'orc' && u.id % 5 < 3 && o.foe === 'boss' && !o.soar ? -400 : order[o.foe!]); return (free.length ? free : foes).sort((a, b) => v(a) - v(b))[0];
+    const order = { priest: 0, warlock: 130, imp: 90, brute: 420, boss: 700 }, free = foes.filter(o => !tamed(o)), v = (o: Unit) => Math.hypot(o.x - u.x, o.y - u.y) * 0.8 + (u.cls === 'orc' && u.id % 5 < 3 && o.foe === 'boss' && !o.soar ? -400 : order[o.foe!]); /* A judged demon first: the sword drinks in every blow. */ const lit = foes.filter(o => o.judge > 0.4), near = lit.filter(o => Math.hypot(o.x - u.x, o.y - u.y) < 700); return (near.length ? near : free.length ? free : foes).sort((a, b) => v(a) - v(b))[0];
   }
   /** Raids: get out of fire and away from a quake, or jump it. */
   private heed(m: Match, u: Unit, i: Input) {
@@ -161,12 +166,12 @@ export class Brain {
     if (!u.air && !u.squat && u.cd.dash <= 0 && this.hop <= 0 && this.wavy <= 0 && !u.melee && !u.cast && u.calm < 1.2 && m.rnd() < 0.02 * (this.skill - 0.3)) this.wavy = 6;
     if (weak && u.cd.dash <= 0 && d < 300 && m.rnd() < 0.03) { i.dash = true; i.mx = -ax; i.my = -ay; }
     const ok = (s: 'q' | 'e' | 'r') => u.cd[s] <= 0 && u.res >= kit[s].cost && u.gcd <= 0 && !u.cast && u.lock <= 0; const p = m.rnd() < 0.05; if (u.cls === 'orc' && u.cast?.slot === 'r' && this.shade) { i.tx = u.x + ax * 90; i.ty = u.y + ay * 90; }
-    if (p && u.ult >= 100 && !u.cast && (u.cls === 'orc' ? d < 450 : d < 560)) i.c = true;
+    if (p && u.ult >= 100 && !u.cast && (u.cls === 'orc' ? d < 450 : u.cls === 'elf' ? d < 560 : d > 150 && (m.raid || foes.length > 1))) i.c = true;
     else if (p && u.cls === 'orc') { if (!guarded && ok('q') && d > 130 && d < 400) i.q = true; else if (!guarded && ok('e') && d > 160 && d < HURL.range - 60 && foe.foe !== 'boss' && Math.abs(turn(u.aim, to)) < 0.12) i.e = true; /* A stone goes up in front as cover from someone out of reach, or under someone close. */ else if (ok('r') && d > 300 && (weak || u.calm < 0.5) && m.rnd() < 0.35) { i.r = this.shade = true; i.tx = u.x + ax * 90; i.ty = u.y + ay * 90; } else if (!guarded && ok('r') && d > 90 && d < SLAB.range && foe.foe !== 'boss' && !foe.air && m.rnd() < 0.3) { i.r = true; this.shade = false; i.tx = foe.x; i.ty = foe.y; } }
     else if (p && u.cls === 'elf') { if (!guarded && ok('r') && d < SWEEP.r - 15 && !u.air && foe.z - u.z < SWEEP.over && foe.stun <= 0) i.r = true; else if (!m.raid && ok('e') && foe.venom <= 0) i.e = true; else if (ok('q') && weak) i.q = true; }
-    else if (p && u.cls === 'human') { // Mend whoever is worst off, unless someone is close enough to interrupt it. Rime fills a reload, reaches past the gun or slows an Orc on the way in.
+    else if (p && u.cls === 'human') { // Mend whoever is worst off, unless someone is close enough to interrupt it. The blade fills a reload, reaches past the gun or slows an Orc on the way in.
       const hurt = ok('e') && (d > 200 || m.raid) ? m.units.filter(o => o.team === u.team && o.alive && D(o) < 560 && (o === u ? weak : o.hp < CLASSES[o.cls].hp * 0.6) && sees(u, o)).sort((a, b) => a.hp - b.hp)[0] ?? null : weak && ok('e') ? u : null;
-      if (hurt) { i.e = true; this.mend = hurt.id; i.tx = hurt.x; i.ty = hurt.y; } else if (!m.raid && ok('r') && d < 540 && d > 130 && foe.drN === 0) i.r = true; else if (!guarded && ok('q') && d > 130 && (u.reload > 0.4 || d > 480 || (foe.cls === 'orc' && foe.slow <= 0 && d < 330))) i.q = true; }
+      if (hurt) { i.e = true; this.mend = hurt.id; i.tx = hurt.x; i.ty = hurt.y; } else if (!m.raid && ok('r') && d < 540 && d > 130 && foe.drN === 0) i.r = true; else if (!guarded && ok('q') && d > 130 && /* It cuts friends too. */ !m.units.some(o => { const l = (o.x - u.x) * ax + (o.y - u.y) * ay; return o !== u && o.team === u.team && o.alive && l > -20 && Math.abs((o.x - u.x) * ay - (o.y - u.y) * ax) < R + 30 + l * 0.05; }) && (u.reload > 0.4 || d > 480 || (foe.cls === 'orc' && foe.slow <= 0 && d < 330))) i.q = true; }
     if (!u.cast && !i.q && !i.e && !i.r && !i.c && !(guarded && foe.stam > 0.4 && m.rnd() < 0.4 + this.skill * 0.6) && Math.abs(turn(u.aim, to)) < 0.3 && d < CLASSES[u.cls].gun.range * 0.95) i.fire = true;
     return i;
   }
@@ -177,7 +182,7 @@ export class Brain {
     if (this.aiming > 0) { this.aiming -= 1 / 60; if (at?.alive && u.cd[slot] <= 0) { point(at); if (Math.abs(turn(u.aim, i.aim)) < 0.05) { i[slot] = true; this.aiming = 0; } return true; } this.aiming = 0; }
     if (u.cd[slot] > 0 || u.res < kit.cost || u.gcd > 0 || u.lock > 0 || m.rnd() > 0.06 + 0.1 * this.skill) return false;
     // Leave alone whoever teammates are on: held demons only stay held while nobody hits them.
-    const order = { brute: 0, warlock: 1, priest: 2, imp: 3, boss: 9 }, o = foes.filter(q => q.foe !== 'boss' && q !== foe && Math.max(q.hex, q.sleep) < 1.2 && q.calm > 0.25 && Math.hypot(q.x - u.x, q.y - u.y) < 540).sort((a, b) => order[a.foe!] - order[b.foe!])[0]; if (!o) return false; this.tame = o.id; this.aiming = 0.5; return true;
+    const order = { brute: 0, warlock: 1, priest: 2, imp: 3, boss: 9 }, o = foes.filter(q => q.foe !== 'boss' && q !== foe && q.judge <= 0 && Math.max(q.hex, q.sleep) < 1.2 && q.calm > 0.25 && Math.hypot(q.x - u.x, q.y - u.y) < 540).sort((a, b) => order[a.foe!] - order[b.foe!])[0]; if (!o) return false; this.tame = o.id; this.aiming = 0.5; return true;
   }
   /** Step or dash between a teammate and the swing meant for them, with the block held up. */
   private protect(m: Match, u: Unit, i: Input, foes: Unit[], dt: number): boolean {
