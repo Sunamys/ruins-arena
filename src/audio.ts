@@ -51,7 +51,7 @@ function pluck(f: number, vol: number, len: number, wait = 0) {
 }
 /** A soft, deep drum. */
 function drum(f: number, vol: number, wait = 0) { if (!ctx) return; const t = ctx.currentTime + wait, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(f * 2.4, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.07); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.34); o.connect(g).connect(bells); o.start(t); o.stop(t + 0.35); }
-let struck = -9; /** Each class strikes in its own octave: iron low, silver and tin higher. */ const PITCH: Record<string, number> = { orc: 0.5, elf: 1, goblin: 1 };
+let struck = -9, tinged = -9, tings = 0; /** Each class strikes in its own octave: iron low, silver and tin higher. */ const PITCH: Record<string, number> = { orc: 0.5, elf: 1, goblin: 1 };
 export const sfx = {
   /** A bullet hitting a fighter. Your own hits climb the scale while they keep coming, then play around its top; pellets that land together become a quick strum. */
   tink(who: 'mine' | 'me' | 'other', dmg: number, v: number, gun = 'goblin') {
@@ -67,6 +67,10 @@ export const sfx = {
     else if (c === 'elf') { zip(6200, 1300, 0.26, 1.5 * v, 3); zip(2600, 900, 0.05, 1 * v, 1.2); tone(784, 392, 0.055, 0.42 * v, 'triangle'); tone(196, 130.8, 0.07, 0.26 * v); tink(1174.7, 0.13 * v, 0.25, t + 0.006, c); }
     else { const f = [523.3, 784, 659.3, 880, 784, 587.3, 659.3, 784][spin++ % 8]!; zip(5200 + f, 1900, 0.075, 0.95 * v, 2); tone(f, f / 2, 0.035, 0.3 * v, 'triangle'); tink(f * 2, 0.09 * v, 0, t, c); }
   },
+  /** A bullet turned by a raised block: a small ting of the block's own steel, in the hits' key. Pellets that land together become two or three quick ones. */
+  ting(v: number) { if (!ctx) return; const t = ctx.currentTime; if (t - tinged > 0.05) { tinged = t; tings = 0; } if (tings > 2) return; const f = [784, 659.3, 880, 587.3][Math.floor(Math.random() * 4)]!; forge(f, 0.45 * v / (1 + tings * 0.4), 0.3, 0, 0.55, 0.3, tings++ * 0.03); },
+  /** A perfect block: two clear silver bells an octave apart, over whatever it stopped. */
+  perfect(v: number) { if (!ctx) return; const t = ctx.currentTime; tink(1568, 0.8 * v, 0.7, t + 0.02, 'elf'); tink(3136, 0.5 * v, 0.7, t + 0.075, 'elf'); },
   deflect(v: number) { tone(980, 620, 0.12, 0.28 * v, 'triangle'); tone(190, 90, 0.1, 0.4 * v); },
   slide(v: number) { rush(620, 0.75, 0.5 * v, 0.06); },
   /** A light swing is a quick flick of air and metal, higher with each one in a chain. A heavy one swells for as long as its wind-up. */
