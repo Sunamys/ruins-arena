@@ -68,3 +68,37 @@ export function paintGround(): Sheet {
   for (const q of STONES) { if (q.lo) continue; const c = Math.cos(q.a), n = Math.sin(q.a), foot = (m: number, dx: number, dy: number): Pt[] => [[-1, -1], [0, -1.12], [1, -1], [1.08, 0], [1, 1], [0, 1.12], [-1, 1], [-1.08, 0]].map(([a, b]) => { const u = a! * (q.w / 2 + m), v = b! * (q.d / 2 + m); return [q.x + u * c - v * n + dx, q.y + u * n + v * c + dy]; }); wash(g, foot(26, 0, 0), hex('#cdb98a'), 0.5, 8, 0.16); wash(g, foot(12, 6, 6), hex('#4c6650'), 0.55, 9, 0.1); }
   settle(under, 0.42); return under;
 }
+
+/** An engraving in gold for the Orc's black plate: a skull in brushed lines that swell and thin, between two curling leaves if there is `room`. Clear everywhere else. */
+export function skull(room: boolean): HTMLCanvasElement {
+  const w = room ? 512 : 256, c = document.createElement('canvas'); c.width = w; c.height = 256; const g = c.getContext('2d')!, tone = (y: number, k: number) => { const t = INKS.gold; return `rgb(${(k > 0.8 ? t[4] : k > 0.35 ? t[3] : t[2])!.map((v, i) => Math.round(v * 0.75 + (t[y > 150 ? 2 : 3]![i]!) * 0.25)).join()})`; };
+  // Each line is laid down as many small dabs along a curve, thick in the middle, so it looks cut and then painted.
+  let n = 0; const line = (pts: [number, number][], fat: number) => { const at = (t: number, k: 0 | 1) => { const s = t * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(s)), f = s - i, p = (j: number) => pts[Math.max(0, Math.min(pts.length - 1, j))]![k]; const [a, b, d, e] = [p(i - 1), p(i), p(i + 1), p(i + 2)]; return 0.5 * (2 * b + (d - a) * f + (2 * a - 5 * b + 4 * d - e) * f * f + (3 * b - a - 3 * d + e) * f * f * f); };
+    for (let k = 0; k <= 150; k++) { const t = k / 150, x = at(t, 0), y = at(t, 1); g.fillStyle = tone(y, (Math.sin(t * 9 + n) + 1) / 2); g.beginPath(); g.arc(x, y, fat * (0.45 + 0.55 * Math.sin(Math.PI * t) ** 0.6), 0, 7); g.fill(); } n++; }, m = w / 2, both = (pts: [number, number][], fat: number) => { for (const d of [-1, 1]) line(pts.map(([x, y]) => [m + d * x, y]), fat); };
+  const hole = (pts: [number, number][]) => { for (const d of [-1, 1]) { g.fillStyle = tone(110, 0.5); g.beginPath(); pts.forEach(([x, y], i) => i % 3 === 0 && (i ? g.bezierCurveTo(m + d * pts[i - 2]![0], pts[i - 2]![1], m + d * pts[i - 1]![0], pts[i - 1]![1], m + d * x, y) : g.moveTo(m + d * x, y))); g.fill(); } };
+  // The dome, down past the temple and cheekbone to the upper jaw.
+  both([[0, 22], [44, 28], [74, 58], [80, 96], [69, 124], [76, 146], [62, 164], [42, 170], [38, 190]], 6.5);
+  // Eyes that frown, a nose, and the cracks of age.
+  hole([[13, 118], [22, 98], [44, 90], [60, 96], [66, 116], [58, 138], [40, 140], [24, 140], [14, 132], [13, 118]]); hole([[2, 142], [8, 146], [14, 158], [13, 166], [8, 169], [4, 164], [2, 160]]); both([[8, 106], [30, 86], [62, 82]], 4.5); line([[m + 14, 26], [m + 8, 42], [m + 20, 52], [m + 13, 68]], 3);
+  // Teeth over a jaw.
+  both([[0, 186], [20, 185], [38, 180]], 4); for (const x of [0, 13, 26]) { if (x) both([[x, 176], [x, 188], [x - 0.5, 206]], 3.4); else line([[m, 176], [m, 206]], 3.4); } both([[60, 168], [58, 196], [42, 220], [18, 232], [0, 234]], 6);
+  if (room) { both([[92, 150], [128, 176], [172, 166], [196, 130], [180, 98], [150, 102], [146, 128], [164, 134]], 6); both([[120, 172], [150, 204], [196, 208], [236, 180], [242, 150]], 5); both([[104, 128], [112, 88], [142, 62], [178, 60], [206, 78], [204, 98]], 5); both([[196, 128], [222, 118], [240, 92]], 4); }
+  return c;
+}
+
+/** Engravings for the Elf's gold plate: vines in a darker gold. A `band` is a scroll of curls that repeats, to run round an edge; a `panel` is two mirrored vines that trace the inside of a plate up to its point and curl into it. Clear everywhere else. */
+export function vine(kind: 'band' | 'panel'): HTMLCanvasElement {
+  const band = kind === 'band', W = 256, H = band ? 128 : 384, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!, inks = ['#96600f', '#a06a14', '#ab751b']; let n = 0;
+  // Everything is drawn once more on each side for a band, so its ends meet, or mirrored for a panel.
+  const twice = (draw: () => void) => { for (const d of band ? [-1, 0, 1] : [1, -1]) { g.save(); if (band) g.translate(d * W, 0); else { g.translate(W / 2, 0); g.scale(d, 1); } draw(); g.restore(); } n++; };
+  const dab = (x: number, y: number, r: number, k = n) => { g.fillStyle = inks[Math.floor(k) % 3]!; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+  const line = (at: (t: number) => [number, number], r0: number, r1: number) => twice(() => { for (let k = 0; k <= 240; k++) { const t = k / 240; dab(...at(t), r0 + (r1 - r0) * t, n + t * 5); } });
+  /** A tendril that leaves (x, y) heading `a` and winds in on itself, to the left or right. */
+  const curl = (x: number, y: number, a: number, turn: number, R: number, r: number, wind = 7.4) => { const cx = x - Math.sin(a) * R * turn, cy = y + Math.cos(a) * R * turn, b = Math.atan2(y - cy, x - cx); line(t => { const q = b + turn * wind * t, l = R * (1 - 0.82 * t ** 0.8); return [cx + Math.cos(q) * l, cy + Math.sin(q) * l]; }, r, r * 0.62); };
+  const leaf = (x: number, y: number, a: number, l: number) => twice(() => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = inks[n % 3]!; g.beginPath(); g.moveTo(-3, 0); g.bezierCurveTo(l * 0.2, l * 0.5, l * 0.68, l * 0.4, l, 0); g.bezierCurveTo(l * 0.68, -l * 0.4, l * 0.2, -l * 0.5, -3, 0); g.fill(); g.restore(); });
+  if (band) { const at = (x: number): [number, number] => [x, 64 + Math.sin(x / W * 2 * Math.PI) * 34]; line(t => at(t * W), 8, 8); curl(...at(22), 0.45, -1, 30, 7, 6.2); curl(...at(150), -0.45, 1, 30, 7, 6.2); leaf(...at(100), 0.95, 36); leaf(...at(228), -0.95, 36); leaf(...at(52), 0.5, 30); leaf(...at(180), -0.5, 30); return c; }
+  const edge: [number, number][] = [[0, 368], [58, 346], [104, 288], [112, 206], [96, 122], [54, 56], [0, 14]], at = (t: number): [number, number] => { const s = t * (edge.length - 1), i = Math.min(edge.length - 2, Math.floor(s)), f = s - i, p = (j: number, k: 0 | 1) => (edge[Math.max(0, Math.min(edge.length - 1, j))]!)[k]; return ([0, 1] as const).map(k => 0.5 * (2 * p(i, k) + (p(i + 1, k) - p(i - 1, k)) * f + (2 * p(i - 1, k) - 5 * p(i, k) + 4 * p(i + 1, k) - p(i + 2, k)) * f * f + (3 * p(i, k) - p(i - 1, k) - 3 * p(i + 1, k) + p(i + 2, k)) * f ** 3)) as [number, number]; };
+  line(at, 9.5, 6.5); curl(...at(0.17), -1.75, -1, 47, 9, 7); curl(...at(0.5), -1.95, -1, 46, 8.5, 7); curl(...at(0.77), -2.6, -1, 21, 7, 5);
+  // Leaves lie along the vine, and one long one stands in the middle.
+  leaf(...at(0.36), -2.05, 52); leaf(...at(0.66), -2.35, 46); leaf(0, 356, -Math.PI / 2, 74); leaf(0, 92, -Math.PI / 2, 50); return c;
+}

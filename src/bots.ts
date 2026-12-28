@@ -1,4 +1,4 @@
-import { ruins, NIGHT, KICK, MANTLE, type Stone, RAID, SOAR, HURL, SLAB, FIXED, tamed, mapNow, girth, VENOM, room, CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, SWEEP, WHEEL, W, WISP, edgeOf, idle, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
+import { ruins, NIGHT, KICK, MANTLE, type Stone, RAID, SOAR, HURL, SLAB, FIXED, tamed, mapNow, girth, VENOM, room, CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, SWEEP, WHEEL, VAULT, VAULTS, W, WISP, edgeOf, idle, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
 /** Bots plan on the ground, in cells this wide. Small enough to find the gaps between turned stones. */
 export const CELL = 20;
 const GW = W / CELL, GH = H / CELL, N = GW * GH, mid = (k: number) => (k + 0.5) * CELL;
@@ -43,7 +43,7 @@ const clear = (u: Unit, x: number, y: number) => { const d = Math.hypot(x - u.x,
 export class Brain {
   private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private combo = false; private chase: Int16Array | null = null; private out = idle(); private blockRoll = false; private guard = 0; private coverRoll = false; private bait = false; private hop = 0; private sky = 0; private wavy = 0; private ducked = 0; private spring = false; private shade = false; private still = 0; private push = 0; private spot = { x: 0, y: 0 }; private mend = -1; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
   constructor(skill = 0.5) { this.skill = skill; }
-  decide(m: Match, u: Unit): Input { const i = this.plan(m, u); if (m.raid && u.alive) this.heed(m, u, i); else if (!m.raid) { this.heights(m, u, i); this.duck(m, u, i); } skirt(m, u, i); return i; }
+  decide(m: Match, u: Unit): Input { const i = this.plan(m, u); if (m.raid && u.alive) this.heed(m, u, i); else if (!m.raid) { this.heights(m, u, i); this.duck(m, u, i); } skirt(m, u, i); if (u.climb && !u.climb.cut && u.alive) { const c = u.climb; i.melee = m.rnd() < 0.05 + 0.2 * this.skill && m.units.some(o => o.team !== u.team && o.alive && Math.abs(o.z - c.z1) < VAULT.level && Math.hypot(o.x - c.x1, o.y - c.y1) < VAULTS[u.cls].r); } return i; }
   /** An enemy's Final Dawn on its way in: jump it, if this bot is good enough to see it coming. */ private seen = 0; private spry = false;
   private duck(m: Match, u: Unit, i: Input) {
     const f = m.fields.find(q => q.kind === 'dawn' && q.team !== u.team && !((q.hit ?? 0) & 1 << u.id)); if (!f || !u.alive) { this.seen = 0; return; } if (this.seen !== f.x) { this.seen = f.x; this.spry = m.rnd() < 0.15 + this.skill * 0.5; } if (!this.spry || !m.free(u)) return;

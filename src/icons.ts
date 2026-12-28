@@ -8,6 +8,8 @@ const LINES = {
 const AIR: Record<Cls, string> = { orc: 'M3 19C6 9 12 5 21 5M21 5l-6-1.500M21 5l-3 5.500M8 21c1-5 4-9 9-11', elf: 'M3 5l11 6M3 11l8 4M12 5l9 13M21 12v6h-6', human: 'M4 8c4-4 12-4 16 0M20 8v-4M20 8h-4M20 16c-4 4-12 4-16 0M4 16v4M4 16h4M12 10v4M10 12h4' };
 /** The guns' other fire: an iron ball, three arrows, and a ray through two rings. */
 const SHOT: Record<Cls, string> = { orc: 'M10 12a5.500 5.500 0 1 0 11 0 5.500 5.500 0 0 0-11 0zM2 8h5M1 12h6M2 16h5M13.500 9.500l1.500 1.500M18 9.500L16.500 11', elf: 'M3 12h18M17 8.500l4 3.500-4 3.500M3 6l15-3M15 1.500l3.500 1.500-2.500 3M3 18l15 3M16 18l2.500 3-3.500 1.500', human: 'M1 12h22M19 9l4 3-4 3M7 7.500c-2 2-2 7 0 9M13 7.500c-2 2-2 7 0 9' };
-export function icon(cls: Cls, what: Slot | 'block' | 'dash' | 'air' | 'shot') {
-  const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', what === 'block' ? SHIELD : what === 'dash' ? DASH : what === 'air' ? AIR[cls] : what === 'shot' ? SHOT[cls] : LINES[cls][what]); s.append(p); return s;
+/** Melee over the edge of a stone: a low cut, a spin that tosses, and a staff with rings of light. */
+const VAULT: Record<Cls, string> = { orc: 'M2 20h12v-7M4 9C10 4 17 5 21 11M21 11l.500-4.500M21 11l-4.500-1', elf: 'M2 21h20M4 16c0 3 16 3 16 0M12 13V3M8.500 6.500L12 3l3.500 3.500', human: 'M2 21h20M12 2v15M9.500 5h5M8 17c-2-2-2-5 0-7M16 17c2-2 2-5 0-7M4.500 18c-3-3.500-3-7.500 0-11M19.500 18c3-3.500 3-7.500 0-11' };
+export function icon(cls: Cls, what: Slot | 'block' | 'dash' | 'air' | 'shot' | 'vault') {
+  const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', what === 'block' ? SHIELD : what === 'dash' ? DASH : what === 'air' ? AIR[cls] : what === 'shot' ? SHOT[cls] : what === 'vault' ? VAULT[cls] : LINES[cls][what]); s.append(p); return s;
 }

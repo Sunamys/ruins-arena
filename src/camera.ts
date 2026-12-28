@@ -2,7 +2,7 @@ import { RIM, W, H, ray, roofAt, type Unit } from './sim.ts';
 
 type At = { x: number; y: number; z: number };
 /** How far behind the camera sits, and how near a wall may push it. With your back to a stone it sits at `BACK`, inside the stone, which cannot be seen from within. */
-export const FAR = 215, NEAR = 30, BACK = 64;
+export const FAR = 215, NEAR = 30, BACK = 64, /** Nearer than this, the player would fill the picture and is not drawn. */ HIDE = 38;
 /** The outer bank is low, so the camera may look over it once this high. */
 const OVER = 84;
 const ease = (from: number, to: number, rate: number, dt: number) => from + (to - from) * (1 - Math.exp(-rate * dt));
@@ -34,7 +34,8 @@ export class Rig {
     // Keep a little off the stones, but less when already close to one: being near a wall is not being inside it.
     for (const pad of [12, 5, 0.5]) { clear = ray(this.x, this.z, -dx, -dy, FAR * cp, pad, this.y, (10 / FAR - sp) / cp, rim) / cp; if (clear > NEAR) break; }
     if (sp > 0) clear = Math.min(clear, (this.y - 4) / sp); // looking up, it slides in rather than sink into the ground
-    if (clear < BACK) { const up = this.y - sp * BACK, open = ray(this.x - dx * cp * BACK, this.z - dy * cp * BACK, dx, dy, BACK * cp, 0, up, sp / cp, rim); if (open < 0.5 || open >= BACK * cp - 0.5) clear = Math.max(clear, sp > 0 ? Math.min(BACK, (this.y - 4) / sp) : BACK); }
+    // A thin stone may end before `BACK`, so nearer places inside it are tried too.
+    if (clear < BACK) for (const b of [BACK, 57, 50, 40]) { const up = this.y - sp * b, open = ray(this.x - dx * cp * b, this.z - dy * cp * b, dx, dy, b * cp, 0, up, sp / cp, rim); if (open < 0.5 || open >= b * cp - 0.5) { clear = Math.max(clear, sp > 0 ? Math.min(b, (this.y - 4) / sp) : b); break; } }
     const want = Math.max(NEAR, clear), next = ease(this.dist, want, want < this.dist ? 14 : 5, dt); this.dist = Math.max(next, this.dist - 1500 * dt);
     this.cx = this.x - dx * cp * this.dist; this.cz = this.z - dy * cp * this.dist; this.cy = Math.max(14, this.y - sp * this.dist + 10 + 42 * Math.max(0, 1 - this.dist / 160));
     // Under a lintel, stay under it. Climbing onto one is not being under it.
