@@ -180,6 +180,7 @@ function cards() {
 let last = 0, acc = 0, prev: { x: number; y: number; z: number }[] = [];
 function frame(now: number) {
   requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; let m = match!;
+  /* A slow computer rests from the picture behind the menu while it joins a friend, or the connection has to wait for it. */ if (joining && dt >= 0.1) rest = 30; if (joining && rest-- > 0) return;
   if (net?.game) pump(now); else if (live || attract) { acc += dt; while (acc >= DT) { acc -= DT; prev = m.units.map(u => ({ x: u.x, y: u.y, z: u.z })); m.step(m.units.map((u, i) => brains[i] ? brains[i]!.decide(m, u) : read())); events(m); if (attract && m.over) { setup(false); return; } if (!live && !attract) break; } }
   if (attract) { look.yaw += Math.atan2(Math.sin(me.aim - look.yaw), Math.cos(me.aim - look.yaw)) * (1 - Math.exp(-2 * dt)); look.pitch = -0.16; } else if (live) edges(dt);
   m = match!; const off = net?.kind === 'guest' && net.game ? net.game.off : null, shift = (k: number) => off?.forEach((o, i) => { const u = m.units[i]!; u.x += o.x * k; u.y += o.y * k; u.z += o.z * k; });
@@ -218,7 +219,7 @@ function kits() {
 function alter(id: string, m: { name?: unknown; cls?: unknown; team?: unknown }) { const h = net as Hosting, p = h.players.find(q => q.id === id); if (!p) return; if (m.name !== undefined) p.name = cleanName(m.name); if (isCls(m.cls)) p.cls = m.cls; if ((m.team === 0 || m.team === 1) && m.team !== p.team && h.players.filter(q => q.team === m.team).length < TEAM_SIZE) p.team = m.team; }
 function quit(why = '') { const n = net; net = null; if (n?.kind === 'host') { for (const { w } of n.wires.values()) { w.onClose = () => {}; w.send({ t: 'bye' }); } setTimeout(n.stop, 300); } else if (n) { n.wire.onClose = () => {}; n.wire.close(); history.replaceState(null, '', location.pathname + location.search); } lobby(); note(why); }
 async function openLobby() {
-  busy('Opening a lobby…'); const code = newCode();
+  $('retry').hidden = true; busy('Opening a lobby…'); const code = newCode();
   try { const stop = await host(code, greet); net = { kind: 'host', code, stop, wires: new Map(), players: [{ id: 'host', name: myName(), team: 0, cls: pick }], game: null, heard: [] }; note('Send the link to your friends. Keep this page open: the match runs on your computer.'); } catch (e) { note((e as Error).message); } $<HTMLButtonElement>('open').disabled = false; room();
 }
 /** The host's side of one guest. Everything a guest sends is checked before it is used. */
@@ -238,10 +239,11 @@ function greet(w: Wire) {
 }
 function startOnline() { const h = net as Hosting; h.game = new HostGame(h.players, +$<HTMLSelectElement>('skill').value, 1 + Math.floor(Math.random() * 2e9), limits(), mode); h.heard = []; const seats = h.game.seats(); for (const [id, g] of h.wires) { g.at = performance.now(); if (h.game.who.indexOf(id) < 0) g.w.send({ t: 'note', why: 'The party is full. You are next if someone leaves.' }); else g.w.send({ t: 'start', you: h.game.who.indexOf(id), seats }); } room(); seat(h.game.match, h.game.who.indexOf('host')); }
 function seat(m: Match, you: number) { match = m; me = m.units[you]!; prev = []; acc = 0; last2 = performance.now(); view.reset(); attract = false; enter(); setTimeout(() => { if (live && !locked()) say('Click to look around', 3); }, 600); }
+let joining = false, rest = 0;
 async function visit(code: string) {
-  busy('Joining your friend’s game…');
+  if (joining) return; joining = true; $('retry').hidden = true; busy('Joining your friend’s game…');
   try {
-    const wire = await join(code), g: Visiting = net = { kind: 'guest', wire, id: '', players: [], bots: [TEAM_SIZE, TEAM_SIZE], mode: 'arena', playing: false, game: null, heard: performance.now() };
+    const wire = await join(code, n => note(`Still trying to join your friend’s game (try ${n} of 3)…`)), g: Visiting = net = { kind: 'guest', wire, id: '', players: [], bots: [TEAM_SIZE, TEAM_SIZE], mode: 'arena', playing: false, game: null, heard: performance.now() };
     wire.onClose = () => { if (net === g) quit('The host closed the game, or the connection was lost.'); }; wire.onPacket = b => { g.heard = performance.now(); g.game?.receive(b); };
     wire.onMessage = raw => { const m = raw as { t: string; why: string; you: string & number; players: Player[]; bots: Bots; mode: Mode; playing: boolean; seats: Seat[]; e: Ev[]; s: [number, number] }; if (net !== g || !m) return; if (!g.game || g.game.match.over) g.heard = performance.now();
       if (m.t === 'room') { g.id = m.you; g.players = m.players; g.bots = m.bots; if (g.mode !== m.mode) { g.mode = m.mode; if (attract) setup(false); } g.playing = m.playing; room(); if (!g.game) note(m.playing ? 'The match has started. Pick a team and jump in.' : 'You are in. Pick a class and a team.'); }
@@ -249,7 +251,7 @@ async function visit(code: string) {
       else if (m.t === 'seats') g.game?.roster(m.seats); else if (m.t === 'ev') { if (g.game) { g.game.hear(document.hidden ? m.e.filter(e => e.type === 'over') : m.e); if (m.e.some(e => e.type === 'over')) g.game.match.score = m.s; } }
       else if (m.t === 'stop') { g.game = null; lobby(); note('The host ended the match.'); } else if (m.t === 'note') note(m.why); else if (m.t === 'no') quit(m.why); else if (m.t === 'bye') quit('The host closed the lobby.'); };
     wire.send({ t: 'hi', v: PROTO, name: myName(), cls: pick });
-  } catch (e) { note((e as Error).message); } $<HTMLButtonElement>('open').disabled = false; room();
+  } catch (e) { note((e as Error).message); $('retry').hidden = false; } joining = false; $<HTMLButtonElement>('open').disabled = false; room();
 }
 /** Step an online match up to `now`. It never pauses: with the menu open or the window in the back, our fighter just stands there. */
 function pump(now: number) {
@@ -265,7 +267,7 @@ function pump(now: number) {
 function online() {
   const old = (() => { try { return localStorage.getItem('arena.name') ?? ''; } catch { return ''; } })(); nameBox.value = old; nameBox.onchange = () => { try { localStorage.setItem('arena.name', nameBox.value); } catch { /* storage blocked */ } change(); };
   if (!canPlay()) { $('open').hidden = $('namerow').hidden = true; $('web').hidden = false; return; }
-  $('bots0').onchange = $('bots1').onchange = room; $('open').onclick = () => { unlock(); void openLobby(); }; $('quit').onclick = () => quit(); $('to0').onclick = () => change(0); $('to1').onclick = () => change(1);
+  $('bots0').onchange = $('bots1').onchange = room; $('open').onclick = () => { unlock(); void openLobby(); }; $('quit').onclick = () => quit(); $('retry').onclick = () => { const c = inviteCode(); if (c && !net) void visit(c); }; $('to0').onclick = () => change(0); $('to1').onclick = () => change(1);
   $('copy').onclick = async () => { const u = $<HTMLInputElement>('url'); u.select(); try { await navigator.clipboard.writeText(u.value); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Press Ctrl+C'; } setTimeout(() => { $('copy').textContent = 'Copy link'; }, 2000); };
   // Browsers stop drawing a page in the background, so a worker keeps the host's match going for everyone else.
   const tick = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 16)'], { type: 'text/javascript' }))); let beat = 0; tick.onmessage = () => { const now = performance.now(); if (net?.kind === 'host' && now - beat > 2000) { beat = now; tell({ t: 'here' }); } if (net?.kind === 'guest' && now - net.heard > 12000) { quit('Lost the connection to the host.'); return; } if (document.hidden && net?.kind === 'host' && net.game) pump(performance.now()); };

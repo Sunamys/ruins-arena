@@ -106,7 +106,7 @@ Build first. The browser scripts write to `dist/checks/`.
 
 - `src/sim.ts` is the whole game, stepped 60 times a second from one `Input` per fighter, with seeded randomness and no graphics. Tests import it directly, so `sim.ts` and `bots.ts` need `.ts` in imports and only type syntax that can be stripped.
 - Online: the host's browser runs the match (`HostGame` in `src/net.ts`). Guests send inputs, step their own copy of the whole match, and on each snapshot go back and replay what the host has not seen. So **every new field on `Unit`, `Shot` or `Field` must be added to the packing in `net.ts`**, and `PROTO` raised when messages or rules change. The snapshot test checks that no unit field is missing.
-- `src/link.ts` uses PeerJS. It cannot work inside a claude.ai artifact, so the play link there is solo and points to the web version, which GitHub Pages builds from `main`.
+- `src/link.ts` uses PeerJS. Joining tries three times and counts its time in turns of the page, because a slow computer used to run out of its one try of 20 seconds and stay stuck; the page behind the menu also rests while it joins (`joining` in `src/main.ts`). It cannot work inside a claude.ai artifact, so the play link there is solo and points to the web version, which GitHub Pages builds from `main`.
 - An online arena match always has ten `Unit`s, and a raid eleven: five people or bots, then `COUNCIL`. An empty slot is one with `out` set: it never lives, and a friend who joins late takes it first.
 - Assists (`with` on the `kill` event) go to teammates who hurt or hexed the victim, or mended the killer, in the last 8 seconds. The host works them out; guests get them in the event.
 - `me` can be on either team and at any index. Never assume team 0 or unit 0.
@@ -130,7 +130,6 @@ Build first. The browser scripts write to `dist/checks/`.
 - Six bot matches after the wisp and the damage changes took about six and a half minutes each: kills per death 1.6 for the Human, 0.88 for the Orc and 0.83 for the Elf.
 - Since Final Dawn, the Human leads in bot matches (about 1.3 kills per death; she had 0.48), over the Orc (about 0.97) and the Elf (about 0.87). If she is too strong, look at how fast it charges and at its `toll` first.
 - Bots climb stones and lintels to chase people or to shoot from (`heights` in `src/bots.ts`), and spend about 9% of a match up there. They hold a spot for five seconds about four times a match, nearly always on top of a stone.
-- `tools/online.cjs` sometimes gets stuck where a guest joins, even with long limits; commit afd1663 does the same here. Not yet known whether that is this machine or the game.
 - `tools/online.cjs` and `tools/raid-play.cjs` use the same port, so never run them side by side. On a slow machine `online.cjs` can run out of time before the lobby fills; an older build then does the same.
 - Speed on a real graphics card is untested with 10 fighters.
 - Online play is tested between browsers on one machine and over simulated lag, not yet between real homes. If the host leaves, the match ends.

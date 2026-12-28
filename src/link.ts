@@ -30,10 +30,15 @@ export function host(code: string, onGuest: (w: Wire) => void): Promise<() => vo
     p.on('disconnected', () => { if (open && !done) setTimeout(() => { if (!done && !p.destroyed && p.disconnected) p.reconnect(); }, 3000); }); p.on('error', e => { if (!open) { p.destroy(); no(Error(why(e.type))); } });
   });
 }
-/** Connect to the game behind an invite link. */
-export function join(code: string): Promise<Wire> {
+/** One attempt at the game behind an invite link. `again` on the error says that another attempt may do better. */
+function attempt(code: string): Promise<Wire> {
   return new Promise((ok, no) => {
-    const p = new Peer(options()), fail = (s: string) => { clearTimeout(t); p.destroy(); no(Error(s)); }, t = setTimeout(() => fail('Could not connect to your friend. One of your networks may be blocking direct connections.'), 20000); let open = false;
-    p.on('open', () => { const c = p.connect(PRE + code, { reliable: true, serialization: 'json' }); c.on('open', () => { open = true; clearTimeout(t); const w = wire(c), shut = w.close; w.close = () => { shut(); p.destroy(); }; ok(w); }); }); p.on('error', e => { if (!open) fail(why(e.type)); });
+    // The time is counted in turns of the page, so a slow computer that is still painting the arena does not run out of it.
+    let open = false, over = false, turns = 0; const p = new Peer(options()), fail = (s: string, again: boolean) => { if (open || over) return; over = true; clearInterval(t); p.destroy(); no(Object.assign(Error(s), { again })); }, t = setInterval(() => { if (++turns > 40) fail('Could not connect to your friend. One of your networks may be blocking direct connections.', true); }, 500);
+    p.on('open', () => { if (open || over) return; const c = p.connect(PRE + code, { reliable: true, serialization: 'json' }); c.on('iceStateChanged', s => { if (s === 'failed') fail('Could not connect to your friend. One of your networks may be blocking direct connections.', true); }); c.on('open', () => { if (over) return; open = true; clearInterval(t); const w = wire(c), shut = w.close; w.close = () => { shut(); p.destroy(); }; ok(w); }); }); p.on('error', e => fail(why(e.type), e.type !== 'browser-incompatible'));
   });
+}
+/** Connect to the game behind an invite link. It tries three times, since the host or the service may only have dropped out for a moment. */
+export async function join(code: string, onRetry: (n: number) => void = () => {}): Promise<Wire> {
+  for (let n = 1; ; n++) try { return await attempt(code); } catch (e) { if (n >= 3 || !(e as { again?: boolean }).again) throw e; onRetry(n + 1); await new Promise(r => setTimeout(r, 2500)); }
 }
