@@ -7,7 +7,8 @@ A third-person 5v5 PvP arena game against bots or online with friends, for the b
 - **The look comes first:** watercolor, like the first edition base set Pokémon cards. They love the brush effect over the whole picture (the painterly filter in `src/view.ts`). Never remove it, and check new art through it.
 - **The sounds they love:** the parry clang and the bullet hit "tinks" in `src/audio.ts`. Every other combat sound should be struck metal in the same key (C major pentatonic). No gunpowder booms. Two exceptions they asked for: the Elf's and Goblin's shots sound like light physical projectiles cutting the air (the Orc's stays heavy iron), and kills and assists use plucked strings and a drum so they stand apart.
 - Weighty, intentional movement. Animation should be subtle and grounded, not cartoonish or exaggerated.
-- Dashes stay short and not too fast. There is no air dash, only the wavedash.
+- Dashes stay short and not too fast. The air dash is small: one per jump, about 1.6 m, on the dash's cooldown. The wavedash is separate, and only works right as the feet leave the ground.
+- Everything works in the air: guns, melee, the shield and every ability. Keep it that way for anything new.
 - The parry is for jumping in front of allies, with a weak spot in the back. It heals its holder for what it soaks. Against bullets it is only 75% effective (a quarter gets through), but reflected bullets keep their damage.
 - A powered-up fighter disturbs the ground around them. No flames or glow on the body.
 - Classes are named after their races: Orc, Elf, Goblin. The Goblin is a short, attractive, motherly woman with long wild hair. No apron. Her description in the game must not mention being a mother.
@@ -44,7 +45,7 @@ Build first. The browser scripts write to `dist/checks/`.
 - Units: 40 = 1 meter. The sim's (x, y) is the ground plane and `z` is height; in three.js they become X, Z and Y.
 - The map is point-symmetric: edit `half` in `sim.ts` and the other side follows. Bots walk on a 40-unit grid, so center gaps on odd multiples of 20 and keep them at least 80 wide.
 - The bridge makes two floors. Anything that checks distance usually needs to check height too (`level2`, `floorAt`, `roofAt`, `ray`).
-- Ability slots are called `q`, `e`, `r` and `c` in code, but slot `q` is on the **V** key. Q is melee.
+- Ability slots are called `q`, `e`, `r` and `c` in code, but they start on the **1, 2, 3 and 4** keys. Q is melee and R is reload. Players can change every key (`src/keys.ts`), so never write a key name into the page: use `data-k` or `data-ks` and `relabel()` fills it in.
 - `Input.light` is a melee that swings at once. Only bots use it; people tap `melee`.
 - `SIZE` in `sim.ts` sets a class's height for both the hitbox and the drawing.
 - Fighters are built from simple shapes in `buildFigure` (`src/world.ts`), then merged per material to keep 10 on screen cheap.
@@ -53,7 +54,7 @@ Build first. The browser scripts write to `dist/checks/`.
 
 ## Known gaps and ideas
 
-- The Goblin dies more than she kills in bot matches (about 0.53 kills per death), even though her bots now heal allies in fights; her gun does about half the damage of the others' guns, and the Orc does best (about 1.2).
+- The Goblin dies more than she kills in bot matches (about 0.49 kills per death), even though her bots now heal allies in fights; her gun does about half the damage of the others' guns, and the Orc does best (about 1.2).
 - Bots rarely stand still for long now (about once in three matches, mostly by the outer walls). They do not climb or wall jump.
 - Speed on a real graphics card is untested with 10 fighters.
 - Online play is tested between browsers on one machine and over simulated lag, not yet between real homes. If the host leaves, the match ends.

@@ -3,10 +3,12 @@ import '@fontsource/alegreya-sans/latin-700.css';
 import '@fontsource/alegreya-sans/latin-800.css';
 import '@fontsource/alegreya-sans-sc/latin-800.css';
 import './style.css';
-import { CLASSES, DT, FLOW, MATCH, Match, PARRY, POWER, SHIELD, TEAM_SIZE, idle, level, type Cls, type Ev, type Input, type Slot, type Unit } from './sim';
+import { AIRDASH, CLASSES, DT, FLOW, MATCH, Match, PARRY, POWER, SHIELD, TEAM_SIZE, idle, level, type Cls, type Ev, type Input, type Slot, type Unit } from './sim';
 import { Brain } from './bots';
 import { EVERY, GuestGame, HostGame, NAMES, PROTO, cleanName, fill, isCls, lean, type Bots, type Player, type Seat } from './net';
 import { canPlay, host, inviteCode, inviteLink, join, newCode, type Wire } from './link';
+import * as binds from './keys';
+import { icon } from './icons';
 import { View, type Look } from './view';
 import { setMuted, setVolume, sfx, unlock } from './audio';
 
@@ -22,19 +24,22 @@ document.addEventListener('pointerlockchange', () => { if (wasLocked && !locked(
 function edges(dt: number) { if (locked()) return; const e = innerWidth * 0.12, q = mouse.x < e ? mouse.x / e - 1 : mouse.x > innerWidth - e ? 1 - (innerWidth - mouse.x) / e : 0; look.yaw += q * 3 * dt; }
 
 // ---- Input. A tap shorter than one step still counts, so nothing is dropped at low frame rates.
-const down = (k: string) => { held.add(k); taps.add(k); }, on = (...k: string[]) => k.some(q => held.has(q) || taps.has(q));
-addEventListener('keydown', e => { if (e.code === 'Escape' && match && !match.over && !attract) { live ? stop() : resume(); return; } if (!live || e.metaKey) return; unlock(); if (e.code === 'Tab') { e.preventDefault(); board('Scores', false); } e.preventDefault(); if (!e.repeat) down(e.code); });
-addEventListener('keyup', e => { held.delete(e.code); if (e.code === 'Tab' && match && !match.over) $('board').hidden = true; });
-addEventListener('mousemove', e => { mouse.x = e.clientX; if (!live) return; const x = Math.max(-250, Math.min(250, e.movementX)), y = Math.max(-250, Math.min(250, e.movementY)); look.yaw += x * 0.0023 * speed; look.pitch = Math.max(-0.62, Math.min(0.38, look.pitch - y * 0.0019 * speed)); }); $('view').addEventListener('click', () => { if (live) { unlock(); void capture(); } }); addEventListener('mousedown', e => { if (live) { down('M' + e.button); e.preventDefault(); } }); addEventListener('mouseup', e => held.delete('M' + e.button)); addEventListener('contextmenu', e => { if (live) e.preventDefault(); }); addEventListener('blur', () => { held.clear(); if (live && !match?.over) stop(); });
+const down = (k: string) => { held.add(k); taps.add(k); }, on = (a: binds.Action) => binds.bound[a].some(q => q !== '' && (held.has(q) || taps.has(q)));
+const press = (k: string) => { down(k); const a = binds.actionOf(k); if (a === 'scores') board('Scores', false); if (a === 'info') $('info').hidden = false; }, release = (k: string) => { held.delete(k); if (binds.actionOf(k) === 'info') $('info').hidden = true; if (binds.actionOf(k) === 'scores' && match && !match.over) $('board').hidden = true; };
+addEventListener('keydown', e => { if (e.code === 'Escape' && !$('binds').hidden) { shut(); return; } if (e.code === 'Escape' && match && !match.over && !attract) { live ? stop() : resume(); return; } if (!live || e.metaKey) return; unlock(); e.preventDefault(); if (!e.repeat) press(binds.same(e.code)); });
+addEventListener('keyup', e => release(binds.same(e.code)));
+addEventListener('mousemove', e => { mouse.x = e.clientX; if (!live) return; const x = Math.max(-250, Math.min(250, e.movementX)), y = Math.max(-250, Math.min(250, e.movementY)); look.yaw += x * 0.0023 * speed; look.pitch = Math.max(-0.62, Math.min(0.38, look.pitch - y * 0.0019 * speed)); }); $('view').addEventListener('click', () => { if (live) { unlock(); void capture(); } }); addEventListener('mousedown', e => { if (live) { press('M' + e.button); e.preventDefault(); } }); /* The side buttons would otherwise go back a page. */ addEventListener('mouseup', e => { release('M' + e.button); if (e.button > 2 && (live || !$('binds').hidden)) e.preventDefault(); }); addEventListener('contextmenu', e => { if (live || !$('binds').hidden) e.preventDefault(); }); addEventListener('blur', () => { held.clear(); if (live && !match?.over) stop(); });
 // Crouch is on Control, and no page can stop Ctrl+W from closing its tab. So: ask before closing mid-match, and in full screen take those keys over where the browser allows it.
 addEventListener('beforeunload', e => { if ((live && !match?.over) || (net?.kind === 'host' && net.wires.size)) e.preventDefault(); });
 const keys = (navigator as Navigator & { keyboard?: { lock?: (k: string[]) => Promise<void> } }).keyboard;
-async function full() { try { if (document.fullscreenElement) { await document.exitFullscreen(); return; } await document.documentElement.requestFullscreen(); await keys?.lock?.(['ControlLeft', 'ControlRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'KeyC', 'KeyV', 'KeyX', 'KeyT', 'KeyN', 'Tab', 'Space', 'ShiftLeft']); } catch { /* not allowed here: the window stays as it is */ } }
+/** Every key in use, plus the ones that close or open tabs together with Control. */
+const grab = async () => { await keys?.lock?.([...new Set(['ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'KeyW', 'KeyT', 'KeyN', 'Tab', ...Object.values(binds.bound).flat().filter(k => k && !/^M\d$/.test(k))])]); };
+async function full() { try { if (document.fullscreenElement) { await document.exitFullscreen(); return; } await document.documentElement.requestFullscreen(); await grab(); } catch { /* not allowed here: the window stays as it is */ } }
 function read(): Input {
-  const i = idle(), t = view.target(match!, me, look), f = +on('KeyW', 'ArrowUp') - +on('KeyS', 'ArrowDown'), d = +on('KeyD', 'ArrowRight') - +on('KeyA', 'ArrowLeft'), c = Math.cos(look.yaw), n = Math.sin(look.yaw); i.mx = c * f - n * d; i.my = n * f + c * d; i.aim = t.aim; i.tx = t.x; i.ty = t.y; i.slope = t.slope;
-  i.fire = on('M0'); i.melee = on('M2', 'KeyQ'); i.parry = on('KeyF'); i.dash = on('ShiftLeft', 'ShiftRight'); i.crouch = on('ControlLeft', 'ControlRight', 'KeyZ'); i.jump = on('Space'); i.reload = on('KeyX'); i.q = on('KeyV'); i.e = on('KeyE'); i.r = on('KeyR'); i.c = on('KeyC'); taps.clear(); return i;
+  const i = idle(), t = view.target(match!, me, look), f = +on('up') - +on('down'), d = +on('right') - +on('left'), c = Math.cos(look.yaw), n = Math.sin(look.yaw); i.mx = c * f - n * d; i.my = n * f + c * d; i.aim = t.aim; i.tx = t.x; i.ty = t.y; i.slope = t.slope;
+  for (const a of ['fire', 'melee', 'parry', 'dash', 'crouch', 'jump', 'reload', 'q', 'e', 'r', 'c'] as const) i[a] = on(a); taps.clear(); return i;
 }
-const go = (v: boolean) => { live = v; held.clear(); taps.clear(); document.body.classList.toggle('live', v); };
+const go = (v: boolean) => { live = v; $('info').hidden = true; held.clear(); taps.clear(); document.body.classList.toggle('live', v); };
 function stop() { go(false); if (locked()) document.exitPointerLock(); $('board').hidden = true; $('pause').hidden = false; $('resume').focus(); } function resume() { $('pause').hidden = true; go(true); void capture(); (document.activeElement as HTMLElement | null)?.blur(); }
 
 function setup(player: boolean) {
@@ -43,16 +48,41 @@ function setup(player: boolean) {
   match = m; me = m.units[0]!; prev = []; view.reset(); m.events = []; attract = !player;
 }
 function begin() { unlock(); if (net) { net.kind === 'host' ? startOnline() : net.wire.send({ t: 'join' }); return; } setup(true); enter(); }
-function enter() { for (const id of ['lobby', 'board', 'pause']) $(id).hidden = true; $('hud').hidden = false; $('feed').replaceChildren(); $('pops').replaceChildren(); dock(); say('Capture the zones', 2); $('ptitle').textContent = net ? 'Settings' : 'Paused'; $('swap').textContent = net ? net.kind === 'host' ? 'End match for everyone' : 'Leave match' : 'Change class'; look.yaw = me.aim; look.pitch = -0.1; go(true); void capture(); (document.activeElement as HTMLElement | null)?.blur(); }
-function lobby() { if (net?.game) { if (net.kind === 'host') { net.game = null; tell({ t: 'stop' }); } else { net.game = null; net.wire.send({ t: 'out' }); } } go(false); if (locked()) document.exitPointerLock(); for (const id of ['board', 'pause', 'hud']) $(id).hidden = true; $('lobby').hidden = false; setup(false); room(); }
+function enter() { waiting = null; for (const id of ['lobby', 'board', 'pause', 'binds']) $(id).hidden = true; $('hud').hidden = false; $('feed').replaceChildren(); $('pops').replaceChildren(); dock(); { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = binds.first('info'); d.append('Hold ', b, ' to read your abilities'); $('feed').append(d); setTimeout(() => d.remove(), 9000); } say('Capture the zones', 2); $('ptitle').textContent = net ? 'Settings' : 'Paused'; $('swap').textContent = net ? net.kind === 'host' ? 'End match for everyone' : 'Leave match' : 'Change class'; look.yaw = me.aim; look.pitch = -0.1; go(true); void capture(); (document.activeElement as HTMLElement | null)?.blur(); }
+function lobby() { if (net?.game) { if (net.kind === 'host') { net.game = null; tell({ t: 'stop' }); } else { net.game = null; net.wire.send({ t: 'out' }); } } go(false); if (locked()) document.exitPointerLock(); waiting = null; for (const id of ['board', 'pause', 'hud', 'binds']) $(id).hidden = true; $('lobby').hidden = false; setup(false); room(); }
 const say = (s: string, t = 1.1) => { $('msg').textContent = s; msgT = t; };
 function board(title: string, end: boolean) { $('result').textContent = title; $('after').hidden = !end; $('rows').replaceChildren(...match!.units.filter(u => !u.out).sort((a, b) => a.team - b.team || b.k - a.k).map(u => { const r = document.createElement('tr'); if (u === me) r.className = 'me'; [u.name, CLASSES[u.cls].name, u.k, u.d].forEach((v, i) => { const d = document.createElement('td'); d.textContent = String(v); if (!i) d.className = 't' + u.team; r.append(d); }); return r; })); $('board').hidden = false; }
+
+// ---- Key bindings. Click a slot, then press the key or mouse button for it.
+let waiting: { a: binds.Action; i: 0 | 1 } | null = null, behind = 'lobby', swallow = false; const slots: { a: binds.Action; i: 0 | 1; b: HTMLButtonElement }[] = [];
+/** Show the current keys everywhere they are named. */
+function relabel() {
+  document.querySelectorAll<HTMLElement>('[data-k]').forEach(e => text(e, binds.first(e.dataset.k as binds.Action))); document.querySelectorAll<HTMLElement>('[data-ks]').forEach(e => text(e, e.dataset.ks === 'moves' ? binds.moves() : binds.all(e.dataset.ks as binds.Action)));
+  for (const { a, i, b } of slots) { const w = waiting?.a === a && waiting.i === i, k = binds.label(binds.bound[a][i]); text(b, w ? 'Press a key' : k || '+'); b.classList.toggle('wait', w); b.classList.toggle('none', !binds.bound[a][0] && !binds.bound[a][1]); b.setAttribute('aria-label', `${binds.ACTIONS[a][0]}, ${i ? 'second' : 'first'} key: ${w ? 'press a key' : k || 'empty'}`); }
+}
+function wait(w: typeof waiting) { waiting = w; relabel(); }
+const HELP = 'Click a slot, then press a key or mouse button. Esc cancels, and Delete empties the slot.', told = (s = HELP) => text($('bindmsg'), s);
+function rebind(code: string) {
+  const { a, i } = waiting!; waiting = null; const name = (x: binds.Action) => binds.ACTIONS[x][0], empty = code === 'Delete' || code === 'Backspace'; if (code === 'Escape') told(); else if (!empty && !binds.allowed(code)) told('That key belongs to your computer. Pick another one.');
+  else { const other = binds.bind(a, i, empty ? '' : code), bare = [a, ...(other ? [other] : [])].filter(x => !binds.bound[x][0] && !binds.bound[x][1]); told(bare.length ? `${bare.map(name).join(' and ')} has no key now.` : other ? `${name(a)} is on ${binds.label(binds.same(code))}. ${name(other)} moved to ${binds.all(other)}.` : HELP); if (document.fullscreenElement) void grab().catch(() => {}); }
+  relabel();
+}
+// These run before everything else, so the key being chosen does nothing besides.
+addEventListener('keydown', e => { if (!waiting) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) { rebind(e.code); swallow = true; } }, true);
+addEventListener('keyup', e => { if (swallow) { swallow = false; e.preventDefault(); } }, true);
+addEventListener('mousedown', e => { swallow = false; if (!waiting) return; e.preventDefault(); e.stopImmediatePropagation(); rebind('M' + e.button); swallow = e.button === 0; }, true);
+addEventListener('click', e => { if (swallow && e.detail) { swallow = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+function bindings(from: string) { behind = from; $(from).hidden = true; $('binds').hidden = false; told(); wait(null); $('bindback').focus(); }
+function shut() { waiting = null; $('binds').hidden = true; if (behind === 'lobby' || !match?.over) $(behind).hidden = false; $(behind).querySelector<HTMLElement>('.tobinds')?.focus(); }
+binds.load(); $('bindlist').append(...binds.NAMES_OF.map(a => { const r = document.createElement('div'), t = document.createElement('span'); t.textContent = binds.ACTIONS[a][0]; r.append(t, ...([0, 1] as const).map(i => { const b = document.createElement('button'); b.type = 'button'; b.dataset.slot = a + i; b.onclick = () => { told(); wait({ a, i }); }; slots.push({ a, i, b }); return b; })); return r; }));
+for (const id of ['lobby', 'pause']) $(id).querySelector<HTMLElement>('.tobinds')!.onclick = () => bindings(id); $('bindback').onclick = shut; $('bindreset').onclick = () => { binds.reset(); told('Every key is back to how it started.'); relabel(); };
 
 // ---- HUD
 interface KeyBox { el: HTMLElement; shade: HTMLElement; num: HTMLElement; get: () => [left: number, total: number, ok: boolean] } let boxes: KeyBox[] = [];
 function dock() {
-  const k = CLASSES[me.cls].kit, slot = (s: 'q' | 'e' | 'r') => () => [me.cd[s], k[s].cd, me.res >= k[s].cost && me.lock <= 0] as [number, number, boolean], defs: [string, string, string, KeyBox['get']][] = [['V', k.q.name, k.q.text, slot('q')], ['E', k.e.name, k.e.text, slot('e')], ['R', k.r.name, k.r.text, slot('r')], ['C', k.c.name, k.c.text, () => [0, 1, me.ult >= 100]], ['F', 'Shield', '', () => [me.broken, PARRY.stun, !me.air]], ['Shift', 'Dash', '', () => [me.cd.dash, FLOW.dashCd, me.root <= 0]]];
-  boxes = defs.map(([key, name, , get]) => { const el = document.createElement('div'), b = document.createElement('b'), t = document.createElement('span'), shade = document.createElement('em'), num = document.createElement('s'); el.className = 'key'; b.textContent = key; t.textContent = name; el.append(b, t, shade, num); return { el, shade, num, get }; }); $('keys').replaceChildren(...boxes.map(b => b.el));
+  const k = CLASSES[me.cls].kit, slot = (s: 'q' | 'e' | 'r') => () => [me.cd[s], k[s].cd, me.res >= k[s].cost && me.lock <= 0] as [number, number, boolean], defs: ['q' | 'e' | 'r' | 'c' | 'parry' | 'dash', string, string, KeyBox['get']][] = [['q', k.q.name, k.q.text, slot('q')], ['e', k.e.name, k.e.text, slot('e')], ['r', k.r.name, k.r.text, slot('r')], ['c', k.c.name, k.c.text, () => [0, 1, me.ult >= 100]], ['parry', 'Shield', 'Hold to block melee and turn bullets back. What it soaks up heals you, but it breaks when its charge runs out.', () => [me.broken, PARRY.stun, true]], ['dash', 'Dash', 'A short burst of speed, on the ground or in the air. Tap it just as you jump to wavedash.', () => [me.cd.dash, FLOW.dashCd, me.root <= 0]]];
+  boxes = defs.map(([key, name, , get]) => { const el = document.createElement('div'), b = document.createElement('b'), shade = document.createElement('em'), num = document.createElement('s'); el.className = 'key'; el.setAttribute('role', 'img'); el.setAttribute('aria-label', name); b.dataset.k = key; b.textContent = binds.first(key); el.append(icon(me.cls, key), b, shade, num); return { el, shade, num, get }; });
+  $('info').replaceChildren(...defs.map(([key, name, about]) => { const r = document.createElement('div'), b = document.createElement('b'), d = document.createElement('p'), n = document.createElement('strong'), c = document.createElement('small'), a = key === 'q' || key === 'e' || key === 'r' ? k[key] : null; b.dataset.k = key; b.textContent = binds.first(key); n.textContent = name; c.textContent = key === 'c' ? 'Ultimate: needs a full charge' : key === 'dash' ? `${FLOW.dashCd} s cooldown, ${AIRDASH.cd} s in the air` : a ? [a.cost ? `${a.cost} ${CLASSES[me.cls].resource.toLowerCase()}` : '', `${a.cd} s cooldown`, a.cast ? `${a.cast} s to cast` : ''].filter(Boolean).join(', ') : ''; d.append(n, ' ', c, document.createElement('br'), about.replace('Ultimate. ', '')); r.append(b, icon(me.cls, key), d); return r; })); $('keys').replaceChildren(...boxes.map(b => b.el));
 }
 const q1 = (s: string) => document.querySelector<HTMLElement>(s)!, sx = (s: string, v: number) => { q1(s).style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; }, text = (e: HTMLElement, s: string) => { if (e.textContent !== s) e.textContent = s; };
 /** One bar for everything that keeps you alive: health, then shield, then the parry charge as a gold overshield. They sit end to end, so its length is how much you can take. */
@@ -88,7 +118,7 @@ function quiet(f: () => void) { const saved = { ...sfx }; for (const k of Object
 
 function cards() {
   $('classes').replaceChildren(...ALL.map(c => { const d = CLASSES[c], b = document.createElement('button'), cv = document.createElement('canvas'), n = document.createElement('strong'), r = document.createElement('span'), ul = document.createElement('ul'); b.type = 'button'; b.className = 'cls'; b.dataset.c = c; b.setAttribute('aria-pressed', String(c === pick)); cv.width = 660; cv.height = 400; view.portrait(cv, c); n.textContent = d.name; r.textContent = `${d.role}. ${d.gun.name}, ${d.resource.toLowerCase()}.`;
-    for (const [s, k] of [['q', 'V'], ['e', 'E'], ['r', 'R'], ['c', 'C']] as [Slot, string][]) { const li = document.createElement('li'), t = document.createElement('b'); t.textContent = `${k} ${d.kit[s].name}: `; li.append(t, d.kit[s].text.replace('Ultimate. ', '')); ul.append(li); } b.append(cv, n, r, ul); b.onclick = () => { pick = c; change(); document.querySelectorAll<HTMLElement>('.cls').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.c === c))); }; return b; }));
+    for (const s of ['q', 'e', 'r', 'c'] as Slot[]) { const li = document.createElement('li'), t = document.createElement('b'), k = document.createElement('b'); k.dataset.k = s; k.textContent = binds.first(s); t.append(k, ` ${d.kit[s].name}: `); li.append(t, d.kit[s].text.replace('Ultimate. ', '')); ul.append(li); } b.append(cv, n, r, ul); b.onclick = () => { pick = c; change(); document.querySelectorAll<HTMLElement>('.cls').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.c === c))); }; return b; }));
 }
 let last = 0, acc = 0, prev: { x: number; y: number; z: number }[] = [];
 function frame(now: number) {
@@ -176,7 +206,7 @@ function online() {
 }
 async function boot() {
   await Promise.all(['500 17px "Alegreya Sans"', '700 17px "Alegreya Sans"', '800 17px "Alegreya Sans"', '800 17px "Alegreya Sans SC"'].map(f => document.fonts.load(f).catch(() => null))); await new Promise(r => setTimeout(r, 30));
-  view = new View($<HTMLCanvasElement>('view'), $<HTMLCanvasElement>('over')); view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; cards(); setup(false);
+  view = new View($<HTMLCanvasElement>('view'), $<HTMLCanvasElement>('over')); view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; cards(); relabel(); setup(false);
   const p = $<HTMLButtonElement>('play'); p.disabled = false; p.onclick = $('again').onclick = begin; $('swap').onclick = $('back').onclick = lobby; $('resume').onclick = resume; $('mute').onclick = () => { muted = !muted; setMuted(muted); $('mute').textContent = muted ? 'Sound off' : 'Sound on'; }; if (matchMedia('(pointer: coarse) and (hover: none)').matches) $('lead').textContent = 'This prototype needs a mouse and keyboard. You can watch the bots play behind this panel.';
   for (const b of document.querySelectorAll<HTMLButtonElement>('.full')) { b.hidden = !document.fullscreenEnabled; b.onclick = () => void full(); } document.addEventListener('fullscreenchange', () => document.querySelectorAll('.full').forEach(b => { b.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; })); const sp = $<HTMLInputElement>('speed'); sp.value = String(speed); sp.oninput = () => { speed = +sp.value; store.set('speed', speed); }; const vols = [...document.querySelectorAll<HTMLInputElement>('.vol')], setVol = (v: number) => { setVolume(v); vols.forEach(o => { o.value = String(v); }); }; /* stored as 1 to 2, since the store treats 0 as missing */ setVol(store.get('volume', 2) - 1); for (const o of vols) { o.oninput = () => { unlock(); if (muted) $('mute').click(); setVol(+o.value); store.set('volume', 1 + +o.value); }; o.onchange = () => sfx.sample(); } const ef = $('effect'), show = () => { ef.textContent = view.paint ? 'Brush effect on' : 'Brush effect off'; }; view.paint = store.get('paint', 1) === 1; ef.onclick = () => { view.paint = !view.paint; store.set('paint', view.paint ? 1 : 2); show(); }; show();
   online(); requestAnimationFrame(frame); Object.assign(window, { game: () => ({ match, me, view, look }) });

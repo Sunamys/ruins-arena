@@ -91,6 +91,7 @@ export const sfx = {
   zone(us: boolean) { (us ? [392, 523, 659] : [392, 330, 262]).forEach((f, i) => tone(f, f, 0.18, 0.25, 'triangle', i * 0.1)); }, deny() { tone(190, 150, 0.09, 0.2, 'square'); }, broke() { tone(620, 160, 0.2, 0.3, 'sawtooth'); },
   sweep(v: number) { rush(1100, 0.42, 0.7 * v, 0.12); tone(120, 45, 0.3, 0.5 * v); },
   mantle(v: number) { rush(1000, 0.26, 0.4 * v, 0.08); tone(110, 70, 0.12, 0.35 * v); }, wave(v: number) { rush(900, 0.4, 0.45 * v, 0.02); }, kick(v: number) { tone(150, 60, 0.1, 0.45 * v); rush(1300, 0.16, 0.4 * v); },
+  airdash(v: number) { rush(1700, 0.22, 0.4 * v, 0.03); },
   jump(again: boolean, v: number) { rush(again ? 1500 : 700, again ? 0.2 : 0.14, 0.3 * v, 0.03); if (again) tone(240, 420, 0.12, 0.1 * v); }, land(hard: number, v: number) { tone(95, 38, 0.13, (0.25 + hard * 0.4) * v); rush(500, 0.12, 0.35 * hard * v); },
   shatter(v: number) { tone(150, 34, 0.7, 0.9 * v); rush(5200, 0.4, 0.9 * v); [2300, 1720, 1380, 960, 640].forEach((f, i) => tone(f, f * 0.55, 0.32, 0.17 * v, 'triangle', i * 0.055)); },
   /** A rumble that climbs, higher with each level. */
