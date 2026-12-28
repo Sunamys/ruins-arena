@@ -3,7 +3,7 @@ import '@fontsource/alegreya-sans/latin-700.css';
 import '@fontsource/alegreya-sans/latin-800.css';
 import '@fontsource/alegreya-sans-sc/latin-800.css';
 import './style.css';
-import { CLASSES, DT, FLOW, MATCH, Match, PARRY, idle, type Cls, type Input, type Slot, type Unit } from './sim';
+import { CLASSES, DT, FLOW, MATCH, Match, PARRY, POWER, idle, level, type Cls, type Input, type Slot, type Unit } from './sim';
 import { Brain } from './bots';
 import { View, type Look } from './view';
 import { setMuted, sfx, unlock } from './audio';
@@ -24,9 +24,13 @@ const down = (k: string) => { held.add(k); taps.add(k); }, on = (...k: string[])
 addEventListener('keydown', e => { if (e.code === 'Escape' && match && !match.over && !attract) { live ? stop() : resume(); return; } if (!live || e.metaKey) return; unlock(); if (e.code === 'Tab') { e.preventDefault(); board('Scores', false); } e.preventDefault(); if (!e.repeat) down(e.code); });
 addEventListener('keyup', e => { held.delete(e.code); if (e.code === 'Tab' && match && !match.over) $('board').hidden = true; });
 addEventListener('mousemove', e => { mouse.x = e.clientX; if (!live) return; const x = Math.max(-250, Math.min(250, e.movementX)), y = Math.max(-250, Math.min(250, e.movementY)); look.yaw += x * 0.0023 * speed; look.pitch = Math.max(-0.62, Math.min(0.38, look.pitch - y * 0.0019 * speed)); }); $('view').addEventListener('click', () => { if (live) { unlock(); void capture(); } }); addEventListener('mousedown', e => { if (live) { down('M' + e.button); e.preventDefault(); } }); addEventListener('mouseup', e => held.delete('M' + e.button)); addEventListener('contextmenu', e => { if (live) e.preventDefault(); }); addEventListener('blur', () => { held.clear(); if (live && !match?.over) stop(); });
+// Crouch is on Control, and no page can stop Ctrl+W from closing its tab. So: ask before closing mid-match, and in full screen take those keys over where the browser allows it.
+addEventListener('beforeunload', e => { if (live && !match?.over) e.preventDefault(); });
+const keys = (navigator as Navigator & { keyboard?: { lock?: (k: string[]) => Promise<void> } }).keyboard;
+async function full() { try { if (document.fullscreenElement) { await document.exitFullscreen(); return; } await document.documentElement.requestFullscreen(); await keys?.lock?.(['ControlLeft', 'ControlRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'KeyC', 'KeyV', 'KeyX', 'KeyT', 'KeyN', 'Tab', 'Space', 'ShiftLeft']); } catch { /* not allowed here: the window stays as it is */ } }
 function read(): Input {
-  const i = idle(), t = view.target(match!, me, look), f = +on('KeyW', 'ArrowUp') - +on('KeyS', 'ArrowDown'), d = +on('KeyD', 'ArrowRight') - +on('KeyA', 'ArrowLeft'), c = Math.cos(look.yaw), n = Math.sin(look.yaw); i.mx = c * f - n * d; i.my = n * f + c * d; i.aim = t.aim; i.tx = t.x; i.ty = t.y;
-  i.fire = on('M0'); i.melee = on('M2', 'KeyV'); i.parry = on('KeyF'); i.dash = on('ShiftLeft', 'ShiftRight'); i.crouch = on('Space'); i.reload = on('KeyX'); i.q = on('KeyQ'); i.e = on('KeyE'); i.r = on('KeyR'); i.c = on('KeyC'); taps.clear(); return i;
+  const i = idle(), t = view.target(match!, me, look), f = +on('KeyW', 'ArrowUp') - +on('KeyS', 'ArrowDown'), d = +on('KeyD', 'ArrowRight') - +on('KeyA', 'ArrowLeft'), c = Math.cos(look.yaw), n = Math.sin(look.yaw); i.mx = c * f - n * d; i.my = n * f + c * d; i.aim = t.aim; i.tx = t.x; i.ty = t.y; i.slope = t.slope;
+  i.fire = on('M0'); i.melee = on('M2', 'KeyV'); i.parry = on('KeyF'); i.dash = on('ShiftLeft', 'ShiftRight'); i.crouch = on('ControlLeft', 'ControlRight', 'KeyZ'); i.jump = on('Space'); i.reload = on('KeyX'); i.q = on('KeyQ'); i.e = on('KeyE'); i.r = on('KeyR'); i.c = on('KeyC'); taps.clear(); return i;
 }
 const go = (v: boolean) => { live = v; held.clear(); taps.clear(); document.body.classList.toggle('live', v); };
 function stop() { go(false); if (locked()) document.exitPointerLock(); $('board').hidden = true; $('pause').hidden = false; $('resume').focus(); } function resume() { $('pause').hidden = true; go(true); void capture(); (document.activeElement as HTMLElement | null)?.blur(); }
@@ -44,17 +48,18 @@ function board(title: string, end: boolean) { $('result').textContent = title; $
 // ---- HUD
 interface KeyBox { el: HTMLElement; shade: HTMLElement; num: HTMLElement; get: () => [left: number, total: number, ok: boolean] } let boxes: KeyBox[] = [];
 function dock() {
-  const k = CLASSES[me.cls].kit, slot = (s: 'q' | 'e' | 'r') => () => [me.cd[s], k[s].cd, me.res >= k[s].cost && me.lock <= 0] as [number, number, boolean], defs: [string, string, string, KeyBox['get']][] = [['Q', k.q.name, k.q.text, slot('q')], ['E', k.e.name, k.e.text, slot('e')], ['R', k.r.name, k.r.text, slot('r')], ['C', k.c.name, k.c.text, () => [0, 1, me.ult >= 100]], ['F', 'Parry', '', () => [me.cd.parry, PARRY.broken, true]], ['Shift', 'Dash', '', () => [me.cd.dash, FLOW.dashCd, me.root <= 0]]];
+  const k = CLASSES[me.cls].kit, slot = (s: 'q' | 'e' | 'r') => () => [me.cd[s], k[s].cd, me.res >= k[s].cost && me.lock <= 0] as [number, number, boolean], defs: [string, string, string, KeyBox['get']][] = [['Q', k.q.name, k.q.text, slot('q')], ['E', k.e.name, k.e.text, slot('e')], ['R', k.r.name, k.r.text, slot('r')], ['C', k.c.name, k.c.text, () => [0, 1, me.ult >= 100]], ['F', 'Shield', '', () => [me.broken, PARRY.stun, !me.air]], ['Shift', 'Dash', '', () => [me.cd.dash, FLOW.dashCd, me.root <= 0]]];
   boxes = defs.map(([key, name, , get]) => { const el = document.createElement('div'), b = document.createElement('b'), t = document.createElement('span'), shade = document.createElement('em'), num = document.createElement('s'); el.className = 'key'; b.textContent = key; t.textContent = name; el.append(b, t, shade, num); return { el, shade, num, get }; }); $('keys').replaceChildren(...boxes.map(b => b.el));
 }
 const q1 = (s: string) => document.querySelector<HTMLElement>(s)!, sx = (s: string, v: number) => { q1(s).style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; }, text = (e: HTMLElement, s: string) => { if (e.textContent !== s) e.textContent = s; };
 function hud(dt: number) {
   const m = match!, c = CLASSES[me.cls], left = Math.max(0, MATCH - m.time); text($('s0'), String(m.score[0])); text($('s1'), String(m.score[1])); text($('clock'), `${left / 60 | 0}:${String(left % 60 | 0).padStart(2, '0')}`); m.zones.forEach((z, i) => { ($('zones').children[i] as HTMLElement).className = z.owner < 0 ? '' : 't' + z.owner; });
   sx('.sh i', me.sh / 100); sx('.hp i', me.hp / c.hp); sx('.rs i', me.res / 100); text(q1('.hp span'), `${Math.ceil(me.hp)} health`); text(q1('.rs span'), `${Math.floor(me.res)} ${c.resource.toLowerCase()}`);
-  boxes.forEach((b, i) => { const [l, t, ok] = b.get(), ult = i === 3; b.shade.style.transform = `scaleY(${ult ? 1 - me.ult / 100 : i === 4 && me.cd.parry < 0.5 ? 1 - me.stam : Math.min(1, l / t)})`; text(b.num, i === 4 && l < 0.5 ? '' : ult ? (me.ult < 100 ? `${Math.floor(me.ult)}%` : '') : l > 0 ? (l < 1 ? l.toFixed(1) : String(Math.ceil(l))) : ''); b.el.classList.toggle('no', !ok && l <= 0 && !ult); b.el.classList.toggle('up', ult && ok); });
+  boxes.forEach((b, i) => { const [l, t, ok] = b.get(), ult = i === 3; b.shade.style.transform = `scaleY(${ult ? 1 - me.ult / 100 : i === 4 ? 1 - me.stam : Math.min(1, l / t)})`; text(b.num, i === 4 ? me.stam < 0.995 ? `${Math.ceil(me.stam * 100)}%` : '' : ult ? (me.ult < 100 ? `${Math.floor(me.ult)}%` : '') : l > 0 ? (l < 1 ? l.toFixed(1) : String(Math.ceil(l))) : ''); b.el.classList.toggle('no', !ok && l <= 0 && !ult); b.el.classList.toggle('up', ult && ok); if (i === 4) b.el.classList.toggle('low', me.stam < 0.3); });
+  const n = level(me); $('pow').hidden = !n; if (n) { sx('#pow i', me.pow / POWER.time); text(q1('#pow span'), `Power ${n}: ${Math.round(n * POWER.dmg * 100)}% more damage`); }
   text(q1('#ammo b'), me.reload > 0 ? '…' : String(me.ammo)); text(q1('#ammo span'), me.reload > 0 ? 'reloading' : `of ${c.gun.mag}`);
   $('cast').hidden = !me.cast; if (me.cast) { sx('#cast i', me.cast.t / me.cast.dur); text(q1('#cast span'), c.kit[me.cast.slot].name); }
-  if (!me.alive) say(`Back in ${Math.max(1, Math.ceil(me.respawn))}`, 0.1); else if (me.stun > 0) say('Stunned', 0.1); else if (me.hex > 0) say('Hexed', 0.1); else if ((msgT -= dt) <= 0) text($('msg'), '');
+  if (!me.alive) say(`Back in ${Math.max(1, Math.ceil(me.respawn))}`, 0.1); else if (me.broken > 0) say('Shield broken', 0.1); else if (me.stun > 0) say('Stunned', 0.1); else if (me.hex > 0) say('Hexed', 0.1); else if ((msgT -= dt) <= 0) text($('msg'), '');
 }
 function events(m: Match) {
   for (const e of m.events) {
@@ -72,10 +77,10 @@ function cards() {
   $('classes').replaceChildren(...ALL.map(c => { const d = CLASSES[c], b = document.createElement('button'), cv = document.createElement('canvas'), n = document.createElement('strong'), r = document.createElement('span'), ul = document.createElement('ul'); b.type = 'button'; b.className = 'cls'; b.dataset.c = c; b.setAttribute('aria-pressed', String(c === pick)); cv.width = 660; cv.height = 400; view.portrait(cv, c); n.textContent = d.name; r.textContent = `${d.role}. ${d.gun.name}, ${d.resource.toLowerCase()}.`;
     for (const [s, k] of [['q', 'Q'], ['e', 'E'], ['r', 'R'], ['c', 'C']] as [Slot, string][]) { const li = document.createElement('li'), t = document.createElement('b'); t.textContent = `${k} ${d.kit[s].name}: `; li.append(t, d.kit[s].text.replace('Ultimate. ', '')); ul.append(li); } b.append(cv, n, r, ul); b.onclick = () => { pick = c; document.querySelectorAll<HTMLElement>('.cls').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.c === c))); }; return b; }));
 }
-let last = 0, acc = 0, prev: { x: number; y: number }[] = [];
+let last = 0, acc = 0, prev: { x: number; y: number; z: number }[] = [];
 function frame(now: number) {
   requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; const m = match!;
-  if (live || attract) { acc += dt; while (acc >= DT) { acc -= DT; prev = m.units.map(u => ({ x: u.x, y: u.y })); m.step(m.units.map((u, i) => brains[i] ? brains[i]!.decide(m, u) : read())); events(m); if (attract && m.over) { setup(false); return; } if (!live && !attract) break; } }
+  if (live || attract) { acc += dt; while (acc >= DT) { acc -= DT; prev = m.units.map(u => ({ x: u.x, y: u.y, z: u.z })); m.step(m.units.map((u, i) => brains[i] ? brains[i]!.decide(m, u) : read())); events(m); if (attract && m.over) { setup(false); return; } if (!live && !attract) break; } }
   if (attract) { look.yaw += Math.atan2(Math.sin(me.aim - look.yaw), Math.cos(me.aim - look.yaw)) * (1 - Math.exp(-2 * dt)); look.pitch = -0.16; } else if (live) edges(dt);
   view.draw(m, me, look, live || attract ? dt : 0, acc / DT, prev, attract); if (!attract) hud(dt);
 }
@@ -83,7 +88,7 @@ async function boot() {
   await Promise.all(['500 17px "Alegreya Sans"', '700 17px "Alegreya Sans"', '800 17px "Alegreya Sans"', '800 17px "Alegreya Sans SC"'].map(f => document.fonts.load(f).catch(() => null))); await new Promise(r => setTimeout(r, 30));
   view = new View($<HTMLCanvasElement>('view'), $<HTMLCanvasElement>('over')); view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; cards(); setup(false);
   const p = $<HTMLButtonElement>('play'); p.disabled = false; p.onclick = $('again').onclick = begin; $('swap').onclick = $('back').onclick = lobby; $('resume').onclick = resume; $('mute').onclick = () => { muted = !muted; setMuted(muted); $('mute').textContent = muted ? 'Sound off' : 'Sound on'; }; if (matchMedia('(pointer: coarse) and (hover: none)').matches) $('lead').textContent = 'This prototype needs a mouse and keyboard. You can watch the bots play behind this panel.';
-  const sp = $<HTMLInputElement>('speed'); sp.value = String(speed); sp.oninput = () => { speed = +sp.value; store.set('speed', speed); }; const ef = $('effect'), show = () => { ef.textContent = view.paint ? 'Brush effect on' : 'Brush effect off'; }; view.paint = store.get('paint', 1) === 1; ef.onclick = () => { view.paint = !view.paint; store.set('paint', view.paint ? 1 : 2); show(); }; show();
+  for (const b of document.querySelectorAll<HTMLButtonElement>('.full')) { b.hidden = !document.fullscreenEnabled; b.onclick = () => void full(); } document.addEventListener('fullscreenchange', () => document.querySelectorAll('.full').forEach(b => { b.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; })); const sp = $<HTMLInputElement>('speed'); sp.value = String(speed); sp.oninput = () => { speed = +sp.value; store.set('speed', speed); }; const ef = $('effect'), show = () => { ef.textContent = view.paint ? 'Brush effect on' : 'Brush effect off'; }; view.paint = store.get('paint', 1) === 1; ef.onclick = () => { view.paint = !view.paint; store.set('paint', view.paint ? 1 : 2); show(); }; show();
   requestAnimationFrame(frame); Object.assign(window, { game: () => ({ match, me, view, look }) });
 }
 boot().catch(e => { console.error(e); $('lead').textContent = 'The arena could not start in this browser. Try a recent version of Chrome, Edge, Firefox or Safari.'; });

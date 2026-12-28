@@ -2,8 +2,8 @@
 // A server can run this file unchanged for online play.
 export type Cls = 'warden' | 'stalker' | 'weaver';
 export type Slot = 'q' | 'e' | 'r' | 'c';
-export interface Input { mx: number; my: number; aim: number; tx: number; ty: number; fire: boolean; melee: boolean; parry: boolean; dash: boolean; crouch: boolean; reload: boolean; q: boolean; e: boolean; r: boolean; c: boolean }
-export const idle = (): Input => ({ mx: 0, my: 0, aim: 0, tx: 0, ty: 0, fire: false, melee: false, parry: false, dash: false, crouch: false, reload: false, q: false, e: false, r: false, c: false });
+export interface Input { mx: number; my: number; aim: number; tx: number; ty: number; fire: boolean; melee: boolean; parry: boolean; dash: boolean; crouch: boolean; jump: boolean; slope: number; reload: boolean; q: boolean; e: boolean; r: boolean; c: boolean }
+export const idle = (): Input => ({ mx: 0, my: 0, aim: 0, tx: 0, ty: 0, fire: false, melee: false, parry: false, dash: false, crouch: false, jump: false, slope: 0, reload: false, q: false, e: false, r: false, c: false });
 
 export const W = 2400, H = 1500, DT = 1 / 60, R = 24, LIMIT = 40, MATCH = 360;
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -25,23 +25,38 @@ export const CLASSES: Record<Cls, ClassDef> = {
     gun: { name: 'Repeater', dmg: 9.5, n: 1, cd: 0.115, range: 620, speed: 1350, spread: 0.055, mag: 32, reload: 1.8 },
     kit: { q: { name: 'Rime bolt', text: 'Heavy bolt that slows by half.', cost: 18, cd: 2.5, cast: 1.1 }, e: { name: 'Mend', text: 'Heal the ally nearest your cursor, or yourself.', cost: 26, cd: 3, cast: 1.4 }, r: { name: 'Hex', text: 'Disable an enemy for 3 seconds. Any damage breaks it.', cost: 24, cd: 15, cast: 1.2 }, c: { name: 'Tempest', text: 'Ultimate. Call a storm that burns and slows an area.', cost: 0, cd: 0, cast: 0.9 } } },
 };
-export const MELEE = { light: { wind: 0.17, rec: 0.3, dmg: 42, reach: 62, arc: 0.9, lunge: 105, speed: 900 }, heavy: { wind: 0.5, rec: 0.55, dmg: 95, reach: 70, arc: 0.75, lunge: 205, speed: 980 }, assist: 0.55, stop: 52, hold: 0.2, parryStun: 1.9 };
+export const MELEE = { light: { wind: 0.17, rec: 0.3, dmg: 42, reach: 62, arc: 0.9, lunge: 105, speed: 900 }, heavy: { wind: 0.5, rec: 0.55, dmg: 95, reach: 70, arc: 0.75, lunge: 205, speed: 980 }, assist: 0.55, stop: 52, hold: 0.2 };
 export const REACH = { time: 5, mult: 1.7 };
 /** How far a melee swing lands right now, with every bonus counted. */
 export const meleeLunge = (u: Unit, kind: 'light' | 'heavy') => MELEE[kind].lunge * (u.reach > 0 ? REACH.mult : 1);
-export const meleeReach = (u: Unit, kind: 'light' | 'heavy') => MELEE[kind].reach * (u.reach > 0 ? REACH.mult : 1) + (u.ultT > 0 ? 55 : 0);
+export const meleeReach = (u: Unit, kind: 'light' | 'heavy') => MELEE[kind].reach * (u.reach > 0 ? REACH.mult : 1) * bulk(u) + (u.ultT > 0 ? 55 : 0);
 /** Crouch halves speed and steadies aim. Crouching out of a dash above `from` slides: it keeps the speed, sheds `drag` a second, steers a little, and ends below `to`. */
 export const SLIDE = { from: 480, to: 230, drag: 750, steer: 1.7, walk: 0.5, late: 0.7 };
 /** How wide shots spread right now: worse on the move, tighter when low. */
 export const bloom = (u: Unit) => (1 + Math.hypot(u.vx, u.vy) / 380 * (u.slide > 0 ? 0.35 : 1)) * (u.low ? 0.75 : 1);
-/** Held parry: `time` seconds of stamina and a full circle that turns bullets and covers teammates within `cover` of the swing's path. `weak` is the half-angle of the weak spot in the back, which only counts for melee aimed at the parrier. */
-export const PARRY = { time: 3, min: 0.16, refill: 3.4, weak: 40 * Math.PI / 180, cover: 58, broken: 4, again: 0.4, perDmg: 0.0022, perMelee: 0.12, gap: 58, bounce: 0.2, brake: 4500 };
+/** Jumping, after Smash Bros. Melee: a short squat, then a short hop if the key is already up or a full hop if it is held. One more jump in the air. Crouch while falling to drop fast. */
+export const JUMP = { squat: 0.067, full: 560, short: 350, again: 500, gravity: 1500, fall: 620, fast: 950, drift: 850 };
+/** Tops of the ruins can be stood on. The outer wall cannot be crossed. */
+export const TOP = 150, LEDGE = 26;
+/** Landing a melee parry powers the parrier up: one level for each different person parried while it lasts. */
+export const POWER = { time: 8, max: 3, dmg: 0.15, speed: 0.06, size: 0.07 };
+export const level = (u: Unit) => u.pow > 0 ? u.powWho.length : 0;
+export const bulk = (u: Unit) => 1 + POWER.size * level(u);
+/** How tall a fighter stands right now, which is what bullets have to meet. */
+export const tall = (u: Unit) => (u.slide > 0 ? 50 : u.low ? 68 : 100) * bulk(u);
+/** The shield shrinks as its charge runs down, and covers less for teammates. */
+export const guard = (u: Unit) => 0.6 + 0.4 * u.stam;
+export const muzzle = (u: Unit) => u.z + (u.slide > 0 ? 32 : u.low ? 42 : 57) * bulk(u);
+/** Held parry, run like a Melee shield: a charge that drains while up (`time` seconds), drops with each hit, and refills once lowered. Losing all of it breaks the shield: `stun` seconds helpless, taking `hurt` times the damage.
+ *  It is a full circle that turns bullets and covers teammates within `cover` of a swing's path. `weak` is the half-angle of the weak spot in the back, which only counts for melee aimed at the parrier. */
+export const PARRY = { time: 3.5, min: 0.16, refill: 7, wait: 0.5, back: 0.5, stun: 3, hurt: 1.5, pop: 430, weak: 40 * Math.PI / 180, cover: 58, again: 0.12, perDmg: 0.0024, light: 0.14, heavy: 0.3, bounce: 0.2, brake: 4500 };
 /** Momentum: builds while running, fills at once on a dash, and lengthens the next dash. */
 export const FLOW = { build: 1.7, fade: 1.1, speed: 0.32, dash: 640, dashFlow: 300, dashCd: 4 };
 const SHIELD = 100, GCD = 0.7;
 
 export interface Unit {
   id: number; team: 0 | 1; cls: Cls; bot: boolean; name: string; x: number; y: number; vx: number; vy: number; aim: number;
+  z: number; vz: number; air: boolean; jumps: number; squat: number; land: number; fast: boolean; tilt: number; broken: number; pow: number; powWho: number[];
   hp: number; sh: number; res: number; ult: number; calm: number; alive: boolean; respawn: number; safe: number;
   cd: Record<'q' | 'e' | 'r' | 'dash' | 'parry', number>; gcd: number; lock: number;
   cast: { slot: Slot; t: number; dur: number; tx: number; ty: number } | null;
@@ -49,24 +64,29 @@ export interface Unit {
   parry: number; pOn: boolean; pT: number; stam: number; flow: number; low: boolean; slide: number; stun: number; root: number; slow: number; hex: number; stealth: number; reach: number; ultT: number; rush: number; rushDir: number; dashT: number;
   venom: number; venomBy: number; drN: number; drT: number; ammo: number; reload: number; fireCd: number; k: number; d: number; prev: Input;
 }
-export interface Shot { x: number; y: number; vx: number; vy: number; left: number; dmg: number; team: 0 | 1; by: number; kind: 'gun' | 'rime' | 'venom' | 'star'; hit: number[] }
+export interface Shot { x: number; y: number; z: number; sl: number; vx: number; vy: number; left: number; dmg: number; team: 0 | 1; by: number; kind: 'gun' | 'rime' | 'venom' | 'star'; hit: number[] }
 export interface Field { kind: 'trap' | 'tempest'; x: number; y: number; r: number; t: number; team: 0 | 1; by: number; arm: number }
 export interface Zone { owner: -1 | 0 | 1; prog: number } // prog runs from -1 (team 0) to 1 (team 1)
-export type Ev = { type: 'shot'; id: number; x: number; y: number; aim: number } | { type: 'dmg'; id: number; by: number; n: number; x: number; y: number; melee: boolean } | { type: 'heal'; id: number; n: number } | { type: 'kill'; id: number; by: number } | { type: 'swing'; id: number; heavy: boolean } | { type: 'parried'; id: number; by: number; saved: number; x: number; y: number } | { type: 'deflect'; id: number; x: number; y: number } | { type: 'broken'; id: number } | { type: 'slide'; id: number } | { type: 'cc'; id: number; kind: string } | { type: 'interrupt'; id: number } | { type: 'cast'; id: number; slot: Slot } | { type: 'slam'; x: number; y: number; r: number } | { type: 'zone'; i: number; team: 0 | 1 } | { type: 'deny'; id: number; why: string } | { type: 'spawn'; id: number } | { type: 'over' };
+export type Ev = { type: 'shot'; id: number; x: number; y: number; aim: number } | { type: 'dmg'; id: number; by: number; n: number; x: number; y: number; melee: boolean } | { type: 'heal'; id: number; n: number } | { type: 'kill'; id: number; by: number } | { type: 'swing'; id: number; heavy: boolean } | { type: 'parried'; id: number; by: number; saved: number; x: number; y: number } | { type: 'deflect'; id: number; x: number; y: number } | { type: 'broken'; id: number } | { type: 'power'; id: number; level: number } | { type: 'jump'; id: number; again: boolean } | { type: 'land'; id: number; v: number } | { type: 'slide'; id: number } | { type: 'cc'; id: number; kind: string } | { type: 'interrupt'; id: number } | { type: 'cast'; id: number; slot: Slot } | { type: 'slam'; x: number; y: number; z: number; r: number } | { type: 'zone'; i: number; team: 0 | 1 } | { type: 'deny'; id: number; why: string } | { type: 'spawn'; id: number } | { type: 'over' };
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 export const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
-/** First distance along a ray that meets a wall, or `max`. */
-export function ray(x: number, y: number, dx: number, dy: number, max: number, pad = 0): number {
+const INNER = WALLS.length - 4; // the last four walls are the edge of the arena
+/** First distance along a ray that meets a wall, or `max`. `z` is the height it starts from and `sl` how much it climbs per unit. */
+export function ray(x: number, y: number, dx: number, dy: number, max: number, pad = 0, z = 0, sl = 0): number {
   let best = max;
-  for (const w of WALLS) { const x0 = w.x - pad, x1 = w.x + w.w + pad, y0 = w.y - pad, y1 = w.y + w.h + pad; let a = 0, b = best, ok = true;
+  for (const [n, w] of WALLS.entries()) { const x0 = w.x - pad, x1 = w.x + w.w + pad, y0 = w.y - pad, y1 = w.y + w.h + pad; let a = 0, b = best, ok = true;
     for (const [p, d, lo, hi] of [[x, dx, x0, x1], [y, dy, y0, y1]] as const) { if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) ok = false; } else { const t1 = (lo - p) / d, t2 = (hi - p) / d; a = Math.max(a, Math.min(t1, t2)); b = Math.min(b, Math.max(t1, t2)); } }
-    if (ok && a <= b) best = Math.min(best, a); }
+    if (!ok || a > b) continue; if (n >= INNER || z + sl * a < TOP) best = Math.min(best, a); else if (sl < 0 && (TOP - z) / sl <= b) best = Math.min(best, (TOP - z) / sl); }
   return best;
 }
 /** True when `from` stands in the weak spot behind a parrying unit. */
 export const weakSide = (o: Unit, from: { x: number; y: number }) => Math.abs(turn(o.aim, Math.atan2(from.y - o.y, from.x - o.x))) > Math.PI - PARRY.weak;
-export function sees(a: { x: number; y: number }, b: { x: number; y: number }) { const d = dist(a, b); return d < 1 || ray(a.x, a.y, (b.x - a.x) / d, (b.y - a.y) / d, d) >= d - 0.01; }
+export function sees(a: { x: number; y: number; z?: number }, b: { x: number; y: number; z?: number }) { const d = dist(a, b), z = (a.z ?? 0) + 70; return d < 1 || ray(a.x, a.y, (b.x - a.x) / d, (b.y - a.y) / d, d, 0, z, ((b.z ?? 0) + 60 - z) / d) >= d - 0.01; }
+/** Close enough in height for a swing or a charge to connect. */
+const level2 = (a: Unit, b: Unit) => Math.abs(a.z - b.z) < 62;
+/** Height of what is underfoot. Reaching the lip of a wall is enough to step onto it. */
+export function floorAt(x: number, y: number, z: number) { if (z >= TOP - LEDGE) for (let n = 0; n < INNER; n++) { const w = WALLS[n]!; if (x > w.x - 10 && x < w.x + w.w + 10 && y > w.y - 10 && y < w.y + w.h + 10) return TOP; } return 0; }
 
 export class Match {
   units: Unit[] = []; shots: Shot[] = []; fields: Field[] = []; zones: Zone[] = ZONES.map(() => ({ owner: -1, prog: 0 })); score: [number, number] = [0, 0]; time = 0; over = false; events: Ev[] = []; private seed: number;
@@ -77,8 +97,8 @@ export class Match {
     const u = { id: this.units.length, team, cls, bot, name, k: 0, d: 0, ult: 0 } as Unit; this.units.push(u); this.spawn(u); return u;
   }
   spawn(u: Unit) {
-    const c = CLASSES[u.cls], i = this.units.filter(o => o.team === u.team).indexOf(u), y = H / 2 + (i - 1) * 90;
-    Object.assign(u, { x: u.team ? W - 170 : 170, y, vx: 0, vy: 0, aim: u.team ? Math.PI : 0, hp: c.hp, sh: SHIELD, res: u.cls === 'warden' ? 30 : 100, calm: 9, alive: true, respawn: 0, safe: 1.5, cd: { q: 0, e: 0, r: 0, dash: 0, parry: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, parry: 0, pOn: false, pT: 0, stam: 1, flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, stealth: 0, reach: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, venom: 0, venomBy: -1, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
+    const c = CLASSES[u.cls], i = this.units.filter(o => o.team === u.team).indexOf(u), y = H / 2 + (i - 1) * 90 * (u.team ? -1 : 1); // the map is turned half way round for team 1, so its line-up is too
+    Object.assign(u, { x: u.team ? W - 170 : 170, y, vx: 0, vy: 0, aim: u.team ? Math.PI : 0, hp: c.hp, sh: SHIELD, res: u.cls === 'warden' ? 30 : 100, calm: 9, alive: true, respawn: 0, safe: 1.5, cd: { q: 0, e: 0, r: 0, dash: 0, parry: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, parry: 0, pOn: false, pT: 9, stam: 1, z: 0, vz: 0, air: false, jumps: 1, squat: 0, land: 0, fast: false, tilt: 0, broken: 0, pow: 0, powWho: [], flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, stealth: 0, reach: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, venom: 0, venomBy: -1, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
     this.events.push({ type: 'spawn', id: u.id });
   }
 
@@ -95,26 +115,26 @@ export class Match {
   private tick(u: Unit, i: Input) {
     const c = CLASSES[u.cls], down = (v: number) => Math.max(0, v - DT);
     for (const k of ['q', 'e', 'r', 'dash', 'parry'] as const) u.cd[k] = down(u.cd[k]);
-    for (const k of ['gcd', 'lock', 'stun', 'root', 'slow', 'hex', 'stealth', 'reach', 'ultT', 'fireCd', 'dashT', 'parry', 'safe'] as const) u[k] = down(u[k]);
-    if ((u.drT = down(u.drT)) === 0) u.drN = 0;
+    for (const k of ['gcd', 'lock', 'stun', 'root', 'slow', 'hex', 'stealth', 'reach', 'ultT', 'fireCd', 'dashT', 'parry', 'safe', 'broken', 'pow', 'land'] as const) u[k] = down(u[k]);
+    if ((u.drT = down(u.drT)) === 0) u.drN = 0; if (u.pow <= 0 && u.powWho.length) u.powWho = [];
     u.calm += DT; if (u.calm > 4.5) { u.sh = Math.min(SHIELD, u.sh + 42 * DT); if (u.calm > 8) u.hp = Math.min(c.hp, u.hp + 12 * DT); }
     u.res = Math.max(0, Math.min(100, u.res + (u.cls === 'warden' ? (u.calm > 5 ? -1.5 : 2) : u.cls === 'stalker' ? 12 : 4.5) * DT)); u.ult = Math.min(100, u.ult + 0.85 * DT);
     if (u.venom > 0) { const was = Math.floor(u.venom); u.venom = down(u.venom); if (Math.floor(u.venom) < was) { this.hurt(u, u.venomBy, 7, false, true); if (!u.alive) return; } }
     const free = this.free(u), edge = (k: keyof Input) => !!i[k] && !u.prev[k];
-    if (free) u.aim += turn(u.aim, i.aim) * (u.melee && u.melee.phase !== 'wind' ? 0.04 : u.cast ? 0.3 : 0.55);
+    if (free) u.tilt = Math.max(-1.5, Math.min(1.5, i.slope || 0)); if (free) u.aim += turn(u.aim, i.aim) * (u.melee && u.melee.phase !== 'wind' ? 0.04 : u.cast ? 0.3 : 0.55);
     if (!free) { u.pOn = false; u.parry = 0; u.flow = 0; u.cast = null; u.hold = 0; if (u.melee) u.melee = null; }
     if (free) this.act(u, i, edge);
-    this.move(u, i, free);
+    this.leap(u, i, free, edge); this.move(u, i, free); this.fall(u);
     if (u.melee) this.stepMelee(u);
   }
 
   private act(u: Unit, i: Input, edge: (k: keyof Input) => boolean) {
     const c = CLASSES[u.cls];
-    // Parry: held for as long as stamina lasts. Running dry leaves you without it for a while.
-    if (edge('parry') && !u.melee && !u.rush) { if (u.cd.parry > 0) this.deny(u, 'Parry not ready'); else { u.pOn = true; u.pT = 0; u.cast = null; u.hold = 0; } }
-    if (u.pOn) { u.pT += DT; u.stam -= DT / PARRY.time; if (u.stam <= 0) { u.stam = 0; u.pOn = false; u.parry = 0; u.cd.parry = PARRY.broken; this.events.push({ type: 'broken', id: u.id }); } else if (!i.parry && u.pT >= PARRY.min) { u.pOn = false; u.parry = 0; u.cd.parry = PARRY.again; } else { u.parry = 0.05; u.stealth = 0; } }
-    else u.stam = Math.min(1, u.stam + DT / PARRY.refill);
-    if (edge('dash') && !u.rush) { if (u.cd.dash > 0) this.deny(u, 'Dash not ready'); else if (u.root > 0) this.deny(u, 'Rooted'); else if (!u.melee) { const l = Math.hypot(i.mx, i.my), dx = l ? i.mx / l : Math.cos(u.aim), dy = l ? i.my / l : Math.sin(u.aim); const v = FLOW.dash + FLOW.dashFlow * u.flow; u.vx = dx * v; u.vy = dy * v; u.dashT = 0.2; u.flow = 1; u.cd.dash = FLOW.dashCd; u.cast = null; } }
+    // Parry: up for as long as the key is held and the charge lasts, with both feet on the ground.
+    if (i.parry && !u.pOn && !u.melee && !u.rush && !u.air && !u.squat && u.cd.parry <= 0 && u.stam > 0.08) { u.pOn = true; u.pT = 0; u.cast = null; u.hold = 0; }
+    if (u.pOn) { u.pT += DT; u.stam -= DT / PARRY.time; if (u.stam <= 0) { this.shatter(u); return; } if (u.air || (!i.parry && u.pT >= PARRY.min)) this.lower(u); else { u.parry = 0.05; u.stealth = 0; } }
+    else { u.pT += DT; if (u.pT > PARRY.wait) u.stam = Math.min(1, u.stam + DT / PARRY.refill); }
+    if (edge('dash') && !u.rush) { if (u.cd.dash > 0) this.deny(u, 'Dash not ready'); else if (u.root > 0) this.deny(u, 'Rooted'); else if (!u.melee) { const l = Math.hypot(i.mx, i.my), dx = l ? i.mx / l : Math.cos(u.aim), dy = l ? i.my / l : Math.sin(u.aim); const v = FLOW.dash + FLOW.dashFlow * u.flow; u.vx = dx * v; u.vy = dy * v; u.dashT = 0.2; u.flow = 1; u.cd.dash = FLOW.dashCd; u.cast = null; if (u.air) { u.vz = -150; u.fast = false; } } }
     // Melee: tap for light, hold for heavy.
     if (!u.melee && u.parry <= 0 && !u.rush) {
       if (i.melee && (u.hold > 0 || edge('melee'))) { u.hold += DT; u.cast = null; if (u.hold >= MELEE.hold) this.swing(u, 'heavy'); }
@@ -133,10 +153,25 @@ export class Match {
       this.events.push({ type: 'shot', id: u.id, x: u.x + Math.cos(u.aim) * 46, y: u.y + Math.sin(u.aim) * 46, aim: u.aim });
     }
   }
+  private lower(u: Unit) { u.pOn = false; u.parry = 0; u.pT = 0; u.cd.parry = PARRY.again; }
+  /** The shield is gone: thrown up, helpless, and easier to hurt until it wears off. */
+  private shatter(u: Unit) { this.lower(u); u.stam = PARRY.back; u.stun = u.broken = PARRY.stun; u.cast = null; u.melee = null; u.hold = 0; u.slide = 0; u.vx *= 0.2; u.vy *= 0.2; u.vz = PARRY.pop; u.air = true; u.fast = false; this.events.push({ type: 'broken', id: u.id }); }
+
+  private leap(u: Unit, i: Input, free: boolean, edge: (k: keyof Input) => boolean) {
+    const can = free && u.root <= 0 && u.rush <= 0 && !u.melee, up = (v: number, again: boolean) => { u.vz = v; u.air = true; u.fast = false; u.slide = 0; if (u.pOn) this.lower(u); this.events.push({ type: 'jump', id: u.id, again }); };
+    if (u.squat > 0) { u.squat = Math.max(0, u.squat - DT); if (!can) u.squat = 0; else if (!u.squat) up(i.jump ? JUMP.full : JUMP.short, false); return; }
+    if (edge('jump') && can) { if (!u.air) { u.squat = JUMP.squat; if (u.pOn) this.lower(u); }
+      else if (u.jumps > 0) { u.jumps--; const l = Math.hypot(i.mx, i.my); if (l > 0.1) { const v = Math.max(Math.hypot(u.vx, u.vy) * 0.9, CLASSES[u.cls].speed * 0.8); u.vx = i.mx / l * v; u.vy = i.my / l * v; } up(JUMP.again, true); } }
+    if (u.air && edge('crouch') && free && u.vz < 150 && !u.fast) { u.fast = true; u.vz = -JUMP.fast; }
+  }
+  private fall(u: Unit) {
+    const f = floorAt(u.x, u.y, u.z); if (!u.air) { if (u.z > f + 1) { u.air = true; u.vz = 0; } else { u.z = f; return; } }
+    u.vz = Math.max(u.fast ? -JUMP.fast : -JUMP.fall, u.vz - JUMP.gravity * DT); u.z += u.vz * DT; const g = floorAt(u.x, u.y, Math.max(u.z, u.z - u.vz * DT)); if (u.vz <= 0 && u.z <= g) { this.events.push({ type: 'land', id: u.id, v: -u.vz }); u.z = g; u.vz = 0; u.air = u.fast = false; u.jumps = 1; u.land = 0.12; }
+  }
   private deny(u: Unit, why: string) { if (!u.bot) this.events.push({ type: 'deny', id: u.id, why }); }
   private shoot(u: Unit, kind: Shot['kind'], a: number, speed: number, range: number, dmg: number) {
     // Start inside the body so a muzzle poking through a wall cannot shoot past it.
-    this.shots.push({ x: u.x, y: u.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, left: range, dmg, team: u.team, by: u.id, kind, hit: [] });
+    this.shots.push({ x: u.x, y: u.y, z: muzzle(u), sl: u.tilt + (kind === 'gun' ? (this.rnd() + this.rnd() - 1) * CLASSES[u.cls].gun.spread * 0.6 : 0), vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, left: range, dmg, team: u.team, by: u.id, kind, hit: [] });
   }
 
   private begin(u: Unit, s: Slot, i: Input) {
@@ -155,10 +190,10 @@ export class Match {
     const a = CLASSES[u.cls].kit[s]; let hexed: Unit | undefined;
     if (u.cls === 'weaver' && s === 'r' && !(hexed = this.pick(u, tx, ty))) return this.deny(u, 'Target lost');
     if (s === 'c') u.ult = 0; else { u.cd[s] = a.cd; u.res -= a.cost; } u.safe = 0; this.events.push({ type: 'cast', id: u.id, slot: s });
-    const foes = (r: number) => this.units.filter(o => o.team !== u.team && o.alive && dist(o, u) < r + R && sees(u, o));
+    const foes = (r: number) => this.units.filter(o => o.team !== u.team && o.alive && dist(o, u) < r + R && Math.abs(o.z - u.z) < 45 && sees(u, o));
     if (u.cls === 'warden') {
       if (s === 'q') { u.rush = 0.5; u.rushDir = u.aim; } else if (s === 'e') u.reach = REACH.time; else if (s === 'c') { u.ultT = 8; u.sh = SHIELD; }
-      else { this.events.push({ type: 'slam', x: u.x, y: u.y, r: 170 }); for (const o of foes(170)) { this.hurt(o, u.id, 38, false); this.cc(o, 'slow', 3); } }
+      else { this.events.push({ type: 'slam', x: u.x, y: u.y, z: u.z, r: 170 }); for (const o of foes(170)) { this.hurt(o, u.id, 38, false); this.cc(o, 'slow', 3); } }
     } else if (u.cls === 'stalker') {
       if (s === 'q') { u.stealth = 4; u.venom = 0; } else if (s === 'e') this.shoot(u, 'venom', u.aim, 1300, 800, 18);
       else if (s === 'r') this.fields.push({ kind: 'trap', x: u.x, y: u.y, r: 46, t: 30, team: u.team, by: u.id, arm: 0.8 });
@@ -179,7 +214,7 @@ export class Match {
 
   private hurt(o: Unit, by: number, n: number, melee: boolean, tick = false) {
     if (!o.alive || o.safe > 0) return; const s = this.units[by]!;
-    if (o.ultT > 0) n *= 0.65; if (s.ultT > 0 && !melee) n *= 1.1;
+    if (s.team !== o.team) n *= 1 + POWER.dmg * level(s); if (o.broken > 0) n *= PARRY.hurt; if (o.ultT > 0) n *= 0.65; if (s.ultT > 0 && !melee) n *= 1.1;
     o.calm = 0; o.stealth = 0; o.hex = 0; const a = Math.min(o.sh, n); o.sh -= a; o.hp -= n - a;
     if (s.team !== o.team) { s.ult = Math.min(100, s.ult + n * 0.045); if (s.cls === 'warden') s.res = Math.min(100, s.res + n * 0.22); } if (o.cls === 'warden') o.res = Math.min(100, o.res + n * 0.16);
     if (melee && o.cast) { o.cast = null; o.lock = 2; this.events.push({ type: 'interrupt', id: o.id }); }
@@ -197,7 +232,7 @@ export class Match {
   /** The enemy a swing is meant for. `extra` allows for ground covered during the wind-up. */
   private foeAhead(u: Unit, extra: number, only?: number): number | undefined {
     const m = u.melee!, far = (u.root > 0 ? 0 : meleeLunge(u, m.kind)) + meleeReach(u, m.kind) + R * 0.5 + extra; let best = Infinity, id: number | undefined;
-    for (const o of this.units) { if (o.team === u.team || !o.alive || o.stealth > 0 || (only !== undefined && o.id !== only)) continue; const q = dist(o, u), off = Math.abs(turn(u.aim, Math.atan2(o.y - u.y, o.x - u.x))); if (q > far || (off > MELEE.assist && q > 60) || off > 1.2 || !sees(u, o)) continue; const score = q + off * 120; if (score < best) { best = score; id = o.id; } } return id;
+    for (const o of this.units) { if (o.team === u.team || !o.alive || o.stealth > 0 || (only !== undefined && o.id !== only)) continue; const q = dist(o, u), off = Math.abs(turn(u.aim, Math.atan2(o.y - u.y, o.x - u.x))); if (q > far || (off > MELEE.assist && q > 60) || off > 1.2 || !level2(u, o) || !sees(u, o)) continue; const score = q + off * 120; if (score < best) { best = score; id = o.id; } } return id;
   }
   /** Commit to a direction: step toward the target, just far enough to connect. The step does not track, so it can be dodged.
    *  The target is chosen when the wind-up starts, so someone who jumps in front is an interceptor and not the new target. */
@@ -209,12 +244,12 @@ export class Match {
   /** Who stops this swing before it lands on `o`: a teammate whose raised shield is in the way, whichever way they face, or `o` unless struck in the back. */
   private blocker(u: Unit, o: Unit): Unit | null {
     const l = dist(o, u) || 1, dx = (o.x - u.x) / l, dy = (o.y - u.y) / l; let first: Unit | null = null, at = l;
-    for (const p of this.units) { if (p === o || p.team !== o.team || !p.alive || p.parry <= 0 || p.safe > 0) continue; const x = p.x - u.x, y = p.y - u.y, t = x * dx + y * dy; if (t > 0 && t < at && Math.abs(x * dy - y * dx) < PARRY.cover && sees(u, p)) { first = p; at = t; } }
+    for (const p of this.units) { if (p === o || p.team !== o.team || !p.alive || p.parry <= 0 || p.safe > 0 || !level2(u, p)) continue; const x = p.x - u.x, y = p.y - u.y, t = x * dx + y * dy; if (t > 0 && t < at && Math.abs(x * dy - y * dx) < PARRY.cover * guard(p) && sees(u, p)) { first = p; at = t; } }
     return first ?? (o.parry > 0 && o.safe <= 0 && !weakSide(o, u) ? o : null);
   }
   private strike(u: Unit) {
     const m = u.melee!, d = MELEE[m.kind], ult = u.ultT > 0, reach = meleeReach(u, m.kind) + R * 0.5, dir = m.dir ?? u.aim;
-    const near = this.units.filter(o => o.team !== u.team && o.alive && !m.hit.includes(o.id) && dist(o, u) <= reach && sees(u, o) && (ult || dist(o, u) < 30 || Math.abs(turn(dir, Math.atan2(o.y - u.y, o.x - u.x))) <= d.arc));
+    const near = this.units.filter(o => o.team !== u.team && o.alive && !m.hit.includes(o.id) && dist(o, u) <= reach && level2(u, o) && sees(u, o) && (ult || dist(o, u) < 30 || Math.abs(turn(dir, Math.atan2(o.y - u.y, o.x - u.x))) <= d.arc));
     // Settle every parry before any damage. The lunge itself also stops on a shield standing in front of its target.
     const tgt = m.tgt === undefined ? null : this.units[m.tgt]!, aimed = tgt?.alive && !m.hit.includes(tgt.id) && !near.includes(tgt) ? this.blocker(u, tgt) : null;
     const by = (aimed && aimed !== tgt && dist(aimed, u) <= reach ? aimed : null) ?? near.map(o => this.blocker(u, o)).find(p => p); if (by) { this.parried(u, by); return; }
@@ -224,32 +259,36 @@ export class Match {
     if (tgt && dist(tgt, u) <= MELEE.stop) m.v = 0;
     if (m.t >= (m.len ?? 0.08)) { m.phase = 'rec'; m.t = 0; m.v = 0; u.vx *= 0.35; u.vy *= 0.35; u.stealth = 0; }
   }
+  /** A swing that meets a shield bounces off. It costs the shield charge, and powers up whoever held it. */
   private parried(u: Unit, o: Unit) {
-    o.stam -= PARRY.perMelee; const gx = u.x - o.x, gy = u.y - o.y, gd = Math.hypot(gx, gy) || 1, need = gd - PARRY.gap; if (need > 0 && o.root <= 0) { const v = Math.min(760, need / 0.1); o.vx = gx / gd * v; o.vy = gy / gd * v; o.dashT = 0.1; }
-    o.ult = Math.min(100, o.ult + 5); const t = u.melee?.tgt; this.events.push({ type: 'parried', id: u.id, by: o.id, saved: t === undefined || t === o.id ? -1 : t, x: (u.x + o.x) / 2, y: (u.y + o.y) / 2 }); u.vx = u.vy = 0; u.stun = MELEE.parryStun; u.stealth = 0; u.melee = null;
+    const m = u.melee!, t = m.tgt, a = Math.atan2(u.y - o.y, u.x - o.x); o.stam -= PARRY[m.kind]; this.events.push({ type: 'parried', id: u.id, by: o.id, saved: t === undefined || t === o.id ? -1 : t, x: (u.x + o.x) / 2, y: (u.y + o.y) / 2 });
+    m.phase = 'rec'; m.t = 0; m.v = 0; u.stealth = 0; u.vx = Math.cos(a) * 300; u.vy = Math.sin(a) * 300; o.vx -= Math.cos(a) * 110; o.vy -= Math.sin(a) * 110; if (o.stam <= 0) return;
+    o.ult = Math.min(100, o.ult + 5); if (!o.powWho.includes(u.id) && o.powWho.length < POWER.max) o.powWho.push(u.id); o.pow = POWER.time; this.events.push({ type: 'power', id: o.id, level: o.powWho.length });
   }
 
   private move(u: Unit, i: Input, free: boolean) {
     const c = CLASSES[u.cls], l = Math.hypot(i.mx, i.my), dx = l > 0.1 ? i.mx / l : 0, dy = l > 0.1 ? i.my / l : 0;
-    const pace = Math.hypot(u.vx, u.vy); u.low = i.crouch && free && u.root <= 0 && u.rush <= 0;
+    const pace = Math.hypot(u.vx, u.vy); u.low = i.crouch && free && !u.air && !u.squat && u.root <= 0 && u.rush <= 0;
     if (u.slide > 0 && (!u.low || u.parry > 0 || pace < SLIDE.to)) u.slide = 0;
-    else if (u.slide <= 0 && u.low && u.parry <= 0 && !u.melee && pace > SLIDE.from && u.dashT <= 0.1 && u.cd.dash > FLOW.dashCd - SLIDE.late) { u.slide = DT; this.events.push({ type: 'slide', id: u.id }); }
+    else if (u.slide <= 0 && u.low && u.parry <= 0 && !u.melee && pace > SLIDE.from && u.dashT <= 0.1 && (u.land > 0 || u.cd.dash > FLOW.dashCd - SLIDE.late)) { u.slide = DT; this.events.push({ type: 'slide', id: u.id }); }
     if (u.rush > 0) {
       u.rush -= DT; u.vx = Math.cos(u.rushDir) * 860; u.vy = Math.sin(u.rushDir) * 860; if (u.rush <= 0) { u.rush = 0; u.vx *= 0.3; u.vy *= 0.3; }
-      const o = this.units.find(q => q.team !== u.team && q.alive && dist(q, u) < R * 2 + 14); if (o && u.rush > 0) { u.rush = 0; u.vx *= 0.1; u.vy *= 0.1; this.hurt(o, u.id, 28, false); if (o.alive) this.cc(o, 'root', 1.2); }
+      const o = this.units.find(q => q.team !== u.team && q.alive && dist(q, u) < R * 2 + 14 && level2(q, u)); if (o && u.rush > 0) { u.rush = 0; u.vx *= 0.1; u.vy *= 0.1; this.hurt(o, u.id, 28, false); if (o.alive) this.cc(o, 'root', 1.2); }
     } else if (u.melee?.phase === 'strike' && u.melee.v) { u.vx = Math.cos(u.melee.dir!) * u.melee.v; u.vy = Math.sin(u.melee.dir!) * u.melee.v; }
     else if (u.slide > 0) { const a = Math.atan2(u.vy, u.vx), t = l > 0.1 ? turn(a, Math.atan2(dy, dx)) : 0, b = a + Math.max(-SLIDE.steer * DT, Math.min(SLIDE.steer * DT, t)), v = pace - SLIDE.drag * DT; u.vx = Math.cos(b) * v; u.vy = Math.sin(b) * v; u.slide += DT; u.flow = 1; }
+    else if (u.air) { // In the air you steer, but keep the speed you left the ground with.
+      const sp = free && l > 0.1 ? Math.max(c.speed * (1 + FLOW.speed * u.flow + POWER.speed * level(u)) * (u.slow > 0 ? 0.5 : 1), pace) : 0, ex = dx * sp - u.vx, ey = dy * sp - u.vy, k = Math.min(1, (sp ? JUMP.drift : 140) * DT / (Math.hypot(ex, ey) || 1)); u.vx += ex * k; u.vy += ey * k; }
     else {
       let sp = free && u.root <= 0 && l > 0.1 ? c.speed : 0; const along = dx * Math.cos(u.aim) + dy * Math.sin(u.aim);
       sp *= 0.84 + 0.16 * along; // walking backwards is slower
       if (u.low) sp *= SLIDE.walk; const running = free && !u.low && sp > 0 && along > -0.3 && !u.cast && !u.melee && u.parry <= 0 && u.slow <= 0; u.flow = running ? Math.min(1, u.flow + DT / FLOW.build) : Math.max(0, u.flow - DT * FLOW.fade); if (u.fireCd > 0) u.flow = Math.max(0, u.flow - DT * 0.9); sp *= 1 + FLOW.speed * u.flow;
-      if (u.slow > 0) sp *= 0.5; if (u.cast) sp *= 0.35; if (u.parry > 0) sp *= 0.5; if (u.melee) sp *= u.melee.kind === 'heavy' ? 0.35 : 0.7; if (u.stealth > 0) sp *= 1.2; if (u.ultT > 0) sp *= 1.25; if (u.fireCd > 0 && c.gun.cd < 0.2) sp *= 0.85;
+      if (u.slow > 0) sp *= 0.5; if (u.cast) sp *= 0.35; if (u.parry > 0) sp *= 0.5; if (u.melee) sp *= u.melee.kind === 'heavy' ? 0.35 : 0.7; if (u.stealth > 0) sp *= 1.2; sp *= 1 + POWER.speed * level(u); if (u.ultT > 0) sp *= 1.25; if (u.fireCd > 0 && c.gun.cd < 0.2) sp *= 0.85;
       const v = Math.hypot(u.vx, u.vy), // A raised parry plants the feet: the dash stops where it ends, or early if you pull back against it.
         rate = u.parry > 0 && v > sp + 30 && (u.dashT <= 0 || dx * u.vx + dy * u.vy < -0.3 * v) ? PARRY.brake : u.dashT > 0 ? 300 : v > sp + 30 ? (sp && u.flow > 0.3 ? 900 : 2000) : sp ? 1250 : 1500, tx = dx * sp, ty = dy * sp, ex = tx - u.vx, ey = ty - u.vy, e = Math.hypot(ex, ey), k = Math.min(1, rate * DT / (e || 1)); u.vx += ex * k; u.vy += ey * k;
     }
     u.x += u.vx * DT; u.y += u.vy * DT;
-    for (const o of this.units) if (o !== u && o.alive) { const d = dist(o, u) || 1, g = R * 2 - 6 - d; if (g > 0) { u.x += (u.x - o.x) / d * g * 0.3; u.y += (u.y - o.y) / d * g * 0.3; } }
-    for (const w of WALLS) { const nx = Math.max(w.x, Math.min(u.x, w.x + w.w)), ny = Math.max(w.y, Math.min(u.y, w.y + w.h)), ox = u.x - nx, oy = u.y - ny, d = Math.hypot(ox, oy);
+    for (const o of this.units) if (o !== u && o.alive && Math.abs(o.z - u.z) < 90) { const d = dist(o, u) || 1, g = R * 2 - 6 - d; if (g > 0) { u.x += (u.x - o.x) / d * g * 0.3; u.y += (u.y - o.y) / d * g * 0.3; } }
+    for (const [n, w] of WALLS.entries()) { if (n < INNER && u.z >= TOP - LEDGE) continue; const nx = Math.max(w.x, Math.min(u.x, w.x + w.w)), ny = Math.max(w.y, Math.min(u.y, w.y + w.h)), ox = u.x - nx, oy = u.y - ny, d = Math.hypot(ox, oy);
       if (d >= R) continue; if (d > 0.001) { u.x = nx + ox / d * R; u.y = ny + oy / d * R; const vn = (u.vx * ox + u.vy * oy) / d; if (vn < 0) { u.vx -= vn * ox / d; u.vy -= vn * oy / d; if (u.rush > 0 && vn < -500) u.rush = 0; } }
       else { const s = [u.x - w.x, w.x + w.w - u.x, u.y - w.y, w.y + w.h - u.y], m = s.indexOf(Math.min(...s)); if (m === 0) u.x = w.x - R; else if (m === 1) u.x = w.x + w.w + R; else if (m === 2) u.y = w.y - R; else u.y = w.y + w.h + R; } }
     u.x = Math.max(40 + R, Math.min(W - 40 - R, u.x)); u.y = Math.max(40 + R, Math.min(H - 40 - R, u.y));
@@ -257,20 +296,20 @@ export class Match {
 
   private stepShots() {
     next: for (const s of this.shots) {
-      const v = Math.hypot(s.vx, s.vy), dx = s.vx / v, dy = s.vy / v, go = Math.min(v * DT, s.left), wall = ray(s.x, s.y, dx, dy, go), size = R + (s.kind === 'gun' ? 0 : 7);
-      const hits = this.units.filter(o => o.alive && o.team !== s.team && !s.hit.includes(o.id)).map(o => { const t = Math.max(0, Math.min(wall, (o.x - s.x) * dx + (o.y - s.y) * dy)); return { o, t, d: Math.hypot(s.x + dx * t - o.x, s.y + dy * t - o.y) }; }).filter(h => h.d < size).sort((a, b) => a.t - b.t);
+      const v = Math.hypot(s.vx, s.vy), dx = s.vx / v, dy = s.vy / v, go = Math.min(v * DT, s.left), wall = Math.min(ray(s.x, s.y, dx, dy, go, 0, s.z, s.sl), s.sl < 0 ? Math.max(0, -s.z / s.sl) : go), size = (s.kind === 'gun' ? 0 : 7);
+      const hits = this.units.filter(o => o.alive && o.team !== s.team && !s.hit.includes(o.id)).map(o => { const t = Math.max(0, Math.min(wall, (o.x - s.x) * dx + (o.y - s.y) * dy)); const z = s.z + s.sl * t; return { o, t, d: Math.hypot(s.x + dx * t - o.x, s.y + dy * t - o.y), in: z > o.z - 6 - size && z < o.z + tall(o) + 6 + size }; }).filter(h => h.in && h.d < R * bulk(h.o) + size).sort((a, b) => a.t - b.t);
       let stop = wall < go - 0.001;
       for (const { o, t } of hits) {
         // Bullets that meet a parry fly back at the shooter, or where the defender is looking if that is elsewhere. Spells pass through.
-        if (s.kind === 'gun' && o.parry > 0 && o.safe <= 0) { const from = this.units[s.by]!, back = Math.atan2(from.y - o.y, from.x - o.x), a = (from.alive && from.stealth <= 0 && Math.abs(turn(o.aim, back)) < 0.5 && sees(o, from) ? back : o.aim) + (this.rnd() - 0.5) * 0.06; o.stam -= s.dmg * PARRY.perDmg; Object.assign(s, { x: o.x + Math.cos(a) * 20, y: o.y + Math.sin(a) * 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v, left: 760, dmg: s.dmg * PARRY.bounce, team: o.team, by: o.id, hit: [o.id] }); if (ray(o.x, o.y, Math.cos(a), Math.sin(a), 21) < 20.9) s.left = 0; o.ult = Math.min(100, o.ult + 0.3); this.events.push({ type: 'deflect', id: o.id, x: o.x - dx * 54, y: o.y - dy * 54 }); continue next; }
-        s.hit.push(o.id); this.hurt(o, s.by, s.dmg, false); if (o.alive && s.kind === 'rime') this.cc(o, 'slow', 2.5); if (o.alive && s.kind === 'venom' && o.safe <= 0) { o.venom = 8; o.venomBy = s.by; } if (s.kind !== 'star') { s.x += dx * t; s.y += dy * t; stop = true; s.left = 0; break; } }
-      if (s.left > 0) { s.x += dx * wall; s.y += dy * wall; s.left -= go; } if (stop) s.left = 0;
+        if (s.kind === 'gun' && o.parry > 0 && o.safe <= 0) { const from = this.units[s.by]!, back = Math.atan2(from.y - o.y, from.x - o.x), home = from.alive && from.stealth <= 0 && Math.abs(turn(o.aim, back)) < 0.5 && sees(o, from), a = (home ? back : o.aim) + (this.rnd() - 0.5) * 0.06; o.stam -= s.dmg * PARRY.perDmg; const far = dist(from, o) || 1; Object.assign(s, { z: o.z + 55, sl: !home ? o.tilt : (from.z + 50 - o.z - 55) / far, x: o.x + Math.cos(a) * 20, y: o.y + Math.sin(a) * 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v, left: 760, dmg: s.dmg * PARRY.bounce, team: o.team, by: o.id, hit: [o.id] }); if (ray(o.x, o.y, Math.cos(a), Math.sin(a), 21) < 20.9) s.left = 0; o.ult = Math.min(100, o.ult + 0.3); this.events.push({ type: 'deflect', id: o.id, x: o.x - dx * 54, y: o.y - dy * 54 }); continue next; }
+        s.hit.push(o.id); this.hurt(o, s.by, s.dmg, false); if (o.alive && s.kind === 'rime') this.cc(o, 'slow', 2.5); if (o.alive && s.kind === 'venom' && o.safe <= 0) { o.venom = 8; o.venomBy = s.by; } if (s.kind !== 'star') { s.x += dx * t; s.y += dy * t; s.z += s.sl * t; stop = true; s.left = 0; break; } }
+      if (s.left > 0) { s.x += dx * wall; s.y += dy * wall; s.z += s.sl * wall; s.left -= go; } if (stop) s.left = 0;
     }
     this.shots = this.shots.filter(s => s.left > 0);
   }
   private stepFields() {
     for (const f of this.fields) { const was = Math.floor(f.t * 2); f.t -= DT; f.arm = Math.max(0, f.arm - DT); if (f.arm > 0) continue;
-      const inside = this.units.filter(o => o.alive && o.team !== f.team && dist(o, f) < f.r + R * 0.6);
+      const inside = this.units.filter(o => o.alive && o.team !== f.team && dist(o, f) < f.r + R * 0.6 && o.z < (f.kind === 'trap' ? 14 : 170));
       if (f.kind === 'trap') { const o = inside[0]; if (o) { f.t = 0; this.hurt(o, f.by, 20, false); if (o.alive) this.cc(o, 'root', 2); } }
       else if (Math.floor(f.t * 2) < was) for (const o of inside) if (sees(f, o)) { this.hurt(o, f.by, 21, false); if (o.alive) this.cc(o, 'slow', 0.7); } }
     this.fields = this.fields.filter(f => f.t > 0);

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { INKS, M, cloth, masonry, paintGround, sky, tree, tuft } from './art';
-import { H, W, WALLS, ZONES, ZONE_R, type Cls } from './sim';
-export const WALL_H = 150;
+import { H, TOP, W, WALLS, ZONES, ZONE_R, type Cls } from './sim';
+export const WALL_H = TOP;
 const tex = (c: HTMLCanvasElement, wrap = true) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (wrap) t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
 // Three soft tones instead of smooth shading, like layered washes.
 const ramp = (() => { const d = new Uint8Array([120, 176, 226, 255]), t = new T.DataTexture(d, 4, 1, T.RedFormat); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t; })();
@@ -15,7 +15,7 @@ export function buildWorld(scene: T.Scene) {
     const g = new T.BoxGeometry(w, h, d), u = g.attributes.uv!, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]] as const, off = (x * 0.37 + z * 0.61) % 1; for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const k = f * 4 + i; u.setXY(k, u.getX(k) * dims[f]![0] / 256 + off, u.getY(k) * dims[f]![1] / 160); }
     const m = new T.Mesh(g, [side, side, top, top, side, side]); m.position.set(x, y + h / 2, z); m.rotation.y = turn; m.castShadow = m.receiveShadow = true; scene.add(m); };
   let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  for (const w of WALLS.slice(0, -4)) { const cx = w.x + w.w / 2, cz = w.y + w.h / 2; box(cx, 0, cz, w.w, WALL_H, w.h); const long = Math.max(w.w, w.h), n = Math.floor(long / 52); for (let i = 0; i < n; i++) if (rnd() < 0.62) { const s = (i + 0.5) / n - 0.5, t = Math.min(w.w, w.h); box(cx + (w.w > w.h ? s * w.w : 0), WALL_H, cz + (w.w > w.h ? 0 : s * w.h), t * 0.82, 14 + rnd() * 34, t * 0.8, (rnd() - 0.5) * 0.24); } }
+  for (const w of WALLS.slice(0, -4)) { const cx = w.x + w.w / 2, cz = w.y + w.h / 2; box(cx, 0, cz, w.w, WALL_H, w.h); const long = Math.max(w.w, w.h), n = Math.floor(long / 52); for (let i = 0; i < n; i++) if (rnd() < 0.62) { const s = (i + 0.5) / n - 0.5, t = Math.min(w.w, w.h); box(cx + (w.w > w.h ? s * w.w : 0), WALL_H, cz + (w.w > w.h ? 0 : s * w.h), t * 0.82, 2 + rnd() * 7, t * 0.8, (rnd() - 0.5) * 0.24); } }
   // Low mossy rim marks the edge of the arena.
   for (const [x, z, w, d] of [[W / 2, 20, W, 40], [W / 2, H - 20, W, 40], [20, H / 2, 40, H], [W - 20, H / 2, 40, H]] as const) box(x, 0, z, w, 62, d);
   // Trees are flat paintings that turn to face the viewer.
@@ -24,7 +24,11 @@ export function buildWorld(scene: T.Scene) {
   const mat = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), p = new T.Vector3(), sc = new T.Vector3(); let lastX = 1e9, lastZ = 1e9;
   const face = (c: T.Vector3) => { if (Math.hypot(c.x - lastX, c.z - lastZ) < 12) return; lastX = c.x; lastZ = c.z; for (const { m, list } of groups) { list.forEach(([x, z, s], i) => m.setMatrixAt(i, mat.compose(p.set(x, 0, z), q.setFromAxisAngle(up, Math.atan2(c.x - x, c.z - z)), sc.set(s, s, s)))); m.instanceMatrix.needsUpdate = true; } };
   const tg = new T.PlaneGeometry(40, 28); tg.translate(0, 13, 0); const N = 2600, tm = new T.InstancedMesh(tg, new T.MeshBasicMaterial({ map: tex(tuft(), false), alphaTest: 0.4, side: T.DoubleSide, color: '#eef0da' }), N); let k = 0; for (let i = 0; i < 9000 && k < N; i++) { const x = 45 + rnd() * (W - 90), z = 45 + rnd() * (H - 90); if (ZONES.some(o => Math.hypot(x - o.x, z - o.y) < ZONE_R + 8) || WALLS.some(w => x > w.x - 3 && x < w.x + w.w + 3 && z > w.y - 3 && z < w.y + w.h + 3)) continue; const wall = WALLS.some(w => x > w.x - 20 && x < w.x + w.w + 20 && z > w.y - 20 && z < w.y + w.h + 20); if (!wall && Math.abs(z - H / 2) < 90 && rnd() < 0.8) continue; const s = 0.55 + rnd() * 0.65; tm.setMatrixAt(k++, mat.compose(p.set(x, 0, z), q.setFromAxisAngle(up, rnd() * 6.283), sc.set(s, s, s))); } tm.count = k; scene.add(tm);
-  return { face, ground: ground.c };
+  // Grass bends away from anyone who is powered up. Each entry is x, z and strength.
+  const wind = { aura: { value: Array.from({ length: 6 }, () => new T.Vector3()) }, time: { value: 0 } }; (tm.material as T.Material).onBeforeCompile = s => { Object.assign(s.uniforms, wind); s.vertexShader = 'uniform vec3 aura[6];uniform float time;\n' + s.vertexShader.replace('#include <project_vertex>', `vec4 wp = instanceMatrix * vec4(transformed, 1.); vec2 root = instanceMatrix[3].xz; float up = position.y / 28.;
+    for (int i = 0; i < 6; i++) { vec2 d = root - aura[i].xy; float l = length(d), f = aura[i].z * smoothstep(230., 30., l) * up; wp.xz += d / max(l, 1.) * f * (15. + 5. * sin(time * 24. - l * .09)); wp.y -= f * 6.; }
+    vec4 mvPosition = modelViewMatrix * wp; gl_Position = projectionMatrix * mvPosition;`); };
+  return { face, wind, ground: ground.c };
 }
 
 export const HIP = 40, LEG = 17.5;

@@ -18,9 +18,10 @@ Needs Node.js 22.18 or newer.
 | WASD | Move |
 | Mouse | Look and shoot |
 | Right mouse or V | Tap for light melee, hold for heavy |
-| F (hold) | Parry: blocks for teammates behind it, with a weak spot in your back |
+| F (hold) | Shield: runs on charge, blocks for teammates, weak in the back. Blocking melee powers you up. If it breaks you are stunned and take more damage |
 | Shift | Dash, further when already running |
-| Space (hold) | Crouch: slower, steadier aim. During a dash: slide |
+| Space | Jump: tap for a short hop, hold for a full hop, press again in the air |
+| Ctrl or Z (hold) | Crouch: slower, steadier aim. During a dash: slide. While falling: drop fast |
 | Q, E, R | Abilities |
 | C | Ultimate |
 | X | Reload |
@@ -36,5 +37,7 @@ Needs Node.js 22.18 or newer.
 - `src/audio.ts`: sounds, all generated in code.
 - `src/main.ts`: menus, HUD and controls.
 - `topdown/`: files from the earlier top-down view, kept for reference. They are not part of the build.
+
+Ctrl+W closes a browser tab, and a page cannot block that. Play in full screen (Chrome and Edge hand those keys to the game there), or crouch with Z.
 
 Not built yet: online play, gamepad and touch controls.
