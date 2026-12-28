@@ -32,13 +32,13 @@ export const SWEEP = { r: 135, dmg: 24, stun: 1.3, over: 16, push: 170 };
 export const meleeLunge = (_u: Unit, kind: 'light' | 'heavy') => MELEE[kind].lunge;
 export const meleeReach = (u: Unit, kind: 'light' | 'heavy') => MELEE[kind].reach * bulk(u) + (u.ultT > 0 ? 55 : 0);
 /** Crouch halves speed and steadies aim. Crouching out of a dash above `from` slides: it keeps the speed, sheds `drag` a second, steers a little, and ends below `to`. */
-export const SLIDE = { from: 480, to: 230, drag: 750, steer: 1.7, walk: 0.5, late: 0.7 };
+export const SLIDE = { from: 410, to: 230, drag: 750, steer: 1.7, walk: 0.5, late: 0.7 };
 /** How wide shots spread right now: worse on the move, tighter when low. */
 export const bloom = (u: Unit) => (1 + Math.hypot(u.vx, u.vy) / 380 * (u.slide > 0 ? 0.35 : 1)) * (u.low ? 0.75 : 1);
 /** Jumping, after Smash Bros. Melee: a short squat, then a short hop if the key is already up or a full hop if it is held. One more jump in the air. Crouch while falling to drop fast. */
 export const JUMP = { squat: 0.067, full: 560, short: 350, again: 500, gravity: 1500, fall: 620, fast: 950, drift: 850 };
 /** Wavedash, as in Melee: dash within `height` of the ground while in the air and you angle into it, then skid with your hands and aim free. The press has to come after the jump: from the last `early` seconds of the squat until the feet are above `height`. Any higher and there is no dash. The dash comes back after `cd` seconds instead of the full wait. Crouching at any point in the skid, or up to `late` seconds after it, carries on into a slide at no less than `slide` speed. */
-export const WAVE = { height: 20, early: 0.035, drag: 900, to: 230, cd: 1.1, late: 0.18, slide: 520 };
+export const WAVE = { height: 40, early: 0.035, drag: 900, to: 230, cd: 1.1, late: 0.18, slide: 430 };
 /** Wall jump: press jump in the air within `near` of a wall. It does not use up the double jump, but the same wall works only once until you land or kick off another. */
 export const KICK = { near: 18, up: 540, out: 380, rim: 62 };
 /** Mantle: jump at a wall whose top is within `reach` of the feet, about head height, and you climb onto it instead of kicking off. The climb takes `time` seconds behind a small shield that soaks `ward` damage and costs nothing if it breaks. */
@@ -59,7 +59,7 @@ export const muzzle = (u: Unit) => u.z + (u.slide > 0 ? 32 : u.low ? 42 : 57) * 
  *  It is a full circle that turns bullets and covers teammates within `cover` of a swing's path. `weak` is the half-angle of the weak spot in the back, which only counts for melee aimed at the parrier. */
 export const PARRY = { hp: 300, leak: 12, min: 0.16, refill: 9, back: 0.5, stun: 3, hurt: 1.5, pop: 430, weak: 40 * Math.PI / 180, cover: 58, again: 0.12, bounce: 0.2, brake: 4500 };
 /** Momentum: builds while running, fills at once on a dash, and lengthens the next dash. */
-export const FLOW = { build: 1.7, fade: 1.1, speed: 0.32, dash: 640, dashFlow: 300, dashCd: 4 };
+export const FLOW = { build: 1.7, fade: 1.1, speed: 0.32, dash: 500, dashFlow: 190, dashCd: 4 };
 export const SHIELD = 200, MEND = 200;
 const GCD = 0.7;
 
