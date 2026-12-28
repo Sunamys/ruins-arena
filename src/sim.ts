@@ -40,7 +40,7 @@ export const JUMP = { squat: 0.067, full: 560, short: 350, again: 500, gravity: 
 /** Wavedash, as in Melee: dash within `height` of the ground while in the air and you angle into it, then skid with your hands and aim free. The dash comes back after `cd` seconds instead of the full wait. Crouching at any point in the skid, or up to `late` seconds after it, carries on into a slide at no less than `slide` speed. */
 export const WAVE = { height: 20, drag: 900, to: 230, cd: 1.1, late: 0.18, slide: 520 };
 /** Dashing higher up than that: straight through the air along the movement keys, without falling for `hover` seconds, or straight down if none are held. */
-export const AIRDASH = { hover: 0.2 };
+export const AIRDASH = { hover: 0.4 };
 /** Wall jump: press jump in the air within `near` of a wall. It does not use up the double jump, but the same wall works only once until you land or kick off another. */
 export const KICK = { near: 18, up: 540, out: 380, rim: 62 };
 /** Tops of the ruins can be stood on. The outer wall cannot be crossed. */
