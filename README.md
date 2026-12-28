@@ -13,7 +13,7 @@ Needs Node.js 22.18 or newer.
 
 ## Play with friends
 
-Open https://sunamys.github.io/ruins-arena/, press **Play with friends** and send the invite link. Friends need no account. Everyone picks a class and either team, bots fill each team to five (or fewer: set the bots for each team, or none, and the other slots stay empty), and friends can still join after the match starts.
+Open https://sunamys.github.io/ruins-arena/, press **Play with friends** and send the invite link. Friends need no account. Everyone picks a class and either team, bots fill each team to five (or fewer: set the bots for each team, or none, and the other slots stay empty), and friends can still join after the match starts. You can change class during a match from the menu (Esc); it counts from your next return and costs your ultimate charge.
 
 The match runs in the browser of whoever opened the lobby, so that page has to stay open. Players connect directly to each other, which means their browsers learn each other's internet addresses. The free PeerJS service only introduces them. Some strict work or school networks block direct connections.
 
@@ -27,7 +27,7 @@ The web version is built from `main` by `.github/workflows/pages.yml`. It needs 
 | Mouse | Look and shoot. Hits to the head do 1.5 times the damage, and the crosshair turns gold on a head |
 | Q or right mouse | Melee: tap for light, which chains up to three when it lands, or hold for heavy. Keep holding, up to a second more, to charge it like a smash attack: it goes further (more than twice as far at full charge) and hits harder, and takes longer to recover from. A full charge does double damage to a block's charge, unless the block is perfect, and it follows people in the air a little and knocks them down. A rising three-note chime means a heavy is coming |
 | F (hold) | Block, on the ground or in the air: soaks up 300 damage (the gold part of the health bar) and heals you for what it soaks. It stops melee completely but only 75% of bullet damage. It recharges only while lowered, takes all the damage for a teammate standing inside it, and is weak in the back. Blocking melee powers you up: per person blocked, you deal 15% more damage and take 15% less. If it breaks you are stunned and take more damage |
-| Shift | Dash, further when already running. Just as your feet leave the ground in a jump: wavedash, which costs no cooldown, and crouch at the end of it to slide on. Just after a wall jump, or pressing into a wall in the air: the same along the wall. Higher in the air: a small air dash, once per jump, even while the dash is on cooldown |
+| Shift | Dash, further when already running. Just as your feet leave the ground in a jump: wavedash, which costs no cooldown, and crouch at the end of it to slide on. Just after a wall jump, or pressing into a wall in the air: the same along the wall. At a corner you fly straight off. Higher in the air: an air dash, as strong as the ground dash and on the same cooldown |
 | F, just as a hit lands | Perfect block: costs no charge, and the block stays up for 0.8 seconds even if you let go, leaving your hands free. A hit just as you start climbing onto a stone counts too |
 | Space | Jump: tap for a short hop, hold for a full hop, press again in the air. Against a wall: wall jump the way you hold, or hold into the wall to go up it and climb on top, behind a brief shield that also heals you for what it soaks |
 | Ctrl or Z (hold) | Crouch: slower, steadier aim. During a dash: slide. While falling: drop fast |

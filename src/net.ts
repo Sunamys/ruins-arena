@@ -5,7 +5,7 @@ import { Match, TEAM_SIZE, idle, type Cls, type Ev, type Field, type Input, type
 import { Brain } from './bots.ts';
 
 /** Raise this whenever messages or rules change, so an old page cannot join a new one. */
-export const PROTO = 24;
+export const PROTO = 25;
 /** Steps between snapshots (20 a second), and how many recent inputs each packet repeats in case earlier ones were lost. */
 export const EVERY = 3, REPEAT = 5;
 const CLS: Cls[] = ['orc', 'elf', 'goblin'], SLOT: Slot[] = ['q', 'e', 'r', 'c'], SHOT: Shot['kind'][] = ['gun', 'rime', 'venom', 'star'], PHASE = ['wind', 'strike', 'rec'] as const;
@@ -30,8 +30,8 @@ class In {
 function putInput(o: Out, i: Input) { o.u16(KEYS.reduce((b, k, n) => b | (i[k] ? 1 << n : 0), 0)); o.fix(i.mx, 10000); o.fix(i.my, 10000); o.f32(i.aim); o.fix(i.tx, 8); o.fix(i.ty, 8); o.f32(i.slope); }
 function getInput(d: In): Input { const b = d.u16(), i = idle(); KEYS.forEach((k, n) => { i[k] = !!(b & 1 << n); }); i.mx = d.fix(10000); i.my = d.fix(10000); i.aim = d.f32(); i.tx = d.fix(8); i.ty = d.fix(8); i.slope = d.f32(); return i; }
 
-const FULL = ['tilt', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'aim'] as const, BITS = ['alive', 'air', 'fast', 'rode', 'aired', 'dashNext', 'pOn', 'low', 'pend', 'bot', 'out'] as const, SMALL = ['jumps', 'jab', 'drN', 'kicked', 'venomBy'] as const, POINTS = ['hp', 'res', 'ult', 'wardHp'] as const, CD = ['q', 'e', 'r', 'dash', 'block'] as const;
-const TIMES = ['squat', 'land', 'perf', 'rest', 'skim', 'wave', 'ride', 'off', 'after', 'broken', 'pow', 'ward', 'calm', 'respawn', 'safe', 'gcd', 'lock', 'hold', 'jabT', 'want', 'block', 'pT', 'stam', 'flow', 'slide', 'stun', 'root', 'slow', 'hex', 'stealth', 'trip', 'ultT', 'rush', 'dashT', 'airT', 'venom', 'drT', 'reload', 'fireCd', 'rushDir'] as const;
+const FULL = ['tilt', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'aim'] as const, BITS = ['alive', 'air', 'fast', 'rode', 'dashNext', 'pOn', 'low', 'pend', 'bot', 'out'] as const, SMALL = ['jumps', 'jab', 'drN', 'kicked', 'venomBy'] as const, POINTS = ['hp', 'res', 'ult', 'wardHp'] as const, CD = ['q', 'e', 'r', 'dash', 'block'] as const;
+const TIMES = ['squat', 'land', 'perf', 'rest', 'skim', 'wave', 'ride', 'off', 'after', 'broken', 'pow', 'ward', 'calm', 'respawn', 'safe', 'gcd', 'lock', 'hold', 'jabT', 'want', 'block', 'pT', 'stam', 'flow', 'slide', 'stun', 'root', 'slow', 'hex', 'volley', 'sleep', 'stealth', 'trip', 'ultT', 'rush', 'dashT', 'airT', 'venom', 'drT', 'reload', 'fireCd', 'rushDir'] as const;
 const CLIMB = ['z1', 't', 'x0', 'y0', 'z0', 'x1', 'y1'] as const;
 function putUnit(o: Out, u: Unit) {
   for (const k of FULL) o.f32(u[k]); o.u16(BITS.reduce((b, k, n) => b | (u[k] ? 1 << n : 0), 0)); for (const k of SMALL) o.i8(u[k]); for (const k of POINTS) o.fix(u[k], 50); for (const k of TIMES) o.fix(u[k], 1000); for (const k of CD) o.fix(u.cd[k], 1000);
@@ -98,6 +98,8 @@ export class HostGame {
   seats(): Seat[] { return this.match.units.map(u => ({ team: u.team, name: u.name, cls: u.cls, bot: u.bot, out: u.out })); }
   /** Someone arrives mid-match and takes an empty slot on their team, or else a bot's place. Returns the seat, or -1 if the team is full of people. */
   join(p: Player): number { const had = this.who.indexOf(p.id); if (had >= 0) return had; const spots = this.match.units.filter(u => u.team === p.team && this.who[u.id] === null), u = spots.find(q => q.out) ?? spots.find(q => q.cls === p.cls) ?? spots[0]; if (!u) return -1; this.who[u.id] = p.id; this.match.seat(u, p.cls, p.name, false); this.open(p.id); return u.id; }
+  /** Someone picks another class during the match. */
+  change(id: string, cls: Cls) { const n = this.who.indexOf(id); if (n >= 0) this.match.change(this.match.units[n]!, cls); }
   /** A bot takes over from someone who left, or the slot goes empty if their team already has all the bots it may have. */
   leave(id: string) { const n = this.who.indexOf(id); this.lines.delete(id); if (n < 0) return; this.who[n] = null; const u = this.match.units[n]!; if (this.match.units.filter((q, i) => q.team === u.team && !q.out && this.who[i] === null).length > this.bots[u.team]) { this.match.vacate(u); return; } const used = new Set(this.match.units.map(q => q.name)); u.bot = true; u.name = NAMES.find(q => !used.has(q)) ?? 'Bot'; this.brains[n] = new Brain(this.skill); }
   receive(id: string, b: ArrayBuffer) {
@@ -118,7 +120,7 @@ export class HostGame {
 
 // ---- Guest side
 /** What your own fighter does shows at once from your own copy; everything else waits for the host's word. */
-const OWN = new Set<Ev['type']>(['shot', 'swing', 'smash', 'jump', 'airdash', 'land', 'wave', 'ride', 'kick', 'slide', 'mantle', 'deny']);
+const OWN = new Set<Ev['type']>(['shot', 'swing', 'smash', 'star', 'jump', 'airdash', 'land', 'wave', 'ride', 'kick', 'slide', 'mantle', 'deny']);
 export class GuestGame {
   match: Match; me: number; seq = 0; /** How far each fighter is drawn from where they really are, fading to nothing, so corrections glide instead of jumping. */ off: { x: number; y: number; z: number }[]; /** Where everyone was drawn one step ago. */ prev: { x: number; y: number; z: number }[] = []; private pending: Input[] = []; private fresh: ArrayBuffer | null = null; private seen = 0; private heard: Ev[] = [];
   constructor(seats: Seat[], me: number) { this.match = build(seats, 1); this.me = me; this.off = seats.map(() => ({ x: 0, y: 0, z: 0 })); }

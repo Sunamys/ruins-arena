@@ -56,3 +56,5 @@ table{width:100%;border-collapse:collapse}th,td{text-align:start;padding:6px 4px
 #ammo { min-width: 66px; display: flex; gap: 4px; align-items: baseline; justify-content: center; } #ammo b { font-size: 26px; }
 #cast { bottom: 150px; } #pow { bottom: 182px; }
 #info { position: absolute; bottom: 148px; left: 50%; translate: -50%; width: min(620px, calc(100% - 16px)); max-height: calc(100% - 158px); overflow: hidden; display: grid; gap: 8px; background: var(--paper); border-radius: 12px; padding: 14px 18px; } #info div { display: grid; grid-template-columns: 44px 28px 1fr; gap: 10px; align-items: center; line-height: 1.25; } #info div > b { text-align: center; font-weight: 800; overflow: hidden; } #info svg { width: 28px; height: 28px; } #info strong { font: 800 20px/1 'Alegreya Sans SC', sans-serif; } #info small { font-size: 15px; color: #6b553f; }
+
+#kits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } #kits [aria-pressed=true] { outline: 3px solid var(--us); outline-offset: -3px; } #kitmsg { margin: 6px 0 0; font-size: 15px; }

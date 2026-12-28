@@ -42,7 +42,7 @@ function read(): Input {
   for (const a of ['fire', 'melee', 'block', 'dash', 'crouch', 'jump', 'reload', 'q', 'e', 'r', 'c'] as const) i[a] = on(a); taps.clear(); /* Aim swings in to meet whatever the crosshair rests on. A raised shield just faces where you look. */ if (me.pOn) i.aim = look.yaw; return i;
 }
 const go = (v: boolean) => { live = v; $('info').hidden = true; held.clear(); taps.clear(); document.body.classList.toggle('live', v); };
-function stop() { go(false); if (locked()) document.exitPointerLock(); $('board').hidden = true; $('pause').hidden = false; $('resume').focus(); } function resume() { $('pause').hidden = true; go(true); void capture(); (document.activeElement as HTMLElement | null)?.blur(); }
+function stop() { go(false); if (locked()) document.exitPointerLock(); $('board').hidden = true; $('pause').hidden = false; kits(); $('resume').focus(); } function resume() { $('pause').hidden = true; go(true); void capture(); (document.activeElement as HTMLElement | null)?.blur(); }
 
 function setup(player: boolean) {
   const skill = +$<HTMLSelectElement>('skill').value, m = new Match(1 + Math.floor(Math.random() * 2e9)); brains = []; let n = 0;
@@ -50,7 +50,7 @@ function setup(player: boolean) {
   match = m; me = m.units[0]!; prev = []; view.reset(); m.events = []; attract = !player;
 }
 function begin() { unlock(); if (net) { net.kind === 'host' ? startOnline() : net.wire.send({ t: 'join' }); return; } setup(true); enter(); }
-function enter() { waiting = null; for (const id of ['lobby', 'board', 'pause', 'binds']) $(id).hidden = true; $('hud').hidden = false; $('feed').replaceChildren(); $('pops').replaceChildren(); dock(); { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = binds.first('info'); d.append('Hold ', b, ' to read your abilities'); $('feed').append(d); setTimeout(() => d.remove(), 9000); } say('Capture the zones', 2); $('ptitle').textContent = net ? 'Settings' : 'Paused'; $('swap').textContent = net ? net.kind === 'host' ? 'End match for everyone' : 'Leave match' : 'Change class'; look.yaw = me.aim; look.pitch = -0.1; go(true); void capture(); (document.activeElement as HTMLElement | null)?.blur(); }
+function enter() { waiting = null; for (const id of ['lobby', 'board', 'pause', 'binds']) $(id).hidden = true; $('hud').hidden = false; $('feed').replaceChildren(); $('pops').replaceChildren(); dock(); { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = binds.first('info'); d.append('Hold ', b, ' to read your abilities'); $('feed').append(d); setTimeout(() => d.remove(), 9000); } say('Capture the zones', 2); $('ptitle').textContent = net ? 'Settings' : 'Paused'; $('swap').textContent = net ? net.kind === 'host' ? 'End match for everyone' : 'Leave match' : 'Leave match'; look.yaw = me.aim; look.pitch = -0.1; go(true); void capture(); (document.activeElement as HTMLElement | null)?.blur(); }
 function lobby() { if (net?.game) { if (net.kind === 'host') { net.game = null; tell({ t: 'stop' }); } else { net.game = null; net.wire.send({ t: 'out' }); } } go(false); if (locked()) document.exitPointerLock(); waiting = null; for (const id of ['board', 'pause', 'hud', 'binds']) $(id).hidden = true; $('lobby').hidden = false; setup(false); room(); }
 const say = (s: string, t = 1.1) => { $('msg').textContent = s; msgT = t; };
 function board(title: string, end: boolean) { $('result').textContent = title; $('after').hidden = !end; $('rows').replaceChildren(...match!.units.filter(u => !u.out).sort((a, b) => a.team - b.team || b.k - a.k).map(u => { const r = document.createElement('tr'); if (u === me) r.className = 'me'; [u.name, CLASSES[u.cls].name, u.k, u.d].forEach((v, i) => { const d = document.createElement('td'); d.textContent = String(v); if (!i) d.className = 't' + u.team; r.append(d); }); return r; })); $('board').hidden = false; }
@@ -81,10 +81,12 @@ for (const id of ['lobby', 'pause']) $(id).querySelector<HTMLElement>('.tobinds'
 
 // ---- HUD
 interface KeyBox { el: HTMLElement; shade: HTMLElement; num: HTMLElement; get: () => [left: number, total: number, ok: boolean] } let boxes: KeyBox[] = [];
+let docked: Cls | null = null;
 function dock() {
+  docked = me.cls;
   const k = CLASSES[me.cls].kit, slot = (s: 'q' | 'e' | 'r') => () => [me.cd[s], k[s].cd, me.res >= k[s].cost && me.lock <= 0] as [number, number, boolean], defs: ['q' | 'e' | 'r' | 'c' | 'block' | 'dash', string, string, KeyBox['get']][] = [['q', k.q.name, k.q.text, slot('q')], ['e', k.e.name, k.e.text, slot('e')], ['r', k.r.name, k.r.text, slot('r')], ['c', k.c.name, k.c.text, () => [0, 1, me.ult >= 100]], ['block', 'Block', 'Hold to block melee and turn bullets back. It also takes the damage for any teammate standing inside it. What it soaks up heals you, but it breaks when its charge runs out. Raise it just as a hit lands for a perfect block: it stays up for a moment, free, even if you let go.', () => [me.broken, BLOCK.stun, true]], ['dash', 'Dash', 'A short burst of speed, on the ground or in the air. Tap it just as you jump, off the ground or a wall, to wavedash with no cooldown.', () => [me.cd.dash, FLOW.dashCd, me.root <= 0]]];
   boxes = defs.map(([key, name, , get]) => { const el = document.createElement('div'), b = document.createElement('b'), shade = document.createElement('em'), num = document.createElement('s'); el.className = 'key'; el.setAttribute('role', 'img'); el.setAttribute('aria-label', name); b.dataset.k = key; b.textContent = binds.first(key); el.append(icon(me.cls, key), b, shade, num); return { el, shade, num, get }; });
-  $('info').replaceChildren(...defs.map(([key, name, about]) => { const r = document.createElement('div'), b = document.createElement('b'), d = document.createElement('p'), n = document.createElement('strong'), c = document.createElement('small'), a = key === 'q' || key === 'e' || key === 'r' ? k[key] : null; b.dataset.k = key; b.textContent = binds.first(key); n.textContent = name; c.textContent = key === 'c' ? 'Ultimate: needs a full charge' : key === 'dash' ? `${FLOW.dashCd} s cooldown, once per jump in the air` : a ? [a.cost ? `${a.cost} ${CLASSES[me.cls].resource.toLowerCase()}` : '', `${a.cd} s cooldown`, a.cast ? `${a.cast} s to cast` : ''].filter(Boolean).join(', ') : ''; d.append(n, ' ', c, document.createElement('br'), about.replace('Ultimate. ', '')); r.append(b, icon(me.cls, key), d); return r; })); $('keys').replaceChildren(...boxes.map(b => b.el));
+  $('info').replaceChildren(...defs.map(([key, name, about]) => { const r = document.createElement('div'), b = document.createElement('b'), d = document.createElement('p'), n = document.createElement('strong'), c = document.createElement('small'), a = key === 'q' || key === 'e' || key === 'r' ? k[key] : null; b.dataset.k = key; b.textContent = binds.first(key); n.textContent = name; c.textContent = key === 'c' ? 'Ultimate: needs a full charge' : key === 'dash' ? `${FLOW.dashCd} s cooldown, shared by the ground and the air` : a ? [a.cost ? `${a.cost} ${CLASSES[me.cls].resource.toLowerCase()}` : '', `${a.cd} s cooldown`, a.cast ? `${a.cast} s to cast` : ''].filter(Boolean).join(', ') : ''; d.append(n, ' ', c, document.createElement('br'), about.replace('Ultimate. ', '')); r.append(b, icon(me.cls, key), d); return r; })); $('keys').replaceChildren(...boxes.map(b => b.el));
 }
 const q1 = (s: string) => document.querySelector<HTMLElement>(s)!, sx = (s: string, v: number) => { q1(s).style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; }, text = (e: HTMLElement, s: string) => { if (e.textContent !== s) e.textContent = s; };
 /** Two bars, each with a pale trail behind what was just lost: the block charge in gold, and under it, a little bigger, health. */
@@ -94,13 +96,14 @@ function life(max: number) {
   g.classList.toggle('held', me.block > 0); g.classList.toggle('perfect', me.perf > 0); g.classList.toggle('broke', me.broken > 0); $('life').classList.toggle('hurt', me.alive && me.hp < max * 0.35);
 }
 function hud(dt: number) {
+  if (docked !== me.cls) dock();
   const m = match!, c = CLASSES[me.cls], left = Math.max(0, MATCH - m.time); text($('s0'), String(m.score[0])); text($('s1'), String(m.score[1])); text($('clock'), `${left / 60 | 0}:${String(left % 60 | 0).padStart(2, '0')}`); m.zones.forEach((z, i) => { ($('zones').children[i] as HTMLElement).className = z.owner < 0 ? '' : 't' + z.owner; });
   life(c.hp); sx('.rs i', me.res / 100); text(q1('.rs span'), `${Math.floor(me.res)} ${c.resource.toLowerCase()}`);
   boxes.forEach((b, i) => { const [l, t, ok] = b.get(), ult = i === 3; b.shade.style.transform = `scaleY(${ult ? 1 - me.ult / 100 : i === 4 ? 1 - me.stam : Math.min(1, l / t)})`; text(b.num, i === 4 ? me.broken > 0 ? String(Math.ceil(me.broken)) : '' : ult ? (me.ult < 100 ? `${Math.floor(me.ult)}%` : '') : l > 0 ? (l < 1 ? l.toFixed(1) : String(Math.ceil(l))) : ''); b.el.classList.toggle('no', !ok && l <= 0 && !ult); b.el.classList.toggle('up', ult && ok); if (i === 4) b.el.classList.toggle('low', me.stam < 0.3); });
   const n = level(me); $('pow').hidden = !n; if (n) { sx('#pow i', me.pow / POWER.time); text(q1('#pow span'), `Power ${n}: deal ${Math.round(n * POWER.dmg * 100)}% more, take ${Math.round(n * POWER.guard * 100)}% less`); }
   text(q1('#ammo b'), me.reload > 0 ? '…' : String(me.ammo)); text(q1('#ammo span'), me.reload > 0 ? 'reloading' : `of ${c.gun.mag}`);
   $('cast').hidden = !me.cast; if (me.cast) { sx('#cast i', me.cast.t / me.cast.dur); text(q1('#cast span'), c.kit[me.cast.slot].name); }
-  if (!me.alive) say(`Back in ${Math.max(1, Math.ceil(me.respawn))}`, 0.1); else if (me.broken > 0) say('Block broken', 0.1); else if (me.trip > 0) say('Knocked down', 0.1); else if (me.stun > 0) say('Stunned', 0.1); else if (me.hex > 0) say('Hexed', 0.1); else if ((msgT -= dt) <= 0) text($('msg'), '');
+  if (!me.alive) say(`Back in ${Math.max(1, Math.ceil(me.respawn))}`, 0.1); else if (me.broken > 0) say('Block broken', 0.1); else if (me.trip > 0) say('Knocked down', 0.1); else if (me.stun > 0) say('Stunned', 0.1); else if (me.hex > 0) say('Hexed', 0.1); else if (me.sleep > 0) say('Asleep', 0.1); else if ((msgT -= dt) <= 0) text($('msg'), '');
 }
 function events(m: Match) {
   for (const e of m.events) {
@@ -120,7 +123,7 @@ function quiet(f: () => void) { const saved = { ...sfx }; for (const k of Object
 
 function cards() {
   $('classes').replaceChildren(...ALL.map(c => { const d = CLASSES[c], b = document.createElement('button'), cv = document.createElement('canvas'), n = document.createElement('strong'), r = document.createElement('span'), ul = document.createElement('ul'); b.type = 'button'; b.className = 'cls'; b.dataset.c = c; b.setAttribute('aria-pressed', String(c === pick)); cv.width = 660; cv.height = 400; view.portrait(cv, c); n.textContent = d.name; r.textContent = `${d.role}. ${d.gun.name}, ${d.resource.toLowerCase()}.`;
-    for (const s of ['q', 'e', 'r', 'c'] as Slot[]) { const li = document.createElement('li'), t = document.createElement('b'), k = document.createElement('b'); k.dataset.k = s; k.textContent = binds.first(s); t.append(k, ` ${d.kit[s].name}: `); li.append(t, d.kit[s].text.replace('Ultimate. ', '')); ul.append(li); } b.append(cv, n, r, ul); b.onclick = () => { pick = c; change(); document.querySelectorAll<HTMLElement>('.cls').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.c === c))); }; return b; }));
+    for (const s of ['q', 'e', 'r', 'c'] as Slot[]) { const li = document.createElement('li'), t = document.createElement('b'), k = document.createElement('b'); k.dataset.k = s; k.textContent = binds.first(s); t.append(k, ` ${d.kit[s].name}: `); li.append(t, d.kit[s].text.replace('Ultimate. ', '')); ul.append(li); } b.append(cv, n, r, ul); b.onclick = () => choose(c); return b; }));
 }
 let last = 0, acc = 0, prev: { x: number; y: number; z: number }[] = [];
 function frame(now: number) {
@@ -149,7 +152,14 @@ function room() {
 /** While a connection is being made, nothing else can be started. */
 function busy(s: string) { note(s); $<HTMLButtonElement>('open').disabled = $<HTMLButtonElement>('play').disabled = true; $('play').textContent = 'Connecting…'; }
 /** Our own name, class or team changed in the lobby. */
-function change(team?: 0 | 1) { if (!net) return; const set = { name: myName(), cls: pick, ...(team === undefined ? {} : { team }) }; if (net.kind === 'guest') net.wire.send({ t: 'set', ...set }); else { alter('host', set); room(); } }
+function change(team?: 0 | 1) { if (!net) return; const set = { name: myName(), cls: pick, ...(team === undefined ? {} : { team }) }; if (net.kind === 'guest') net.wire.send({ t: 'set', ...set }); else { alter('host', set); net.game?.change('host', pick); room(); } }
+/** Pick a class, in the lobby or from the menu during a match. */
+function choose(c: Cls) { pick = c; change(); document.querySelectorAll<HTMLElement>('.cls').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.c === c))); if (!net && !attract) match!.change(me, c); kits(); }
+/** The class buttons in the menu, and when a new choice takes effect. */
+function kits() {
+  $('kits').replaceChildren(...ALL.map(c => { const b = document.createElement('button'); b.type = 'button'; b.dataset.p = c; b.textContent = CLASSES[c].name; b.setAttribute('aria-pressed', String(c === pick)); b.onclick = () => { choose(c); $('kits').querySelector<HTMLElement>(`[data-p=${c}]`)!.focus(); }; return b; }));
+  $('kitmsg').textContent = pick === me.cls ? 'Pick another class to come back as it.' : me.alive && me.safe <= 0 ? `You will be ${pick === 'orc' || pick === 'elf' ? 'an' : 'a'} ${CLASSES[pick].name} the next time you come back.` : `Changing to ${CLASSES[pick].name}.`;
+}
 function alter(id: string, m: { name?: unknown; cls?: unknown; team?: unknown }) { const h = net as Hosting, p = h.players.find(q => q.id === id); if (!p) return; if (m.name !== undefined) p.name = cleanName(m.name); if (isCls(m.cls)) p.cls = m.cls; if ((m.team === 0 || m.team === 1) && m.team !== p.team && h.players.filter(q => q.team === m.team).length < TEAM_SIZE) p.team = m.team; }
 function quit(why = '') { const n = net; net = null; if (n?.kind === 'host') { for (const { w } of n.wires.values()) { w.onClose = () => {}; w.send({ t: 'bye' }); } setTimeout(n.stop, 300); } else if (n) { n.wire.onClose = () => {}; n.wire.close(); history.replaceState(null, '', location.pathname + location.search); } lobby(); note(why); }
 async function openLobby() {
@@ -164,7 +174,7 @@ function greet(w: Wire) {
     if (m.t === 'hi' && !inn) {
       const no = m.v !== PROTO ? 'Your page is a different version of the game. Reload it, and ask the host to reload too.' : h.players.length >= TEAM_SIZE * 2 ? 'This lobby is full.' : ''; if (no) { w.send({ t: 'no', why: no }); setTimeout(() => w.close(), 500); return; }
       const n = (t: number) => h.players.filter(q => q.team === t).length; h.wires.set(w.id, { w, at: performance.now() }); h.players.push({ id: w.id, name: cleanName(m.name), cls: isCls(m.cls) ? m.cls : 'orc', team: n(1) < n(0) ? 1 : 0 }); room();
-    } else if (!inn) return; else if (m.t === 'set') { alter(w.id, m); room(); }
+    } else if (!inn) return; else if (m.t === 'set') { alter(w.id, m); if (isCls(m.cls)) h.game?.change(w.id, m.cls); room(); }
     else if (m.t === 'join' && h.game && !h.game.match.over) { const you = h.game.join(h.players.find(q => q.id === w.id)!); if (you < 0) w.send({ t: 'note', why: 'That team is full of players. Pick the other one.' }); else { w.send({ t: 'start', you, seats: h.game.seats() }); tell({ t: 'seats', seats: h.game.seats() }); h.wires.get(w.id)!.at = performance.now(); } }
     else if (m.t === 'out' && h.game) { h.game.leave(w.id); tell({ t: 'seats', seats: h.game.seats() }); }
   };

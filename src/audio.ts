@@ -103,6 +103,8 @@ export const sfx = {
   zone(us: boolean) { (us ? [392, 523, 659] : [392, 330, 262]).forEach((f, i) => tone(f, f, 0.18, 0.25, 'triangle', i * 0.1)); }, deny() { tone(190, 150, 0.09, 0.2, 'square'); }, broke() { tone(620, 160, 0.2, 0.3, 'sawtooth'); },
   /** The Orc's war cry: an iron bar struck twice, then a warm chord over it. */
   rally(v: number) { if (!ctx) return; const t = ctx.currentTime; forge(196, 0.45 * v, 0.6, 65.4, 0.9, 0.4); forge(196, 0.55 * v, 0.9, 65.4, 0.9, 0.4, 0.14); [523.3, 659.3, 784].forEach(f => tink(f, 0.2 * v, 0.8, t + 0.17, 'orc')); },
+  /** One bolt of the Elf's ultimate: a sharp cut of air with a light bar of the block's steel in it, climbing the scale as the volley goes on. */
+  star(n: number, v: number) { if (!ctx) return; zip(5200, 900, 0.09, 0.5 * v); tink([523.3, 587.3, 659.3, 784, 880, 1046.5][n >> 1]!, 0.3 * v, 0.35, ctx.currentTime, 'elf'); },
   sweep(v: number) { rush(1100, 0.42, 0.7 * v, 0.12); tone(120, 45, 0.3, 0.5 * v); },
   mantle(v: number) { rush(1000, 0.26, 0.4 * v, 0.08); tone(110, 70, 0.12, 0.35 * v); }, wave(v: number) { rush(900, 0.4, 0.45 * v, 0.02); }, kick(v: number) { tone(150, 60, 0.1, 0.45 * v); rush(1300, 0.16, 0.4 * v); },
   airdash(v: number) { rush(1700, 0.22, 0.4 * v, 0.03); },
