@@ -46,7 +46,7 @@ let struck = -9; /** Each class strikes in its own octave: iron low, silver and 
 export const sfx = {
   /** A bullet hitting a fighter. Your own hits climb the scale while they keep coming, then play around its top; pellets that land together become a quick strum. */
   tink(who: 'mine' | 'me' | 'other', dmg: number, v: number, gun = 'goblin') {
-    if (!ctx) return; const t = ctx.currentTime, w = Math.min(1, dmg / 40);
+    if (!ctx) return; const t = ctx.currentTime, w = Math.min(1, dmg / 52);
     if (who === 'me') { tink(SCALE[Math.floor(Math.random() * 3)]! / 2, 0.16, w, t, gun); return; } if (who === 'other') { tink(SCALE[Math.floor(Math.random() * 4)]!, 0.09 * v, w * 0.5, t, gun); return; }
     if (t - ended > 1.3) run = 0; ended = t; const top = SCALE.length, n = run < top ? run : top - 3 + [1, 0, 2, 1, 2, 0][(run - top) % 6]!; run++; slot = Math.max(t, slot + 0.032); if (slot - t > 0.25) { slot -= 0.032; return; } tink(SCALE[n]!, 0.3 + 0.16 * w, w, slot, gun);
   },
