@@ -1,0 +1,33 @@
+// Pictures of Arthur's abilities (and Lilith's leaves) into dist/checks: node tools/arthur.cjs ride,lake,stone,claim
+const { open, out } = require('./page.cjs'), want = (process.argv[2] ?? 'ride,lake,stone,claim').split(',');
+(async () => { const { b, p } = await open({ width: 900, height: 560 }); await p.click('[data-c=human]'); await p.click('#play'); await p.waitForTimeout(400);
+ await p.evaluate(() => { const g = game(), { match: m, view, look } = g, draw = view.draw.bind(view); window.step = m.step.bind(m); m.step = () => {}; view.draw = () => {}; const me = window.me0 = () => game().me;
+  window.go = (n, f = () => ({}), h = () => ({})) => { for (let i = 0; i < n; i++) { const pr = m.units.map(u => ({ x: u.x, y: u.y, z: u.z })); step(m.units.map(u => ({ ...u.prev, mx: 0, my: 0, slope: 0, fire: false, alt: false, melee: false, light: false, q: false, e: false, r: false, c: false, jump: false, dash: false, block: false, aim: u.aim, tx: u.x + 200, ty: u.y, ...(u === me() ? f(i) : h(u, i)) }))); for (const e of m.events) view.event(e, m, me()); m.events = []; if (i > n - 16 || i % 8 === 0) draw(m, me(), look, 1 / 60, 1, pr); } };
+  window.set = (cls, yaw) => { m.fields.length = 0; m.shots.length = 0; m.units.forEach((u, i) => { u.safe = 0; u.stam = 1; u.hp = 400; Object.assign(u, { x: 200 + i * 60, y: 200, vx: 0, vy: 0, cast: null, melee: null, stun: 0 }); }); Object.assign(me(), { cls, x: 760, y: 2330, aim: 0, z: 0, stam: 1, res: 100, jumps: 1, air: false, rush: 0, claim: 0, blade: 0, ultT: 0, gcd: 0, block: 0, pOn: false, ammo: 6 }); for (const k in me().cd) me().cd[k] = 0; look.yaw = yaw; look.pitch = -0.1; const f = m.units.filter(u => u.team !== me().team); Object.assign(f[0], { cls: 'human', x: 1010, y: 2290, aim: 3.14, z: 0 }); Object.assign(f[1], { cls: 'elf', x: 930, y: 2400, aim: 0.6, z: 0 }); }; });
+ const shot = n => p.screenshot({ path: `${out}/arthur-${n}.png` });
+ p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', e => { if (/ERROR|THREE/.test(e.text())) console.log(e.text().slice(0, 900)); });
+
+ const run = async (n, yaw, pitch, f) => { if (!want.includes(n) && !want.includes('all')) return; await p.evaluate(([yaw, pitch]) => { set('orc', yaw); look.pitch = pitch; go(6); }, [yaw, pitch]); await f(n); };
+ await p.evaluate(() => { window.look = game().look; window.aid = (k, f) => go(k, f); });
+ await run('ride', 1.75, 0.02, async n => { await p.evaluate(() => { go(1, () => ({ aim: 0, q: true })); go(16, () => ({ aim: 0 })); }); await shot(n); });
+ await run('ride2', 0, -0.05, async n => { await p.evaluate(() => { go(1, () => ({ aim: 0, q: true })); go(22, () => ({ aim: 0 })); }); await shot(n); });
+ await run('lake', 0, -0.12, async n => { await p.evaluate(() => { go(26, i => ({ aim: 0, e: i < 3, tx: me0().x + 150, ty: me0().y + 95 })); }); await shot(n + 'A'); await p.evaluate(() => go(9)); await shot(n + 'B'); await p.evaluate(() => go(14)); await shot(n + 'C'); });
+ await run('wave', 0, -0.05, async n => { await p.evaluate(() => { me0().blade = 7; me0().aim = 0; go(12, () => ({ aim: 0 })); go(13, i => ({ aim: 0, light: i < 1 }));  }); await shot(n); });
+ await run('great', 0.5, -0.05, async n => { await p.evaluate(() => { go(6, () => ({ aim: 0 })); game().match.shoot(me0(), 'wave', 0, 1150, 1100, 28, 0, true); go(8, () => ({ aim: 0 }));  }); await shot(n); });
+ await run('stone', 0.15, 0.06, async n => { await p.evaluate(() => { go(75, i => ({ aim: 0, r: i < 20, tx: me0().x + 230, ty: me0().y + 40 })); }); await shot(n); });
+ await run('claim', 1.2, 0.06, async n => { await p.evaluate(() => { go(75, i => ({ aim: 0, r: i < 20, tx: me0().x + 230, ty: me0().y + 40 })); go(1, () => ({ aim: 0, r: true })); go(36, () => ({ aim: 0 })); }); await shot(n + 'A'); await p.evaluate(() => go(14)); await shot(n + 'B'); });
+ await run('claim2', 0, -0.1, async n => { await p.evaluate(() => { go(75, i => ({ aim: 0, r: i < 20, tx: me0().x + 230, ty: me0().y + 40 })); go(1, () => ({ aim: 0, r: true })); go(53, () => ({ aim: 0 })); }); await shot(n); });
+ await run('blade', 0.5, -0.05, async n => { await p.evaluate(() => { me0().blade = 7; go(12); go(24, i => ({ aim: 0, light: i < 1 })); }); await shot(n); });
+ await run('own', 0, -0.1, async n => { await p.evaluate(() => { go(25, () => ({ aim: 0, block: true })); }); await shot(n); });
+ await run('own2', 2.6, -0.1, async n => { await p.evaluate(() => { go(25, () => ({ aim: 0, block: true })); me0().stam = 0.4; go(2, () => ({ aim: 0, block: true })); }); await shot(n); });
+ await run('own3', 2.6, -0.1, async n => { await p.evaluate(() => { go(25, () => ({ aim: 0, block: true })); }); await shot(n); });
+ await run('rideR', -1.5, 0.02, async n => { await p.evaluate(() => { go(1, () => ({ aim: 0, q: true })); go(16, () => ({ aim: 0 })); }); await shot(n); });
+ await run('near', 0, 0.1, async n => { await p.evaluate(() => { go(75, i => ({ aim: 0, r: i < 20, tx: me0().x + 230, ty: me0().y })); const f = game().match.fields.find(f => f.kind === 'slab'); Object.assign(me0(), { x: f.x - 330, y: f.y + 100 }); look.yaw = 0.1; look.pitch = 0.42; game().match.units.forEach(u => { if (u !== me0()) u.x = 200; }); go(12); }); await shot(n); });
+ for (const [n, k, y] of [['leafA', 26, 0.5], ['leafB', 70, 0.5]]) await run(n, y, -0.08, async n => { await p.evaluate(k => { set('elf', 0.5); go(4); game().match.units.forEach(u => { if (u !== me0()) u.x = 200; }); for (let i = 0; i < k; i += 15) go(15, () => ({ aim: 0, melee: true })); }, k); await shot(n); });
+ await run('table', 0, -0.12, async n => { await p.evaluate(() => { me0().ultT = 8; go(25, () => ({ aim: 0, block: true })); }); await shot(n); });
+ await run('table2', 0, 0.02, async n => { await p.evaluate(() => { set('human', 0); const o = game().match.units.filter(u => u.team === me0().team && u !== me0())[0]; Object.assign(o, { cls: 'orc', x: 1240, y: 2290, z: 0, aim: 2.9 }); go(4); Object.assign(o, { ultT: 8, stam: 0.9 }); go(25, () => ({ aim: 0 }), u => ({ block: u === o })); }); await shot(n); });
+ await run('leap', 1, 0.05, async n => { await p.evaluate(() => { Object.assign(me0(), { z: 120, air: true, vz: 60 }); go(14, () => ({ aim: 0, melee: true, slope: 0.1 })); go(12, () => ({ aim: 0, slope: 0.1 })); }); await shot(n); });
+ await run('shot', 0.9, 0, async n => { await p.evaluate(() => go(3, () => ({ aim: 0, fire: true }))); await shot(n); });
+ await run('spear', 0.9, 0, async n => { await p.evaluate(() => go(4, () => ({ aim: 0, alt: true }))); await shot(n); });
+ await run('walk', 1.1, 0, async n => { await p.evaluate(() => go(40, () => ({ aim: 0, mx: 1 }))); await shot(n); });
+ await b.close(); })().catch(e => { console.error(String(e).slice(0, 400)); process.exit(1); });

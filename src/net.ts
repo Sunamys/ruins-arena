@@ -6,10 +6,10 @@ import { Brain } from './bots.ts';
 import { Demon, FIERCE } from './raid.ts';
 
 /** Raise this whenever messages or rules change, so an old page cannot join a new one. */
-export const PROTO = 48;
+export const PROTO = 49;
 /** Steps between snapshots (20 a second), and how many recent inputs each packet repeats in case earlier ones were lost. */
 export const EVERY = 3, REPEAT = 5;
-const CLS: Cls[] = ['orc', 'elf', 'human'], SLOT: Slot[] = ['q', 'e', 'r', 'c'], SHOT: Shot['kind'][] = ['gun', 'rime', 'venom', 'star', 'axe'], PHASE = ['wind', 'strike', 'rec'] as const;
+const CLS: Cls[] = ['orc', 'elf', 'human'], SLOT: Slot[] = ['q', 'e', 'r', 'c'], SHOT: Shot['kind'][] = ['gun', 'rime', 'venom', 'star', 'wave'], PHASE = ['wind', 'strike', 'rec'] as const;
 const KEYS = ['fire', 'melee', 'light', 'block', 'dash', 'crouch', 'jump', 'reload', 'q', 'e', 'r', 'c', 'alt'] as const;
 
 // ---- Packing. Positions keep full precision; timers and the like are rounded into two bytes.
@@ -32,7 +32,7 @@ function putInput(o: Out, i: Input) { o.u16(KEYS.reduce((b, k, n) => b | (i[k] ?
 function getInput(d: In): Input { const b = d.u16(), i = idle(); KEYS.forEach((k, n) => { i[k] = !!(b & 1 << n); }); i.mx = d.fix(10000); i.my = d.fix(10000); i.aim = d.f32(); i.tx = d.fix(8); i.ty = d.fix(8); i.slope = d.f32(); return i; }
 
 const FULL = ['spun', 'hp', 'verdict', 'tilt', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'aim'] as const, BITS = ['alive', 'air', 'fast', 'rode', 'deep', 'dashNext', 'pOn', 'low', 'pend', 'bot', 'out'] as const, SMALL = ['jumps', 'jab', 'drN', 'kicked', 'venomBy', 'bleedBy', 'judgeBy'] as const, POINTS = ['res', 'ult', 'wardHp'] as const, CD = ['q', 'e', 'r', 'dash', 'air', 'block'] as const;
-const TIMES = ['squat', 'land', 'perf', 'rest', 'skim', 'wave', 'ride', 'off', 'after', 'broken', 'dare', 'gore', 'ward', 'calm', 'respawn', 'safe', 'gcd', 'lock', 'hold', 'jabT', 'want', 'block', 'pT', 'stam', 'flow', 'slide', 'stun', 'root', 'slow', 'hex', 'judge', 'volley', 'sleep', 'stealth', 'trip', 'ultT', 'rush', 'dashT', 'airT', 'venom', 'bleed', 'bleedN', 'drT', 'reload', 'fireCd', 'rushDir', 'soar', 'wings', 'flung', 'spin'] as const;
+const TIMES = ['squat', 'land', 'perf', 'rest', 'skim', 'wave', 'ride', 'off', 'after', 'broken', 'dare', 'gore', 'ward', 'calm', 'respawn', 'safe', 'gcd', 'lock', 'hold', 'jabT', 'want', 'block', 'pT', 'stam', 'flow', 'slide', 'stun', 'root', 'slow', 'hex', 'judge', 'volley', 'sleep', 'stealth', 'trip', 'ultT', 'rush', 'dashT', 'airT', 'venom', 'bleed', 'bleedN', 'drT', 'reload', 'fireCd', 'rushDir', 'soar', 'wings', 'flung', 'spin', 'claim', 'blade'] as const;
 const WISPS = ['x', 'y', 'vx', 'vy', 'gx', 'gy', 't', 'think', 'dir', 'calm'] as const;
 const CLIMB = ['z1', 't', 'x0', 'y0', 'z0', 'x1', 'y1', 'cut'] as const;
 function putUnit(o: Out, u: Unit) {
@@ -50,7 +50,7 @@ function getUnit(d: In, u: Unit) {
   if (has & 2) { const q = d.u8(), m: NonNullable<Unit['melee']> = { kind: q & 1 ? 'heavy' : 'light', phase: PHASE[q >> 1 & 3]!, t: d.fix(1000), hit: d.ids() }; if (q & 8) m.tgt = d.u8(); if (q & 16) { m.dir = d.f32(); m.v = d.fix(10); m.len = d.f32(); } if (q & 32) m.power = d.f32(); if (q & 64) m.sky = true; if (q & 128) m.top = true; u.melee = m; } else u.melee = null;
   u.climb = has & 4 ? Object.fromEntries(CLIMB.map(k => [k, d.f32()])) as unknown as Unit['climb'] : null;
 }
-const FIELD: Field['kind'][] = ['fire', 'dawn', 'doom', 'slab', 'blood'];
+const FIELD: Field['kind'][] = ['fire', 'dawn', 'doom', 'slab', 'blood', 'lake'];
 /** The whole match in about two kilobytes. `ack` is the last input of the receiving guest that the match has used. */
 export function pack(m: Match, tick: number, ack: number): ArrayBuffer {
   const o = new Out(); o.u32(tick); o.u32(ack); o.u32(m.seed); o.f64(m.time); o.u8((m.over ? 1 : 0) | (m.pulled ? 2 : 0) | (m.rage ? 4 : 0)); o.f64(m.score[0]); o.f64(m.score[1]); { const w = m.wisp; o.i8(w.owner); for (const k of WISPS) o.f64(w[k]); }
