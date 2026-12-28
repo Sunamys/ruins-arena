@@ -5,12 +5,21 @@ export type Slot = 'q' | 'e' | 'r' | 'c';
 export interface Input { mx: number; my: number; aim: number; tx: number; ty: number; fire: boolean; melee: boolean; parry: boolean; dash: boolean; crouch: boolean; jump: boolean; slope: number; reload: boolean; q: boolean; e: boolean; r: boolean; c: boolean }
 export const idle = (): Input => ({ mx: 0, my: 0, aim: 0, tx: 0, ty: 0, fire: false, melee: false, parry: false, dash: false, crouch: false, jump: false, slope: 0, reload: false, q: false, e: false, r: false, c: false });
 
-export const W = 2400, H = 1500, DT = 1 / 60, R = 24, LIMIT = 40, MATCH = 360;
-export interface Rect { x: number; y: number; w: number; h: number }
-const half: [number, number, number, number][] = [[380, 560, 50, 380], [620, 220, 300, 55], [620, 220, 55, 260], [760, 660, 55, 190], [540, 1010, 55, 250], [880, 1190, 240, 55], [1000, 480, 200, 50], [1000, 960, 90, 90], [1080, 640, 50, 50]];
-export const WALLS: Rect[] = [...half.map(([x, y, w, h]) => ({ x, y, w, h })), ...half.map(([x, y, w, h]) => ({ x: W - x - w, y: H - y - h, w, h })), { x: 0, y: 0, w: W, h: 40 }, { x: 0, y: H - 40, w: W, h: 40 }, { x: 0, y: 0, w: 40, h: H }, { x: W - 40, y: 0, w: 40, h: H }];
+export const W = 2800, H = 1800, DT = 1 / 60, R = 24, LIMIT = 80, MATCH = 480, TEAM_SIZE = 6;
+/** `top` is set only on blocks that hold the bridge up; the rest are `TOP` high and can be climbed. */
+export interface Rect { x: number; y: number; w: number; h: number; top?: number }
+/** The bridge: a slab with room to walk underneath, `DECK` high and `SLAB` thick. */
+export const DECK = 180, SLAB = 20, UNDER = DECK - SLAB, BRIDGE: Rect = { x: 960, y: 780, w: 880, h: 240 };
+/** Solid wedges up to the bridge: one at each end, one on each side of the middle. They climb along `axis` in direction `up`. */
+export interface Ramp extends Rect { axis: 'x' | 'y'; up: 1 | -1 }
+export const RAMPS: Ramp[] = [{ x: 480, y: 780, w: 480, h: 240, axis: 'x', up: 1 }, { x: 1840, y: 780, w: 480, h: 240, axis: 'x', up: -1 }, { x: 1320, y: 400, w: 160, h: 380, axis: 'y', up: 1 }, { x: 1320, y: 1020, w: 160, h: 380, axis: 'y', up: -1 }];
+export function rampAt(r: Ramp, x: number, y: number) { const t = Math.max(0, Math.min(1, r.axis === 'x' ? (x - r.x) / r.w : (y - r.y) / r.h)); return (r.up > 0 ? t : 1 - t) * DECK; }
+// Laid out after Blade's Edge Arena: starts in opposite corners, a bridge across the middle, pillars beside and under it. The other half is this one turned half way round.
+const half: [number, number, number, number, number?][] = [[150, 1400, 200, 45], [420, 1500, 45, 180], [1080, 560, 80, 80], [1080, 1160, 80, 80], [1110, 865, 70, 70, UNDER]];
+const block = (x: number, y: number, w: number, h: number, top?: number): Rect => top ? { x, y, w, h, top } : { x, y, w, h };
+export const WALLS: Rect[] = [...half.map(([x, y, w, h, t]) => block(x, y, w, h, t)), ...half.map(([x, y, w, h, t]) => block(W - x - w, H - y - h, w, h, t)), { x: 0, y: 0, w: W, h: 40 }, { x: 0, y: H - 40, w: W, h: 40 }, { x: 0, y: 0, w: 40, h: H }, { x: W - 40, y: 0, w: 40, h: H }];
 export const ZONE_R = 120;
-export const ZONES = [{ name: 'A', x: 740, y: 1100 }, { name: 'B', x: W / 2, y: H / 2 }, { name: 'C', x: W - 740, y: H - 1100 }];
+export const ZONES = [{ name: 'A', x: 800, y: 1380, z: 0 }, { name: 'B', x: W / 2, y: H / 2, z: DECK }, { name: 'C', x: W - 800, y: H - 1380, z: 0 }];
 
 export interface Ability { name: string; text: string; cost: number; cd: number; cast: number }
 export interface ClassDef { name: string; role: string; hp: number; speed: number; resource: 'Rage' | 'Energy' | 'Mana'; gun: { name: string; dmg: number; n: number; cd: number; range: number; speed: number; spread: number; mag: number; reload: number }; kit: Record<Slot, Ability> }
@@ -65,7 +74,7 @@ const GCD = 0.7;
 
 export interface Unit {
   id: number; team: 0 | 1; cls: Cls; bot: boolean; name: string; x: number; y: number; vx: number; vy: number; aim: number;
-  z: number; vz: number; air: boolean; jumps: number; squat: number; land: number; fast: boolean; climb: { t: number; x0: number; y0: number; z0: number; x1: number; y1: number } | null; ward: number; wardHp: number; skim: number; wave: number; after: number; dashNext: boolean; kicked: number; tilt: number; broken: number; pow: number; powWho: number[];
+  z: number; vz: number; air: boolean; jumps: number; squat: number; land: number; fast: boolean; climb: { z1: number; t: number; x0: number; y0: number; z0: number; x1: number; y1: number } | null; ward: number; wardHp: number; skim: number; wave: number; after: number; dashNext: boolean; kicked: number; tilt: number; broken: number; pow: number; powWho: number[];
   hp: number; sh: number; res: number; ult: number; calm: number; alive: boolean; respawn: number; safe: number;
   cd: Record<'q' | 'e' | 'r' | 'dash' | 'parry', number>; gcd: number; lock: number;
   cast: { slot: Slot; t: number; dur: number; tx: number; ty: number } | null;
@@ -74,7 +83,7 @@ export interface Unit {
   venom: number; venomBy: number; drN: number; drT: number; ammo: number; reload: number; fireCd: number; k: number; d: number; prev: Input;
 }
 export interface Shot { x: number; y: number; z: number; sl: number; vx: number; vy: number; left: number; dmg: number; team: 0 | 1; by: number; kind: 'gun' | 'rime' | 'venom' | 'star'; hit: number[] }
-export interface Field { kind: 'trap' | 'tempest'; x: number; y: number; r: number; t: number; team: 0 | 1; by: number; arm: number }
+export interface Field { kind: 'trap' | 'tempest'; x: number; y: number; z: number; r: number; t: number; team: 0 | 1; by: number; arm: number }
 export interface Zone { owner: -1 | 0 | 1; prog: number } // prog runs from -1 (team 0) to 1 (team 1)
 export type Ev = { type: 'shot'; id: number; x: number; y: number; aim: number } | { type: 'dmg'; id: number; by: number; n: number; x: number; y: number; melee: boolean; gun: boolean } | { type: 'heal'; id: number; n: number } | { type: 'kill'; id: number; by: number } | { type: 'swing'; id: number; heavy: boolean } | { type: 'parried'; id: number; by: number; saved: number; x: number; y: number } | { type: 'deflect'; id: number; x: number; y: number } | { type: 'broken'; id: number } | { type: 'power'; id: number; level: number } | { type: 'jump'; id: number; again: boolean } | { type: 'land'; id: number; v: number } | { type: 'wave'; id: number } | { type: 'mantle'; id: number } | { type: 'wardbroke'; id: number } | { type: 'kick'; id: number; nx: number; ny: number } | { type: 'slide'; id: number } | { type: 'cc'; id: number; kind: string } | { type: 'interrupt'; id: number } | { type: 'cast'; id: number; slot: Slot } | { type: 'sweep'; id: number } | { type: 'slam'; x: number; y: number; z: number; r: number } | { type: 'zone'; i: number; team: 0 | 1 } | { type: 'deny'; id: number; why: string } | { type: 'spawn'; id: number } | { type: 'over' };
 
@@ -84,9 +93,14 @@ const INNER = WALLS.length - 4; // the last four walls are the edge of the arena
 /** First distance along a ray that meets a wall, or `max`. `z` is the height it starts from and `sl` how much it climbs per unit. */
 export function ray(x: number, y: number, dx: number, dy: number, max: number, pad = 0, z = 0, sl = 0): number {
   let best = max;
-  for (const [n, w] of WALLS.entries()) { const x0 = w.x - pad, x1 = w.x + w.w + pad, y0 = w.y - pad, y1 = w.y + w.h + pad; let a = 0, b = best, ok = true;
-    for (const [p, d, lo, hi] of [[x, dx, x0, x1], [y, dy, y0, y1]] as const) { if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) ok = false; } else { const t1 = (lo - p) / d, t2 = (hi - p) / d; a = Math.max(a, Math.min(t1, t2)); b = Math.min(b, Math.max(t1, t2)); } }
-    if (!ok || a > b) continue; if (n >= INNER || z + sl * a < TOP) best = Math.min(best, a); else if (sl < 0 && (TOP - z) / sl <= b) best = Math.min(best, (TOP - z) / sl); }
+  /** Where the ray enters and leaves a rectangle seen from above, or null. */
+  const span = (w: Rect): [number, number] | null => { let a = 0, b = best; const x0 = w.x - pad, x1 = w.x + w.w + pad, y0 = w.y - pad, y1 = w.y + w.h + pad;
+    if (Math.abs(dx) < 1e-9) { if (x < x0 || x > x1) return null; } else { const t1 = (x0 - x) / dx, t2 = (x1 - x) / dx; a = Math.max(a, Math.min(t1, t2)); b = Math.min(b, Math.max(t1, t2)); }
+    if (Math.abs(dy) < 1e-9) { if (y < y0 || y > y1) return null; } else { const t1 = (y0 - y) / dy, t2 = (y1 - y) / dy; a = Math.max(a, Math.min(t1, t2)); b = Math.min(b, Math.max(t1, t2)); }
+    return a > b ? null : [a, b]; };
+  for (let n = 0; n < WALLS.length; n++) { const w = WALLS[n]!, q = span(w), top = w.top ?? TOP; if (!q) continue; if (n >= INNER || z + sl * q[0] < top) best = Math.min(best, q[0]); else if (sl < 0 && (top - z) / sl <= q[1]) best = Math.min(best, (top - z) / sl); }
+  const d = span(BRIDGE); if (d) { const lo = UNDER - pad, hi = DECK + pad, at = z + sl * d[0]; if (at > lo && at < hi) best = Math.min(best, d[0]); else { const t = at <= lo ? sl > 0 ? (lo - z) / sl : Infinity : sl < 0 ? (hi - z) / sl : Infinity; if (t <= d[1]) best = Math.min(best, t); } }
+  for (const r of RAMPS) { const q = span(r); if (!q) continue; const over = (t: number) => z + sl * t - rampAt(r, x + dx * t, y + dy * t) - pad * 0.8, a = over(q[0]), b = over(q[1]); if (a < 0) best = Math.min(best, q[0]); else if (b < 0) best = Math.min(best, q[0] + (q[1] - q[0]) * a / (a - b)); }
   return best;
 }
 /** True when `from` stands in the weak spot behind a parrying unit. */
@@ -94,8 +108,21 @@ export const weakSide = (o: Unit, from: { x: number; y: number }) => Math.abs(tu
 export function sees(a: { x: number; y: number; z?: number }, b: { x: number; y: number; z?: number }) { const d = dist(a, b), z = (a.z ?? 0) + 70; return d < 1 || ray(a.x, a.y, (b.x - a.x) / d, (b.y - a.y) / d, d, 0, z, ((b.z ?? 0) + 60 - z) / d) >= d - 0.01; }
 /** Close enough in height for a swing or a charge to connect. */
 const level2 = (a: Unit, b: Unit) => Math.abs(a.z - b.z) < 62;
-/** Height of what is underfoot. Reaching the lip of a wall is enough to step onto it. */
-export function floorAt(x: number, y: number, z: number) { if (z >= TOP - LEDGE) for (let n = 0; n < INNER; n++) { const w = WALLS[n]!; if (x > w.x - 10 && x < w.x + w.w + 10 && y > w.y - 10 && y < w.y + w.h + 10) return TOP; } return 0; }
+const inside = (r: Rect, x: number, y: number, m = 0) => x > r.x - m && x < r.x + r.w + m && y > r.y - m && y < r.y + r.h + m;
+/** Height of what is underfoot, given how high you are now. Reaching the lip of a ledge is enough to step onto it. */
+export function floorAt(x: number, y: number, z: number) {
+  let f = 0; if (z >= TOP - LEDGE) for (let n = 0; n < INNER; n++) if (!WALLS[n]!.top && inside(WALLS[n]!, x, y, 10)) f = TOP;
+  if (z >= DECK - LEDGE && inside(BRIDGE, x, y, 6)) return DECK; for (const r of RAMPS) if (inside(r, x, y, 6)) { const h = rampAt(r, x, y); if (z >= h - LEDGE) f = Math.max(f, h); } return f;
+}
+/** How steeply the floor rises along x and y at a spot. */
+export function slopeAt(x: number, y: number, z: number): [number, number] { const r = RAMPS.find(q => inside(q, x, y) && Math.abs(rampAt(q, x, y) - z) < 40); return !r ? [0, 0] : r.axis === 'x' ? [r.up * DECK / r.w, 0] : [0, r.up * DECK / r.h]; }
+/** The underside of the bridge, for anyone below it. */
+export const roofAt = (x: number, y: number, z: number) => z < UNDER && inside(BRIDGE, x, y, 10) ? UNDER : Infinity;
+/** Ledges that can be climbed, with their heights. */
+const LEDGES = [...WALLS.slice(0, INNER).filter(w => !w.top).map(w => ({ ...w, z: TOP })), { ...BRIDGE, z: DECK }];
+
+/** Standing in a zone means being on its level, so nobody holds the bridge from underneath. */
+export const inZone = (u: Unit, i: number) => { const z = ZONES[i]!; return dist(u, z) < ZONE_R && u.z > z.z - 60 && u.z < z.z + 170; };
 
 export class Match {
   units: Unit[] = []; shots: Shot[] = []; fields: Field[] = []; zones: Zone[] = ZONES.map(() => ({ owner: -1, prog: 0 })); score: [number, number] = [0, 0]; time = 0; over = false; events: Ev[] = []; private seed: number;
@@ -106,8 +133,8 @@ export class Match {
     const u = { id: this.units.length, team, cls, bot, name, k: 0, d: 0, ult: 0 } as Unit; this.units.push(u); this.spawn(u); return u;
   }
   spawn(u: Unit) {
-    const c = CLASSES[u.cls], i = this.units.filter(o => o.team === u.team).indexOf(u), y = H / 2 + (i - 1) * 90 * (u.team ? -1 : 1); // the map is turned half way round for team 1, so its line-up is too
-    Object.assign(u, { x: u.team ? W - 170 : 170, y, vx: 0, vy: 0, aim: u.team ? Math.PI : 0, hp: c.hp, sh: SHIELD, res: u.cls === 'warden' ? 30 : 100, calm: 9, alive: true, respawn: 0, safe: 1.5, cd: { q: 0, e: 0, r: 0, dash: 0, parry: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, parry: 0, pOn: false, pT: 9, stam: 1, z: 0, vz: 0, air: false, jumps: 1, squat: 0, land: 0, fast: false, climb: null, ward: 0, wardHp: 0, skim: 0, wave: 0, after: 0, dashNext: false, kicked: -1, tilt: 0, broken: 0, pow: 0, powWho: [], flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, stealth: 0, trip: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, venom: 0, venomBy: -1, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
+    const c = CLASSES[u.cls], i = this.units.filter(o => o.team === u.team).indexOf(u), x0 = 300 - i % 3 * 85, y0 = H - 225 + (i / 3 | 0) * 95, x = u.team ? W - x0 : x0, y = u.team ? H - y0 : y0; // the map is turned half way round for team 1, so its line-up is too
+    Object.assign(u, { x, y, vx: 0, vy: 0, aim: Math.atan2(H / 2 - y, W / 2 - x), hp: c.hp, sh: SHIELD, res: u.cls === 'warden' ? 30 : 100, calm: 9, alive: true, respawn: 0, safe: 1.5, cd: { q: 0, e: 0, r: 0, dash: 0, parry: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, parry: 0, pOn: false, pT: 9, stam: 1, z: 0, vz: 0, air: false, jumps: 1, squat: 0, land: 0, fast: false, climb: null, ward: 0, wardHp: 0, skim: 0, wave: 0, after: 0, dashNext: false, kicked: -1, tilt: 0, broken: 0, pow: 0, powWho: [], flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, stealth: 0, trip: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, venom: 0, venomBy: -1, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
     this.events.push({ type: 'spawn', id: u.id });
   }
 
@@ -183,24 +210,25 @@ export class Match {
   }
   /** Start climbing if a wall top is near enough to grab. Holding away from the wall means a kick is wanted. */
   private mantle(u: Unit, i: Input) {
-    if (TOP - u.z > MANTLE.reach * bulk(u)) return false; const l = Math.hypot(i.mx, i.my) || 1;
-    for (let n = 0; n < INNER; n++) { const w = WALLS[n]!, ox = u.x - Math.max(w.x, Math.min(u.x, w.x + w.w)), oy = u.y - Math.max(w.y, Math.min(u.y, w.y + w.h)), d = Math.hypot(ox, oy); if (d < 0.001 || d > R + KICK.near || (i.mx * ox + i.my * oy) / l / d > 0.3) continue;
-      const x1 = Math.max(w.x + MANTLE.in, Math.min(u.x, w.x + w.w - MANTLE.in)), y1 = Math.max(w.y + MANTLE.in, Math.min(u.y, w.y + w.h - MANTLE.in)); u.climb = { t: 0, x0: u.x, y0: u.y, z0: u.z, x1, y1 }; u.ward = MANTLE.time; u.wardHp = MANTLE.ward; u.parry = 0.05; u.cast = null; u.hold = 0; u.vx = u.vy = u.vz = 0; u.fast = false; u.skim = 0; this.events.push({ type: 'mantle', id: u.id }); return true; }
+    const l = Math.hypot(i.mx, i.my) || 1;
+    for (const w of LEDGES) { if (u.z >= w.z || w.z - u.z > MANTLE.reach * bulk(u)) continue; const ox = u.x - Math.max(w.x, Math.min(u.x, w.x + w.w)), oy = u.y - Math.max(w.y, Math.min(u.y, w.y + w.h)), d = Math.hypot(ox, oy); if (d < 0.001 || d > R + KICK.near || (i.mx * ox + i.my * oy) / l / d > 0.3) continue;
+      const x1 = Math.max(w.x + MANTLE.in, Math.min(u.x, w.x + w.w - MANTLE.in)), y1 = Math.max(w.y + MANTLE.in, Math.min(u.y, w.y + w.h - MANTLE.in)); u.climb = { t: 0, x0: u.x, y0: u.y, z0: u.z, z1: w.z, x1, y1 }; u.ward = MANTLE.time; u.wardHp = MANTLE.ward; u.parry = 0.05; u.cast = null; u.hold = 0; u.vx = u.vy = u.vz = 0; u.fast = false; u.skim = 0; this.events.push({ type: 'mantle', id: u.id }); return true; }
     return false;
   }
   /** Up first, then over the edge. */
   private climb(u: Unit) {
-    const c = u.climb!, ease = (v: number) => { const q = Math.max(0, Math.min(1, v)); return q * q * (3 - 2 * q); }; c.t += DT; const q = c.t / MANTLE.time, a = ease(q / 0.75), b = ease((q - 0.45) / 0.55); u.x = c.x0 + (c.x1 - c.x0) * b; u.y = c.y0 + (c.y1 - c.y0) * b; u.z = c.z0 + (TOP - c.z0) * a; u.vx = u.vy = u.vz = 0; u.parry = u.ward > 0 ? 0.05 : 0;
-    if (q >= 0.999) { u.climb = null; u.z = TOP; u.air = false; u.jumps = 1; u.kicked = -1; u.land = 0.12; u.ward = u.parry = 0; this.events.push({ type: 'land', id: u.id, v: 200 }); }
+    const c = u.climb!, ease = (v: number) => { const q = Math.max(0, Math.min(1, v)); return q * q * (3 - 2 * q); }; c.t += DT; const q = c.t / MANTLE.time, a = ease(q / 0.75), b = ease((q - 0.45) / 0.55); u.x = c.x0 + (c.x1 - c.x0) * b; u.y = c.y0 + (c.y1 - c.y0) * b; u.z = c.z0 + (c.z1 - c.z0) * a; u.vx = u.vy = u.vz = 0; u.parry = u.ward > 0 ? 0.05 : 0;
+    if (q >= 0.999) { u.climb = null; u.z = c.z1; u.air = false; u.jumps = 1; u.kicked = -1; u.land = 0.12; u.ward = u.parry = 0; this.events.push({ type: 'land', id: u.id, v: 200 }); }
   }
   /** Kick off a wall within reach, keeping any speed along it. */
   private kick(u: Unit, i: Input) {
-    let best = R + KICK.near, id = -1, nx = 0, ny = 0; for (const [n, w] of WALLS.entries()) { if (n === u.kicked || u.z >= (n < INNER ? TOP - LEDGE : KICK.rim)) continue; const ox = u.x - Math.max(w.x, Math.min(u.x, w.x + w.w)), oy = u.y - Math.max(w.y, Math.min(u.y, w.y + w.h)), d = Math.hypot(ox, oy); if (d > 0.001 && d < best) { best = d; id = n; nx = ox / d; ny = oy / d; } }
+    let best = R + KICK.near, id = -1, nx = 0, ny = 0; for (const [n, w] of WALLS.entries()) { if (n === u.kicked || u.z >= (n < INNER ? (w.top ?? TOP) - LEDGE : KICK.rim)) continue; const ox = u.x - Math.max(w.x, Math.min(u.x, w.x + w.w)), oy = u.y - Math.max(w.y, Math.min(u.y, w.y + w.h)), d = Math.hypot(ox, oy); if (d > 0.001 && d < best) { best = d; id = n; nx = ox / d; ny = oy / d; } }
+    RAMPS.forEach((r, n) => { const x = Math.max(r.x, Math.min(u.x, r.x + r.w)), y = Math.max(r.y, Math.min(u.y, r.y + r.h)), d = Math.hypot(u.x - x, u.y - y); if (100 + n !== u.kicked && u.z < rampAt(r, x, y) - LEDGE && d > 0.001 && d < best) { best = d; id = 100 + n; nx = (u.x - x) / d; ny = (u.y - y) / d; } });
     if (id < 0) return false; const l = Math.hypot(i.mx, i.my), t = u.vx * -ny + u.vy * nx + (l > 0.1 ? (i.mx * -ny + i.my * nx) / l * 90 : 0); u.vx = nx * KICK.out - ny * t; u.vy = ny * KICK.out + nx * t; u.vz = KICK.up; u.fast = false; u.skim = 0; u.kicked = id; this.events.push({ type: 'kick', id: u.id, nx, ny }); return true;
   }
   private fall(u: Unit) {
-    const f = floorAt(u.x, u.y, u.z); if (!u.air) { if (u.z > f + 1) { u.air = true; u.vz = 0; } else { u.z = f; return; } }
-    u.vz = Math.max(u.fast ? -JUMP.fast : -JUMP.fall, u.vz - JUMP.gravity * DT); u.z += u.vz * DT; const g = floorAt(u.x, u.y, Math.max(u.z, u.z - u.vz * DT)); if (u.vz <= 0 && u.z <= g) { this.events.push({ type: 'land', id: u.id, v: -u.vz }); u.z = g; u.vz = 0; u.air = u.fast = false; u.jumps = 1; u.kicked = -1; u.land = 0.12; if (u.skim > 0 && this.free(u)) { u.skim = 0; u.wave = 1; u.dashT = 0; u.cd.dash = WAVE.cd; this.events.push({ type: 'wave', id: u.id }); } }
+    const f = floorAt(u.x, u.y, u.z); if (!u.air) { if (u.z > f + 12) { u.air = true; u.vz = 0; } else { u.z = f; return; } }
+    u.vz = Math.max(u.fast ? -JUMP.fast : -JUMP.fall, u.vz - JUMP.gravity * DT); const roof = roofAt(u.x, u.y, u.z) - tall(u); u.z += u.vz * DT; if (u.vz > 0 && u.z > roof) { u.z = Math.max(f, roof); u.vz = 0; } const g = floorAt(u.x, u.y, Math.max(u.z, u.z - u.vz * DT)); if (u.vz <= 0 && u.z <= g) { this.events.push({ type: 'land', id: u.id, v: -u.vz }); u.z = g; u.vz = 0; u.air = u.fast = false; u.jumps = 1; u.kicked = -1; u.land = 0.12; if (u.skim > 0 && this.free(u)) { u.skim = 0; u.wave = 1; u.dashT = 0; u.cd.dash = WAVE.cd; this.events.push({ type: 'wave', id: u.id }); } }
   }
   private deny(u: Unit, why: string) { if (!u.bot) this.events.push({ type: 'deny', id: u.id, why }); }
   private shoot(u: Unit, kind: Shot['kind'], a: number, speed: number, range: number, dmg: number) {
@@ -231,12 +259,12 @@ export class Match {
       else { this.events.push({ type: 'slam', x: u.x, y: u.y, z: u.z, r: 170 }); for (const o of foes(170)) { this.hurt(o, u.id, 38, false); this.cc(o, 'slow', 3); } }
     } else if (u.cls === 'stalker') {
       if (s === 'q') { u.stealth = 4; u.venom = 0; } else if (s === 'e') this.shoot(u, 'venom', u.aim, 1300, 800, 18);
-      else if (s === 'r') this.fields.push({ kind: 'trap', x: u.x, y: u.y, r: 46, t: 30, team: u.team, by: u.id, arm: 0.8 });
+      else if (s === 'r') this.fields.push({ kind: 'trap', x: u.x, y: u.y, r: 46, t: 30, team: u.team, by: u.id, arm: 0.8, z: floorAt(u.x, u.y, u.z) });
       else for (let n = -4; n <= 4; n++) this.shoot(u, 'star', u.aim + n * 0.075, 1150, 1100, 58);
     } else if (s === 'q') this.shoot(u, 'rime', u.aim, 900, 760, 48);
     else if (s === 'e') { const o = this.units.filter(q => q.team === u.team && q.alive && q !== u && dist(q, { x: tx, y: ty }) < 130 && dist(q, u) < 620 && sees(u, q)).sort((p, q) => dist(p, { x: tx, y: ty }) - dist(q, { x: tx, y: ty }))[0] ?? u, c = CLASSES[o.cls]; let n = MEND; const h = Math.min(n, c.hp - o.hp); o.hp += h; n -= h; o.sh = Math.min(SHIELD, o.sh + n); this.events.push({ type: 'heal', id: o.id, n: MEND }); }
     else if (s === 'r') this.cc(hexed!, 'hex', 3);
-    else { const d = Math.min(620, Math.hypot(tx - u.x, ty - u.y)), a2 = Math.atan2(ty - u.y, tx - u.x), l = Math.max(0, ray(u.x, u.y, Math.cos(a2), Math.sin(a2), d) - 5); this.fields.push({ kind: 'tempest', x: u.x + Math.cos(a2) * l, y: u.y + Math.sin(a2) * l, r: 190, t: 6, team: u.team, by: u.id, arm: 0 }); }
+    else { const d = Math.min(620, Math.hypot(tx - u.x, ty - u.y)), a2 = Math.atan2(ty - u.y, tx - u.x), l = Math.max(0, ray(u.x, u.y, Math.cos(a2), Math.sin(a2), d, 0, u.z + 60) - 5), fx = u.x + Math.cos(a2) * l, fy = u.y + Math.sin(a2) * l; this.fields.push({ kind: 'tempest', x: fx, y: fy, z: floorAt(fx, fy, u.z + 40), r: 190, t: 6, team: u.team, by: u.id, arm: 0 }); }
   }
 
   private sweep(u: Unit) {
@@ -331,9 +359,13 @@ export class Match {
     }
     u.x += u.vx * DT; u.y += u.vy * DT;
     for (const o of this.units) if (o !== u && o.alive && Math.abs(o.z - u.z) < 90) { const d = dist(o, u) || 1, g = R * 2 - 6 - d; if (g > 0) { u.x += (u.x - o.x) / d * g * 0.3; u.y += (u.y - o.y) / d * g * 0.3; } }
-    for (const [n, w] of WALLS.entries()) { if (n < INNER && u.z >= TOP - LEDGE) continue; const nx = Math.max(w.x, Math.min(u.x, w.x + w.w)), ny = Math.max(w.y, Math.min(u.y, w.y + w.h)), ox = u.x - nx, oy = u.y - ny, d = Math.hypot(ox, oy);
+    for (const [n, w] of WALLS.entries()) { if (n < INNER && u.z >= (w.top ?? TOP) - LEDGE) continue; const nx = Math.max(w.x, Math.min(u.x, w.x + w.w)), ny = Math.max(w.y, Math.min(u.y, w.y + w.h)), ox = u.x - nx, oy = u.y - ny, d = Math.hypot(ox, oy);
       if (d >= R) continue; if (d > 0.001) { u.x = nx + ox / d * R; u.y = ny + oy / d * R; const vn = (u.vx * ox + u.vy * oy) / d; if (vn < 0) { u.vx -= vn * ox / d; u.vy -= vn * oy / d; if (u.rush > 0 && vn < -500) u.rush = 0; } }
       else { const s = [u.x - w.x, w.x + w.w - u.x, u.y - w.y, w.y + w.h - u.y], m = s.indexOf(Math.min(...s)); if (m === 0) u.x = w.x - R; else if (m === 1) u.x = w.x + w.w + R; else if (m === 2) u.y = w.y - R; else u.y = w.y + w.h + R; } }
+    // Ramp sides are walls as high as the ramp is there; the bridge is a wall only to someone whose body is level with the slab.
+    const out = (r: Rect, x: number, y: number) => { const ox = u.x - x, oy = u.y - y, d = Math.hypot(ox, oy); if (d >= R) return; if (d > 0.001) { u.x = x + ox / d * R; u.y = y + oy / d * R; const vn = (u.vx * ox + u.vy * oy) / d; if (vn < 0) { u.vx -= vn * ox / d; u.vy -= vn * oy / d; if (u.rush > 0 && vn < -500) u.rush = 0; } } };
+    for (const r of RAMPS) { const x = Math.max(r.x, Math.min(u.x, r.x + r.w)), y = Math.max(r.y, Math.min(u.y, r.y + r.h)), h = rampAt(r, x, y); if (u.z >= h - LEDGE) continue; if (x === u.x && y === u.y) u.z = h; else out(r, x, y); }
+    if (u.z < DECK - LEDGE && u.z + tall(u) > UNDER + 1) { const b = BRIDGE, x = Math.max(b.x, Math.min(u.x, b.x + b.w)), y = Math.max(b.y, Math.min(u.y, b.y + b.h)); if (x === u.x && y === u.y) { u.z = Math.max(0, UNDER - tall(u)); u.vz = Math.min(0, u.vz); } else out(b, x, y); }
     u.x = Math.max(40 + R, Math.min(W - 40 - R, u.x)); u.y = Math.max(40 + R, Math.min(H - 40 - R, u.y));
   }
 
@@ -344,7 +376,7 @@ export class Match {
       let stop = wall < go - 0.001;
       for (const { o, t } of hits) {
         // Bullets that meet a parry fly back at the shooter, or where the defender is looking if that is elsewhere. Spells pass through.
-        if (s.kind === 'gun' && o.parry > 0 && o.safe <= 0) { const from = this.units[s.by]!, back = Math.atan2(from.y - o.y, from.x - o.x), home = from.alive && from.stealth <= 0 && Math.abs(turn(o.aim, back)) < 0.5 && sees(o, from), a = (home ? back : o.aim) + (this.rnd() - 0.5) * 0.06; this.soak(o, s.dmg * (1 + POWER.dmg * level(from)) * (from.ultT > 0 ? 1.1 : 1)); const far = dist(from, o) || 1; Object.assign(s, { z: o.z + 55, sl: !home ? o.tilt : (from.z + 50 - o.z - 55) / far, x: o.x + Math.cos(a) * 20, y: o.y + Math.sin(a) * 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v, left: 760, dmg: s.dmg * PARRY.bounce, team: o.team, by: o.id, hit: [o.id] }); if (ray(o.x, o.y, Math.cos(a), Math.sin(a), 21) < 20.9) s.left = 0; o.ult = Math.min(100, o.ult + 0.3); this.events.push({ type: 'deflect', id: o.id, x: o.x - dx * 54, y: o.y - dy * 54 }); continue next; }
+        if (s.kind === 'gun' && o.parry > 0 && o.safe <= 0) { const from = this.units[s.by]!, back = Math.atan2(from.y - o.y, from.x - o.x), home = from.alive && from.stealth <= 0 && Math.abs(turn(o.aim, back)) < 0.5 && sees(o, from), a = (home ? back : o.aim) + (this.rnd() - 0.5) * 0.06; this.soak(o, s.dmg * (1 + POWER.dmg * level(from)) * (from.ultT > 0 ? 1.1 : 1)); const far = dist(from, o) || 1; Object.assign(s, { z: o.z + 55, sl: !home ? o.tilt : (from.z + 50 - o.z - 55) / far, x: o.x + Math.cos(a) * 20, y: o.y + Math.sin(a) * 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v, left: 760, dmg: s.dmg * PARRY.bounce, team: o.team, by: o.id, hit: [o.id] }); if (ray(o.x, o.y, Math.cos(a), Math.sin(a), 21, 0, o.z + 55) < 20.9) s.left = 0; o.ult = Math.min(100, o.ult + 0.3); this.events.push({ type: 'deflect', id: o.id, x: o.x - dx * 54, y: o.y - dy * 54 }); continue next; }
         s.hit.push(o.id); this.hurt(o, s.by, s.dmg, false, false, s.kind === 'gun'); if (o.alive && s.kind === 'rime') this.cc(o, 'slow', 2.5); if (o.alive && s.kind === 'venom' && o.safe <= 0) { o.venom = 8; o.venomBy = s.by; } if (s.kind !== 'star') { s.x += dx * t; s.y += dy * t; s.z += s.sl * t; stop = true; s.left = 0; break; } }
       if (s.left > 0) { s.x += dx * wall; s.y += dy * wall; s.z += s.sl * wall; s.left -= go; } if (stop) s.left = 0;
     }
@@ -352,13 +384,13 @@ export class Match {
   }
   private stepFields() {
     for (const f of this.fields) { const was = Math.floor(f.t * 2); f.t -= DT; f.arm = Math.max(0, f.arm - DT); if (f.arm > 0) continue;
-      const inside = this.units.filter(o => o.alive && o.team !== f.team && dist(o, f) < f.r + R * 0.6 && o.z < (f.kind === 'trap' ? 14 : 170));
+      const inside = this.units.filter(o => o.alive && o.team !== f.team && dist(o, f) < f.r + R * 0.6 && o.z - f.z < (f.kind === 'trap' ? 14 : 170) && o.z - f.z > -40);
       if (f.kind === 'trap') { const o = inside[0]; if (o) { f.t = 0; this.hurt(o, f.by, 20, false); if (o.alive) this.cc(o, 'root', 2); } }
       else if (Math.floor(f.t * 2) < was) for (const o of inside) if (sees(f, o)) { this.hurt(o, f.by, 21, false); if (o.alive) this.cc(o, 'slow', 0.7); } }
     this.fields = this.fields.filter(f => f.t > 0);
   }
   private stepZones() {
-    this.zones.forEach((z, i) => { const n = [0, 0]; for (const u of this.units) if (u.alive && dist(u, ZONES[i]!) < ZONE_R) n[u.team]!++;
+    this.zones.forEach((z, i) => { const n = [0, 0]; for (const u of this.units) if (u.alive && inZone(u, i)) n[u.team]!++;
       if (!!n[0] === !!n[1]) return; const t = n[0] ? 0 : 1, to = t ? 1 : -1; z.prog = Math.max(-1, Math.min(1, z.prog + to * DT * (0.32 + 0.12 * (n[t]! - 1))));
       if (z.owner === 1 - t && z.prog * to >= 0) z.owner = -1; if (z.owner !== t && z.prog === to) { z.owner = t as 0 | 1; this.events.push({ type: 'zone', i, team: z.owner }); } });
   }

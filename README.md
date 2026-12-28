@@ -1,6 +1,6 @@
 # Ruins arena
 
-A 3v3 arena game for the browser with a watercolor look and a camera behind the player. Three classes (the Warden, an orc; the Stalker, an elf; the Weaver, a goblin) fight over three zones with guns, abilities, and light, heavy and parry melee. This is a prototype: you play with and against bots.
+A 6v6 arena game for the browser with a watercolor look and a camera behind the player. Three classes (the Warden, an orc; the Stalker, an elf; the Weaver, a goblin) fight over three zones with guns, abilities, and light, heavy and parry melee. This is a prototype: you play with and against bots.
 
 ## Run it
 
@@ -43,3 +43,5 @@ Ctrl+W closes a browser tab, and a page cannot block that. Play in full screen (
 The Warden's melee is a headbutt, and its E is a leg sweep that knocks down everyone nearby unless they jump.
 
 Not built yet: online play, gamepad and touch controls.
+
+The map follows the layout of Blade's Edge Arena: teams start in opposite corners, a bridge crosses the middle with a ramp at each end and one on each side, and there are pillars beside and under it. Zone B is on the bridge.

@@ -1,5 +1,5 @@
 import { brush, css, ellipse, gauss, hex, mix, path, reseed, rnd, settle, sheet, smooth, stroke, wash, type Pt, type RGB, type Sheet } from './paint';
-import { H, W, WALLS, ZONES, ZONE_R } from './sim';
+import { BRIDGE, H, RAMPS, W, WALLS, ZONES, ZONE_R } from './sim';
 export const TEAM = ['#c8552e', '#2f7396'] as const;
 const down = Math.PI / 2;
 const DYE: [RGB[], RGB[]] = [['#4a1f26', '#8e3428', '#cf5f33', '#eda05a', '#fbdba0'].map(hex), ['#1b2947', '#2a5072', '#4488a3', '#8bbfc0', '#dcecd6'].map(hex)];
@@ -40,13 +40,15 @@ export const M = 200;
 export function paintGround(): Sheet {
   reseed(909); const under = sheet(W + M * 2, H + M * 2, M, M, 1.45), g = under.g, T = ['#4f7a55', '#7f9d59', '#b9bf72', '#e6d99a'].map(hex);
   g.fillStyle = '#a9b56d'; g.fillRect(-M, -M, W + M * 2, H + M * 2);
-  for (let i = 0; i < 120; i++) wash(g, ellipse(rnd() * W, rnd() * H, 90 + rnd() * 190, 60 + rnd() * 120), [hex('#d9d38c'), hex('#7fa264'), hex('#c6c77c'), hex('#6b9672'), hex('#e3c98b')][i % 5]!, 0.36, 8, 0.4);
+  for (let i = 0; i < 165; i++) wash(g, ellipse(rnd() * W, rnd() * H, 90 + rnd() * 190, 60 + rnd() * 120), [hex('#d9d38c'), hex('#7fa264'), hex('#c6c77c'), hex('#6b9672'), hex('#e3c98b')][i % 5]!, 0.36, 8, 0.4);
   // Worn paths tie spawns and zones together, so the ground itself shows the routes.
   const walk = (pts: Pt[], w: number) => { for (let i = 0; i < pts.length - 1; i++) { const [a, b] = [pts[i]!, pts[i + 1]!], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 60); for (let k = 0; k <= n; k++) wash(g, ellipse(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, w, w * 0.8), hex('#e8cf9d'), 0.42, 6, 0.4); } };
-  walk([[150, 750], [300, 1020], [740, 1100], [1200, 1110], [1600, 1180], [2050, 1050], [2250, 750]], 62); walk([[150, 750], [350, 450], [800, 380], [1200, 390], [1660, 400], [2100, 480], [2250, 750]], 62); walk([[480, 740], [900, 780], [1200, 750], [1500, 720], [1920, 760]], 66);
+  const both = (pts: Pt[], w: number) => { walk(pts, w); walk(pts.map(([x, y]) => [W - x, H - y] as Pt), w); }; both([[200, 1600], [380, 1440], [800, 1380], [1200, 1480], [1400, 1450], [1750, 1500], [2300, 1420], [2560, 1050], [2420, 900]], 62); both([[90, 1400], [230, 1100], [420, 900]], 66); both([[800, 1380], [1000, 1120], [1200, 900]], 60);
+  // Old paving lies in the shade under the bridge and at the foot of each ramp.
+  for (const [x, y, w, h] of [[BRIDGE.x - 10, BRIDGE.y - 26, BRIDGE.w + 20, BRIDGE.h + 52], ...RAMPS.map(r => r.axis === 'x' ? [r.up > 0 ? r.x - 90 : r.x + r.w, r.y, 90, r.h] : [r.x, r.up > 0 ? r.y - 80 : r.y + r.h, r.w, 80])] as [number, number, number, number][]) for (let py = y; py < y + h - 8; py += 34) for (let px = x - (py / 34 & 1) * 20; px < x + w - 8; px += 46) { const a = Math.max(x, px) + 2, b = Math.min(x + w, px + 44), q = path(smooth([[a, py + 2 + rnd() * 3], [b, py + 1 + rnd() * 3], [b - rnd() * 3, py + 31], [a + rnd() * 3, py + 32]], 3)); if (b - a < 10 || rnd() < 0.1) continue; g.fillStyle = css(mix(hex('#97917f'), hex('#dccfab'), rnd()), 0.78); g.fill(q); }
   for (const z of ZONES) { wash(g, ellipse(z.x, z.y, ZONE_R + 14, ZONE_R + 14, 16), hex('#efe0b8'), 0.75, 12, 0.14); for (let r = 26; r < ZONE_R; r += 30) { const n = Math.round(r / 5.4); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + r, c = path(smooth([-0.4, 0.4].flatMap((d, k) => [[Math.cos(a + d * 0.82 / n * 6.283) * (r + (k ? 12 : -12)) + z.x + gauss(), Math.sin(a + d * 0.82 / n * 6.283) * (r + (k ? 12 : -12)) + z.y + gauss()], [Math.cos(a + d * 0.82 / n * 6.283) * (r + (k ? -12 : 12)) + z.x + gauss(), Math.sin(a + d * 0.82 / n * 6.283) * (r + (k ? -12 : 12)) + z.y + gauss()]] as Pt[]), 3)); g.fillStyle = css(mix(hex('#a9a28c'), hex('#e3d6b2'), rnd()), 0.72); g.fill(c); } } }
-  for (let i = 0; i < 15000; i++) { const x = rnd() * W, y = rnd() * H; if (ZONES.some(z => Math.hypot(x - z.x, y - z.y) < ZONE_R)) continue; stroke(g, x, y, -down + gauss() * 0.7, 8 + rnd() * 10, 2.6, css(mix(T[rnd() * 3 | 0]!, T[3]!, rnd() * 0.5), 0.42), gauss() * 0.3); }
-  for (let i = 0; i < 260; i++) { const x = rnd() * W, y = rnd() * H, c = [hex('#fff5dc'), hex('#efa389'), hex('#f3cd62'), hex('#b7a9d4')][i % 4]!; for (let j = 0; j < 5; j++) stroke(g, x, y, j * 1.26, 6, 5, css(c, 0.85)); }
+  for (let i = 0; i < 21000; i++) { const x = rnd() * W, y = rnd() * H; if (ZONES.some(z => Math.hypot(x - z.x, y - z.y) < ZONE_R)) continue; stroke(g, x, y, -down + gauss() * 0.7, 8 + rnd() * 10, 2.6, css(mix(T[rnd() * 3 | 0]!, T[3]!, rnd() * 0.5), 0.42), gauss() * 0.3); }
+  for (let i = 0; i < 340; i++) { const x = rnd() * W, y = rnd() * H, c = [hex('#fff5dc'), hex('#efa389'), hex('#f3cd62'), hex('#b7a9d4')][i % 4]!; for (let j = 0; j < 5; j++) stroke(g, x, y, j * 1.26, 6, 5, css(c, 0.85)); }
   for (const w of WALLS.slice(0, -4)) wash(g, [[w.x - 12, w.y - 12], [w.x + w.w + 14, w.y - 10], [w.x + w.w + 16, w.y + w.h + 18], [w.x - 10, w.y + w.h + 16]], hex('#4c6650'), 0.55, 9, 0.08);
   settle(under, 0.42); return under;
 }

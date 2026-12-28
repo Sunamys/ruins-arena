@@ -8,7 +8,7 @@ import { Brain } from './bots';
 import { View, type Look } from './view';
 import { setMuted, sfx, unlock } from './audio';
 
-const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T, ALL: Cls[] = ['warden', 'stalker', 'weaver'], NAMES = ['Bramble', 'Sorrel', 'Tansy', 'Rook', 'Fennel'];
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T, ALL: Cls[] = ['warden', 'stalker', 'weaver'], NAMES = ['Bramble', 'Sorrel', 'Yarrow', 'Thistle', 'Clover', 'Tansy', 'Rook', 'Fennel', 'Burdock', 'Nettle', 'Hazel', 'Moss'];
 let match: Match | null = null, me: Unit, brains: (Brain | null)[] = [], view: View, pick: Cls = 'warden', live = false, muted = false, attract = true, msgT = 0;
 const held = new Set<string>(), taps = new Set<string>(), look: Look = { yaw: 0, pitch: -0.1 }, mouse = { x: innerWidth / 2 };
 const store = { get(k: string, d: number) { try { return +(localStorage.getItem('arena.' + k) ?? d) || d; } catch { return d; } }, set(k: string, v: number) { try { localStorage.setItem('arena.' + k, String(v)); } catch { /* storage blocked: keep playing */ } } };
@@ -37,10 +37,10 @@ function stop() { go(false); if (locked()) document.exitPointerLock(); $('board'
 
 function setup(player: boolean) {
   const skill = +$<HTMLSelectElement>('skill').value, m = new Match(1 + Math.floor(Math.random() * 2e9)); brains = []; let n = 0;
-  const mates = ALL.filter(c => c !== pick); [pick, ...mates].forEach((c, i) => { const you = player && !i; m.add(0, c, you ? 'You' : NAMES[n++]!, !you); brains.push(you ? null : new Brain(player ? 0.45 : 0.6)); }); ALL.forEach(c => { m.add(1, c, NAMES[n++ % 5]! + (n > 5 ? ' II' : ''), true); brains.push(new Brain(player ? skill : 0.6)); });
+  const mates = [...ALL.filter(c => c !== pick), ...ALL]; [pick, ...mates].forEach((c, i) => { const you = player && !i; m.add(0, c, you ? 'You' : NAMES[n++]!, !you); brains.push(you ? null : new Brain(player ? 0.45 : 0.6)); }); [...ALL, ...ALL].forEach(c => { m.add(1, c, NAMES[n++]!, true); brains.push(new Brain(player ? skill : 0.6)); });
   match = m; me = m.units[0]!; prev = []; view.reset(); m.events = []; attract = !player;
 }
-function begin() { unlock(); setup(true); for (const id of ['lobby', 'board', 'pause']) $(id).hidden = true; $('hud').hidden = false; $('feed').replaceChildren(); dock(); say('Capture the zones', 2); look.yaw = 0; look.pitch = -0.1; go(true); void capture(); (document.activeElement as HTMLElement | null)?.blur(); }
+function begin() { unlock(); setup(true); for (const id of ['lobby', 'board', 'pause']) $(id).hidden = true; $('hud').hidden = false; $('feed').replaceChildren(); dock(); say('Capture the zones', 2); look.yaw = me.aim; look.pitch = -0.1; go(true); void capture(); (document.activeElement as HTMLElement | null)?.blur(); }
 function lobby() { go(false); for (const id of ['board', 'pause', 'hud']) $(id).hidden = true; $('lobby').hidden = false; setup(false); }
 const say = (s: string, t = 1.1) => { $('msg').textContent = s; msgT = t; };
 function board(title: string, end: boolean) { $('result').textContent = title; $('after').hidden = !end; $('rows').replaceChildren(...[...match!.units].sort((a, b) => a.team - b.team || b.k - a.k).map(u => { const r = document.createElement('tr'); if (u === me) r.className = 'me'; [u.name, CLASSES[u.cls].name, u.k, u.d].forEach((v, i) => { const d = document.createElement('td'); d.textContent = String(v); if (!i) d.className = 't' + u.team; r.append(d); }); return r; })); $('board').hidden = false; }
