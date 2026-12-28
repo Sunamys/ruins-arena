@@ -37,8 +37,8 @@ export const SLIDE = { from: 480, to: 230, drag: 750, steer: 1.7, walk: 0.5, lat
 export const bloom = (u: Unit) => (1 + Math.hypot(u.vx, u.vy) / 380 * (u.slide > 0 ? 0.35 : 1)) * (u.low ? 0.75 : 1);
 /** Jumping, after Smash Bros. Melee: a short squat, then a short hop if the key is already up or a full hop if it is held. One more jump in the air. Crouch while falling to drop fast. */
 export const JUMP = { squat: 0.067, full: 560, short: 350, again: 500, gravity: 1500, fall: 620, fast: 950, drift: 850 };
-/** Wavedash, as in Melee: dash within `height` of the ground while in the air and you angle into it, then skid with your hands and aim free. The dash comes back after `cd` seconds instead of the full wait. */
-export const WAVE = { height: 60, drag: 900, to: 230, cd: 1.1 };
+/** Wavedash, as in Melee: dash within `height` of the ground while in the air and you angle into it, then skid with your hands and aim free. The dash comes back after `cd` seconds instead of the full wait. Crouching at any point in the skid, or up to `late` seconds after it, carries on into a slide at no less than `slide` speed. */
+export const WAVE = { height: 60, drag: 900, to: 230, cd: 1.1, late: 0.18, slide: 520 };
 /** Wall jump: press jump in the air within `near` of a wall. It does not use up the double jump, but the same wall works only once until you land or kick off another. */
 export const KICK = { near: 18, up: 540, out: 380, rim: 62 };
 /** Tops of the ruins can be stood on. The outer wall cannot be crossed. */
@@ -63,7 +63,7 @@ const GCD = 0.7;
 
 export interface Unit {
   id: number; team: 0 | 1; cls: Cls; bot: boolean; name: string; x: number; y: number; vx: number; vy: number; aim: number;
-  z: number; vz: number; air: boolean; jumps: number; squat: number; land: number; fast: boolean; skim: number; wave: number; dashNext: boolean; kicked: number; tilt: number; broken: number; pow: number; powWho: number[];
+  z: number; vz: number; air: boolean; jumps: number; squat: number; land: number; fast: boolean; skim: number; wave: number; after: number; dashNext: boolean; kicked: number; tilt: number; broken: number; pow: number; powWho: number[];
   hp: number; sh: number; res: number; ult: number; calm: number; alive: boolean; respawn: number; safe: number;
   cd: Record<'q' | 'e' | 'r' | 'dash' | 'parry', number>; gcd: number; lock: number;
   cast: { slot: Slot; t: number; dur: number; tx: number; ty: number } | null;
@@ -105,7 +105,7 @@ export class Match {
   }
   spawn(u: Unit) {
     const c = CLASSES[u.cls], i = this.units.filter(o => o.team === u.team).indexOf(u), y = H / 2 + (i - 1) * 90 * (u.team ? -1 : 1); // the map is turned half way round for team 1, so its line-up is too
-    Object.assign(u, { x: u.team ? W - 170 : 170, y, vx: 0, vy: 0, aim: u.team ? Math.PI : 0, hp: c.hp, sh: SHIELD, res: u.cls === 'warden' ? 30 : 100, calm: 9, alive: true, respawn: 0, safe: 1.5, cd: { q: 0, e: 0, r: 0, dash: 0, parry: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, parry: 0, pOn: false, pT: 9, stam: 1, z: 0, vz: 0, air: false, jumps: 1, squat: 0, land: 0, fast: false, skim: 0, wave: 0, dashNext: false, kicked: -1, tilt: 0, broken: 0, pow: 0, powWho: [], flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, stealth: 0, trip: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, venom: 0, venomBy: -1, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
+    Object.assign(u, { x: u.team ? W - 170 : 170, y, vx: 0, vy: 0, aim: u.team ? Math.PI : 0, hp: c.hp, sh: SHIELD, res: u.cls === 'warden' ? 30 : 100, calm: 9, alive: true, respawn: 0, safe: 1.5, cd: { q: 0, e: 0, r: 0, dash: 0, parry: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, parry: 0, pOn: false, pT: 9, stam: 1, z: 0, vz: 0, air: false, jumps: 1, squat: 0, land: 0, fast: false, skim: 0, wave: 0, after: 0, dashNext: false, kicked: -1, tilt: 0, broken: 0, pow: 0, powWho: [], flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, stealth: 0, trip: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, venom: 0, venomBy: -1, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
     this.events.push({ type: 'spawn', id: u.id });
   }
 
@@ -122,7 +122,7 @@ export class Match {
   private tick(u: Unit, i: Input) {
     const c = CLASSES[u.cls], down = (v: number) => Math.max(0, v - DT);
     for (const k of ['q', 'e', 'r', 'dash', 'parry'] as const) u.cd[k] = down(u.cd[k]);
-    for (const k of ['gcd', 'lock', 'stun', 'root', 'slow', 'hex', 'stealth', 'trip', 'ultT', 'fireCd', 'dashT', 'parry', 'safe', 'broken', 'pow', 'land', 'skim'] as const) u[k] = down(u[k]);
+    for (const k of ['gcd', 'lock', 'stun', 'root', 'slow', 'hex', 'stealth', 'trip', 'ultT', 'fireCd', 'dashT', 'parry', 'safe', 'broken', 'pow', 'land', 'skim', 'after'] as const) u[k] = down(u[k]);
     if ((u.drT = down(u.drT)) === 0) u.drN = 0; if (u.pow <= 0 && u.powWho.length) u.powWho = [];
     u.calm += DT; if (u.calm > 4.5) { u.sh = Math.min(SHIELD, u.sh + 84 * DT); if (u.calm > 8) u.hp = Math.min(c.hp, u.hp + 12 * DT); }
     u.res = Math.max(0, Math.min(100, u.res + (u.cls === 'warden' ? (u.calm > 5 ? -1.5 : 2) : u.cls === 'stalker' ? 12 : 4.5) * DT)); u.ult = Math.min(100, u.ult + 0.85 * DT);
@@ -293,15 +293,16 @@ export class Match {
   private move(u: Unit, i: Input, free: boolean) {
     const c = CLASSES[u.cls], l = Math.hypot(i.mx, i.my), dx = l > 0.1 ? i.mx / l : 0, dy = l > 0.1 ? i.my / l : 0;
     const pace = Math.hypot(u.vx, u.vy); u.low = i.crouch && free && !u.air && !u.squat && u.root <= 0 && u.rush <= 0;
-    if (u.wave > 0 && (!free || u.air || u.squat > 0 || u.parry > 0 || pace < WAVE.to)) u.wave = 0;
-    if (u.slide > 0 && (!u.low || u.parry > 0 || pace < SLIDE.to)) u.slide = 0;
+    if (u.wave > 0 && (!free || u.air || u.squat > 0 || u.parry > 0 || pace < WAVE.to)) u.wave = 0; if (u.wave > 0) u.after = WAVE.late; else if (!free || u.air || u.squat > 0 || u.parry > 0) u.after = 0;
+    const on = u.after > 0 && u.low && u.slide <= 0 && !u.melee && pace > 60; if (on) { const k = Math.max(1, WAVE.slide / pace); u.vx *= k; u.vy *= k; u.slide = DT; u.wave = u.after = 0; this.events.push({ type: 'slide', id: u.id }); }
+    else if (u.slide > 0 && (!u.low || u.parry > 0 || pace < SLIDE.to)) u.slide = 0;
     else if (u.slide <= 0 && u.low && u.parry <= 0 && !u.melee && pace > SLIDE.from && u.dashT <= 0.1 && !u.squat && (u.land > 0 || u.cd.dash > FLOW.dashCd - SLIDE.late)) { u.slide = DT; u.wave = 0; this.events.push({ type: 'slide', id: u.id }); }
     if (u.rush > 0) {
       u.rush -= DT; u.vx = Math.cos(u.rushDir) * 860; u.vy = Math.sin(u.rushDir) * 860; if (u.rush <= 0) { u.rush = 0; u.vx *= 0.3; u.vy *= 0.3; }
       const o = this.units.find(q => q.team !== u.team && q.alive && dist(q, u) < R * 2 + 14 && level2(q, u)); if (o && u.rush > 0) { u.rush = 0; u.vx *= 0.1; u.vy *= 0.1; this.hurt(o, u.id, 28, false); if (o.alive) this.cc(o, 'root', 1.2); }
     } else if (u.melee?.phase === 'strike' && u.melee.v) { u.vx = Math.cos(u.melee.dir!) * u.melee.v; u.vy = Math.sin(u.melee.dir!) * u.melee.v; }
     else if (u.wave > 0) { const v = pace - WAVE.drag * DT, k = v / (pace || 1); u.vx *= k; u.vy *= k; u.flow = 1; }
-    else if (u.slide > 0) { const a = Math.atan2(u.vy, u.vx), t = l > 0.1 ? turn(a, Math.atan2(dy, dx)) : 0, b = a + Math.max(-SLIDE.steer * DT, Math.min(SLIDE.steer * DT, t)), v = pace - SLIDE.drag * DT; u.vx = Math.cos(b) * v; u.vy = Math.sin(b) * v; u.slide += DT; u.flow = 1; }
+    else if (u.slide > 0) { const a = Math.atan2(u.vy, u.vx), t = l > 0.1 ? turn(a, Math.atan2(dy, dx)) : 0, b = a + Math.max(-SLIDE.steer * DT, Math.min(SLIDE.steer * DT, t)), v = Math.hypot(u.vx, u.vy) - SLIDE.drag * DT; u.vx = Math.cos(b) * v; u.vy = Math.sin(b) * v; u.slide += DT; u.flow = 1; }
     else if (u.air) { // In the air you steer, but keep the speed you left the ground with.
       const sp = free && l > 0.1 ? Math.max(c.speed * (1 + FLOW.speed * u.flow + POWER.speed * level(u)) * (u.slow > 0 ? 0.5 : 1), pace) : 0, ex = dx * sp - u.vx, ey = dy * sp - u.vy, k = Math.min(1, (sp ? JUMP.drift : 140) * DT / (Math.hypot(ex, ey) || 1)); u.vx += ex * k; u.vy += ey * k; }
     else {
