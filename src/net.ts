@@ -6,7 +6,7 @@ import { Brain } from './bots.ts';
 import { Demon, FIERCE } from './raid.ts';
 
 /** Raise this whenever messages or rules change, so an old page cannot join a new one. */
-export const PROTO = 34;
+export const PROTO = 35;
 /** Steps between snapshots (20 a second), and how many recent inputs each packet repeats in case earlier ones were lost. */
 export const EVERY = 3, REPEAT = 5;
 const CLS: Cls[] = ['orc', 'elf', 'goblin'], SLOT: Slot[] = ['q', 'e', 'r', 'c'], SHOT: Shot['kind'][] = ['gun', 'rime', 'venom', 'star'], PHASE = ['wind', 'strike', 'rec'] as const;

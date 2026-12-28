@@ -96,6 +96,8 @@ export const recovery = (m: { kind: 'light' | 'heavy'; power?: number }) => MELE
 export const VENOM = { heal: 0.75, time: 8, steal: 0.15, /** Long enough to fully charge a melee (1.7 s from the key press) and land it. */ sleep: 2.5 };
 /** The Elf's ultimate: `n` bolts, one every `gap` seconds, wherever she aims. They go through people and blocks, and `size` is how much wider than a bullet each one hits. It has the highest burst damage in the game, so keep `n * dmg` above anything else that lands in a second. */
 export const STAR = { n: 12, gap: 0.09, dmg: 45, speed: 2200, range: 1100, size: 11, walk: 0.7 };
+/** Seconds an air attack that bounces off a raised block leaves its owner on the ground. Always the same: it neither wears off nor counts towards the wearing off of other crowd control. */
+export const BOUNCE = 0.5;
 /** A tap of melee in the air is each class's own air attack (`melee.sky`). All of them hit harder than a quick strike on the ground, and the first hit of each gives back the dash, the air dash and the second jump, so landing one leads into the next. `below` is how far under the feet they reach.
  *  Orc: starts at once on the press and hangs in place, for `wind` seconds or as long as melee is held, charging for up to `SMASH.time` more; then comes down axe first where he looks. A charge adds `SMASH.dmg` and `wide` to the landing, and a full one is hard on blocks and people in the air, like the heavy's. Falling further hits harder, up to `drop` more from `high`, and the landing hits everyone within `r`.
  *  Elf: a flying kick along her look, `speed` for up to `len` seconds. She springs off the first body she meets, `up` high, ready to kick again.
@@ -105,7 +107,7 @@ export const AERIAL = {
   elf: { name: 'Flying kick', text: 'Kick through the air where you look, then spring off whoever you hit, ready to kick again.', wind: 0.09, len: 0.34, rec: 0.16, dmg: 44, r: 44, below: 70, speed: 880, up: 470, steepest: 1.2, push: 380 },
   goblin: { name: 'Healing whirl', text: 'Spin and float, hitting everyone around you. Each hit heals you and nearby teammates.', wind: 0.09, len: 0.78, rec: 0.12, dmg: 24, r: 74, below: 100, tick: 0.26, float: 70, heal: 14, mend: 300, push: 40 },
 } as const;
-/** The Orc's axe leaves a bleeding wound: over `time` seconds it costs this share of the victim's full health, more the longer a heavy was charged (`heavy`, plus up to `full`). A worse wound replaces a lighter one; they never add up. No block helps once it is open, but a blocked swing opens none. */
+/** The Orc's axe leaves a bleeding wound: over `time` seconds it costs this share of the victim's full health, more the longer a heavy was charged (`heavy`, plus up to `full`). Wounds stack: a new one adds its share to what the old ones have left to bleed, and the whole takes `time` from then. No block helps once it is open, but a blocked swing opens none. */
 export const BLEED = { time: 4, light: 0.015, heavy: 0.03, full: 0.06, /** The air attack's wound is the worst of all, and healing is worth only `heal` of itself while it bleeds. */ sky: 0.1, heal: 0.5 };
 /** The Elf's leg sweep and the Orc's ground stomp, which work the same way: each knocks down everyone within `r` whose feet are lower than `over`, so a jump clears it. */
 export const SWEEP = { r: 135, dmg: 24, stun: 1.3, over: 16, push: 170 };
@@ -533,7 +535,8 @@ export class Match {
     }
     u.jumps = 1; u.kicked = -1; u.cd.dash = u.cd.air = 0; return true;
   }
-  private wound(o: Unit, u: Unit, cut: number, deep = false) { if (o.alive && o.safe <= 0 && cut >= o.bleedN * Math.ceil(o.bleed) / BLEED.time) Object.assign(o, { bleed: BLEED.time, bleedN: cut, bleedBy: u.id, deep: deep || (o.deep && o.bleed > 0) }); }
+  private wound(o: Unit, u: Unit, cut: number, deep = false) { if (!o.alive || o.safe > 0) return; const n = Math.ceil(o.bleed), beat = n ? o.bleed - n + 1 : 1; // keep the beat, or quick hits would keep putting off the next drop
+    Object.assign(o, { bleed: BLEED.time - 1 + beat, bleedN: cut + (n ? o.bleedN * n / BLEED.time : 0), bleedBy: u.id, deep: deep || (o.deep && n > 0) }); }
   /** The enemy a swing is meant for. `extra` allows for ground covered during the wind-up. */
   private foeAhead(u: Unit, extra: number, only?: number): number | undefined {
     const m = u.melee!, far = (u.root > 0 ? 0 : meleeLunge(u, m.kind)) + meleeReach(u, m.kind) + R + extra; let best = Infinity, id: number | undefined;
@@ -591,7 +594,8 @@ export class Match {
   /** A swing that meets a shield bounces off. It costs the shield charge, and powers up whoever held it. */
   private blocked(u: Unit, o: Unit, dmg = MELEE[u.melee!.kind].dmg) {
     const m = u.melee!, t = m.tgt, a = Math.atan2(u.y - o.y, u.x - o.x); const hit = (dmg + SMASH.dmg * (m.power ?? 0)) * (u.stealth > 0 ? 1.6 : 1) * this.might(u), full = m.power === 1, held = this.soak(o, hit, full ? hit * SMASH.crush : 0); this.events.push({ type: 'blocked', id: u.id, by: o.id, crush: full && o.perf <= 0, saved: t === undefined || t === o.id ? -1 : t, x: (u.x + o.x) / 2, y: (u.y + o.y) / 2 });
-    m.phase = 'rec'; m.t = 0; m.v = 0; u.stealth = 0; u.vx = Math.cos(a) * 300 * gives(u); u.vy = Math.sin(a) * 300 * gives(u); o.vx -= Math.cos(a) * 110; o.vy -= Math.sin(a) * 110; if (!held) return;
+    const sky = m.sky; m.phase = 'rec'; m.t = 0; m.v = 0; u.stealth = 0; u.vx = Math.cos(a) * 300 * gives(u); u.vy = Math.sin(a) * 300 * gives(u); o.vx -= Math.cos(a) * 110; o.vy -= Math.sin(a) * 110; if (!held) return;
+    if (sky && (!u.foe || FOES[u.foe].tame)) { u.trip = u.stun = Math.max(u.stun, BOUNCE); u.vz = -JUMP.fast; u.fast = true; u.skim = u.airT = u.ride = 0; u.melee = null; u.hold = 0; this.events.push({ type: 'cc', id: u.id, kind: 'Knocked down' }); }
     o.ult = Math.min(100, o.ult + 5); if (!o.powWho.includes(u.id) && o.powWho.length < POWER.max) o.powWho.push(u.id); o.pow = POWER.time; this.events.push({ type: 'power', id: o.id, level: o.powWho.length });
   }
 
