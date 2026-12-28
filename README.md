@@ -1,1 +1,81 @@
-# ruins-arena-next
+# Ruins arena
+
+A 5v5 arena game for the browser with a watercolor look and a camera behind the player. Three classes (Orc, Elf and Goblin) fight over three zones with guns, abilities, light and heavy melee, and a block. This is a prototype: play against bots, or online with friends and bots in the empty places.
+
+## Run it
+
+Needs Node.js 22.18 or newer.
+
+- `npm install`
+- `npm run dev` to play locally
+- `npm test` for the rules tests and bot matches
+- `npm run build` to make the single-file page, `dist/index.html`
+
+## Play with friends
+
+Open https://sunamys.github.io/ruins-arena/, press **Play with friends** and send the invite link. Friends need no account. Everyone picks a class and either team, bots fill each team to five (or fewer: set the bots for each team, or none, and the other slots stay empty), and friends can still join after the match starts. You can change class during a match from the menu (Esc); it counts from your next return and costs your ultimate charge.
+
+The match runs in the browser of whoever opened the lobby, so that page has to stay open. Players connect directly to each other, which means their browsers learn each other's internet addresses. The free PeerJS service only introduces them. Some strict work or school networks block direct connections.
+
+The web version is built from `main` by `.github/workflows/pages.yml`. It needs one setting, once: repository Settings, Pages, Source: GitHub Actions.
+
+## Demon raid
+
+Choose **Demon raid** at the top of the lobby, alone or with friends: up to five of you, with bots in the empty places, against Gorrath the pit lord and his council. The Demons menu sets how hard they hit.
+
+- The fight starts when someone comes near. Each living member of the council (the Hellbrute, the Warlock and the Dark priest) takes 20% off the damage Gorrath suffers.
+- The council can be controlled, and it never wears off: the Elf's Venom shot puts one to sleep for 10 seconds and the Goblin's Hex takes one out for 12 (6 and 7.5 on the Hellbrute). Hitting a held demon shortens the hold. Nothing controls Gorrath.
+- A melee hit interrupts the priest's healing. Block Gorrath's blows to keep his attention.
+- His quake fills a red ring: jump it, block it or get out. Leave the fire. At half health he is enraged, calls two imps and takes to the air: he rains fire, then dives into a red ring. Leave it, jump, block or get behind a rock. He does it again about every 28 seconds, and shots can reach him up there.
+- The fallen come back after 20 seconds, unless everyone is down at once.
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| WASD | Move |
+| Mouse | Look and shoot. Hits to the head do 1.5 times the damage, and the crosshair turns gold on a head |
+| Q or right mouse | Melee: tap for light, which chains up to three when it lands, or hold for heavy. Keep holding, up to a second more, to charge it like a smash attack: it goes further (more than twice as far at full charge) and hits harder, and takes longer to recover from. A full charge does double damage to a block's charge, unless the block is perfect, and it knocks people out of the air. It does not aim itself: it goes where you look, curves a little as you turn, and dives or climbs with your view in the air. You can walk and jump while charging. The Orc’s axe also leaves people bleeding: the longer the charge, the bigger the share of their health it takes, and every further hit adds to the bleeding. Little whirlwinds circle anyone charging. A rising three-note chime means a heavy is coming |
+| F (hold) | Block, on the ground or in the air: soaks up 300 damage (the gold part of the health bar) and heals you for what it soaks. It stops melee and abilities completely (except the Elf's Venom shot and Starfall and the Goblin's Hex, which knocks the block down) but only 75% of bullet damage. It recharges only while lowered, takes all the damage for a teammate standing inside it, and is weak in the back. Blocking melee powers you up: per person blocked, you deal 15% more damage and take 15% less. If it breaks you are stunned and take more damage |
+| Shift | Dash, further when already running. Just as your feet leave the ground in a jump: wavedash, which costs no cooldown, and crouch at the end of it to slide on. Just after a wall jump, or pressing into a wall in the air: the same along the wall. At a corner you fly straight off. Higher in the air: an air dash, as strong as the ground dash and on the same cooldown, except that the Elf's has its own cooldown of one second |
+| F, just as a hit lands | Perfect block: costs no charge, and the block stays up for 0.8 seconds even if you let go, leaving your hands free. A hit just as you start climbing onto a stone counts too |
+| Space | Jump: tap for a short hop, hold for a full hop, press again in the air. Against a wall: wall jump the way you hold, or hold into the wall to go up it and climb on top, behind a brief shield that also heals you for what it soaks. The Orc climbs at half the speed, with no shield |
+| Melee, tapped in the air | Each class's own air attack. The Orc hangs in place for as long as you hold it, charging, then drops axe first, harder the further he falls, hits everyone where he lands and leaves a deep wound that halves healing. The Elf does a flying kick where she looks and springs off whoever she hits, ready to kick again. The Goblin whirls and floats, and each hit heals her and nearby teammates. Landing any of them gives back your dash and second jump. For the Elf and the Goblin, holding still charges a heavy |
+| Ctrl or Z (hold) | Crouch: slower, steadier aim. During a dash: slide. While falling: drop fast |
+| 1, 2, 3 | Abilities. Using any ability or the ultimate restores 12 health and 24 block charge |
+| 4 | Ultimate |
+| R | Reload |
+| F1 (hold) | Read your abilities |
+| Tab | Scores |
+| Esc | Pause and settings, with volume, music, mouse speed and key bindings |
+
+These are the usual keys. **Key bindings**, on the start screen and in the Esc menu, changes any of them except Esc, with two keys or mouse buttons for each action.
+
+## Code
+
+- `src/sim.ts`: every rule and number. No graphics, so a server could run it.
+- `src/net.ts`: online matches: packing, the host, and guests who play ahead and correct themselves. No browser parts.
+- `src/link.ts`: connections between browsers and invite links.
+- `src/bots.ts`: bots, using the same inputs as players.
+- `src/raid.ts`: how the demons of the raid think.
+- `src/pit.ts`: the raid's map.
+- `src/world.ts`, `src/art.ts`, `src/paint.ts`: 3D arena, characters and painted textures.
+- `src/view.ts`: effects, aiming and radar.
+- `src/camera.ts`: the follow camera.
+- `src/audio.ts`: sounds, all generated in code.
+- `src/music.ts`, `src/dirge.ts`: the match tune and the raid's music, mixed in code.
+- `src/keys.ts`: which key does what, saved in the browser.
+- `src/icons.ts`: the ability symbols.
+- `src/main.ts`: menus, lobby, HUD and controls.
+- `test/`: rules tests, online tests over a pretend bad connection, and full bot matches.
+- `tools/`: checks that need a browser (pictures, sounds, keys, online) and a balance report.
+- `CLAUDE.md`: how to continue this project with Claude Code.
+- `topdown/`: files from the earlier top-down view, kept for reference. They are not part of the build.
+
+Ctrl+W closes a browser tab, and a page cannot block that. Play in full screen (Chrome and Edge hand those keys to the game there), or crouch with Z.
+
+The Orc's melee is an axe in his left hand, and its bleeding stacks. The Elf's leg sweep knocks down everyone nearby unless they jump. The Orc's chain hook drags the first enemy it catches to him. His standing stone raises a slab of rock for 7 seconds: cover, a lift, a wall to climb, or a way to throw an enemy into the air. A fully charged heavy knocks it down early.
+
+Not built yet: matchmaking with strangers, gamepad and touch controls.
+
+The map is Stonehenge, in the state of a half-fallen ruin: the outer circle with its lintels, five trilithons in a horseshoe, the bluestones, the Altar, Slaughter and Heel Stones, two Station Stones, the ring of Aubrey Holes, the Avenue and the round bank. It is opened out by about a third so people fit between the stones, the bank is pulled in, and it is mirrored about the midsummer line so neither team has the better side. Every upright without a lintel and every lintel of the outer circle can be climbed. Zone B is in the middle of the horseshoe; A and C are on the grass to the south.

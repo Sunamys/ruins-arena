@@ -1,0 +1,8 @@
+// Balance report from full 5v5 bot matches: node tools/balance.ts 0 6   (six matches, about a minute). "stuck" counts bots that stood still for 5 seconds away from a zone.
+const [,, a = '0', b = '6'] = process.argv; const { Match, ZONES } = await import('../src/sim.ts'); const { Brain } = await import('../src/bots.ts');
+const w=[0,0,0]; let diff=0,time=0,up=0,under=0,n=0,stuck=0,ms=0,caps=[0,0,0],bump=0; const k:any={orc:[0,0],elf:[0,0],goblin:[0,0]};
+for(let s=+a!;s<+b!;s++){const m=new Match(501+s*977),br:any[]=[];for(const t of [0,1])for(const c of ['orc','elf','goblin','orc','elf']){m.add(t as 0,c as any,c,true);br.push(new Brain(0.5))}const last=m.units.map(u=>({x:u.x,y:u.y,t:0}));const t0=Date.now();
+while(!m.over){m.step(m.units.map((u:any,q:number)=>br[q].decide(m,u)));for(const e of m.events)if(e.type==='zone')caps[e.i]++;m.events=[];for(const u of m.units){if(!u.alive)continue;n++;if(u.z>100)up++;else if(Math.hypot(u.x-1300,u.y-1300)<780)under++;const l=last[u.id]!;if(Math.hypot(u.x-l.x,u.y-l.y)>40||u.stun>0||u.hex>0||u.root>0||u.block>0||!ZONES.every(z=>Math.hypot(u.x-z.x,u.y-z.y)>140)){l.x=u.x;l.y=u.y;l.t=0}else if(++l.t===300){stuck++;if(stuck<6)console.log('still 5s',u.cls,u.team,u.x|0,u.y|0,u.z|0)}}}
+ms+=Date.now()-t0;time+=m.time;const d=m.score[0]-m.score[1];diff+=d;w[d>0?0:d<0?1:2]++;for(const u of m.units){k[u.cls][0]+=u.k;k[u.cls][1]+=u.d}}
+const N=+b!-+a!;console.log(w.join('-'),'diff',diff,'avg',time/N|0,'s; up on stones',(up/n*100).toFixed(0)+'%','inside the circle',(under/n*100).toFixed(0)+'%','stuck',stuck,'caps',caps.join(),'us/step',(ms*1000/(time*60)).toFixed(0),JSON.stringify(k));
+export {};
