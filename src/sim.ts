@@ -120,9 +120,9 @@ export type Ev = { type: 'shot'; id: number; x: number; y: number; aim: number }
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 export const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const HALF = STONES.map(s => ({ c: Math.cos(s.a), n: Math.sin(s.a), far: Math.hypot(s.w, s.d) / 2 }));
-/** First distance along a ray that meets a stone or the edge of the arena, or `max`. `z` is the height it starts from and `sl` how much it climbs per unit. */
-export function ray(x: number, y: number, dx: number, dy: number, max: number, pad = 0, z = 0, sl = 0): number {
-  const ex = x - W / 2, ey = y - H / 2, b = ex * dx + ey * dy, c = ex * ex + ey * ey - (RIM - pad) ** 2; let best = c >= 0 ? (b >= 0 ? 0 : max) : Math.min(max, -b + Math.sqrt(b * b - c));
+/** First distance along a ray that meets a stone or the edge of the arena, or `max`. `z` is the height it starts from and `sl` how much it climbs per unit. A big `rim` looks past the outer bank. */
+export function ray(x: number, y: number, dx: number, dy: number, max: number, pad = 0, z = 0, sl = 0, rim = RIM): number {
+  const ex = x - W / 2, ey = y - H / 2, b = ex * dx + ey * dy, c = ex * ex + ey * ey - (rim - pad) ** 2; let best = c >= 0 ? (b >= 0 ? 0 : max) : Math.min(max, -b + Math.sqrt(b * b - c));
   for (let k = 0; k < STONES.length; k++) {
     const s = STONES[k]!, h = HALF[k]!, ox = x - s.x, oy = y - s.y, along = -(ox * dx + oy * dy), far = h.far + pad * 1.5; if (Math.abs(ox * dy - oy * dx) > far || along < -far || along - far > best) continue;
     let a = 0, e = best; const slab = (o: number, d: number, lo: number, hi: number) => { if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) a = Infinity; return; } const t1 = (lo - o) / d, t2 = (hi - o) / d; a = Math.max(a, Math.min(t1, t2)); e = Math.min(e, Math.max(t1, t2)); }, w = s.w / 2 + pad, d = s.d / 2 + pad;

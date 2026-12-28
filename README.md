@@ -47,7 +47,8 @@ These are the usual keys. **Key bindings**, on the start screen and in the Esc m
 - `src/link.ts`: connections between browsers and invite links.
 - `src/bots.ts`: bots, using the same inputs as players.
 - `src/world.ts`, `src/art.ts`, `src/paint.ts`: 3D arena, characters and painted textures.
-- `src/view.ts`: camera, effects and radar.
+- `src/view.ts`: effects, aiming and radar.
+- `src/camera.ts`: the follow camera.
 - `src/audio.ts`: sounds, all generated in code.
 - `src/keys.ts`: which key does what, saved in the browser.
 - `src/icons.ts`: the ability symbols.
