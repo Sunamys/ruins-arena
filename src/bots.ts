@@ -61,6 +61,8 @@ export class Brain {
     // Now and then a hop to spoil someone's aim.
     if (!u.air && this.hop <= 0 && !u.cast && u.calm < 1 && m.rnd() < 0.006 * this.skill) this.hop = m.rnd() < 0.5 ? 0.02 : 0.12;
     if (foe.hex > 0 && foes.length > 1) return i;
+    // Better bots wavedash sideways under fire: jump and dash together.
+    if (!u.air && !u.squat && u.cd.dash <= 0 && this.hop <= 0 && !u.melee && !u.cast && u.calm < 1.2 && m.rnd() < 0.02 * (this.skill - 0.3)) { i.dash = i.jump = true; }
     if (weak && u.cd.dash <= 0 && d < 300 && m.rnd() < 0.03) { i.dash = true; i.mx = -ax; i.my = -ay; }
     const ok = (s: 'q' | 'e' | 'r') => u.cd[s] <= 0 && u.res >= kit[s].cost && u.gcd <= 0 && !u.cast && u.lock <= 0; const p = m.rnd() < 0.05;
     if (p && u.ult >= 100 && !u.cast && (u.cls === 'warden' ? d < 260 : d < 560)) i.c = true;
