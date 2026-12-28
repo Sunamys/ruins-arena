@@ -60,7 +60,7 @@ These are the usual keys. **Key bindings**, on the start screen and in the Esc m
 
 Ctrl+W closes a browser tab, and a page cannot block that. Play in full screen (Chrome and Edge hand those keys to the game there), or crouch with Z.
 
-The Orc's melee is a headbutt, and its E is a leg sweep that knocks down everyone nearby unless they jump.
+The Orc's melee is an axe in his left hand, and his war cry gives nearby teammates health and block charge. The Elf's leg sweep knocks down everyone nearby unless they jump.
 
 Not built yet: matchmaking with strangers, gamepad and touch controls.
 

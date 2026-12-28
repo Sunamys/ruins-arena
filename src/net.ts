@@ -5,7 +5,7 @@ import { Match, TEAM_SIZE, idle, type Cls, type Ev, type Field, type Input, type
 import { Brain } from './bots.ts';
 
 /** Raise this whenever messages or rules change, so an old page cannot join a new one. */
-export const PROTO = 23;
+export const PROTO = 24;
 /** Steps between snapshots (20 a second), and how many recent inputs each packet repeats in case earlier ones were lost. */
 export const EVERY = 3, REPEAT = 5;
 const CLS: Cls[] = ['orc', 'elf', 'goblin'], SLOT: Slot[] = ['q', 'e', 'r', 'c'], SHOT: Shot['kind'][] = ['gun', 'rime', 'venom', 'star'], PHASE = ['wind', 'strike', 'rec'] as const;
@@ -62,7 +62,7 @@ export function unpack(b: ArrayBuffer, m: Match) {
   const d = new In(b); d.u32(); d.u32(); m.seed = d.u32(); m.time = d.f64(); m.over = !!d.u8(); m.score = [d.u16(), d.u16()]; for (const z of m.zones) { z.owner = d.i8() as -1 | 0 | 1; z.prog = d.f32(); }
   const n = d.u8(); if (n !== m.units.length) throw Error('Different line-up'); for (const u of m.units) getUnit(d, u);
   m.shots = Array.from({ length: d.u8() }, () => { const s = { x: d.f32(), y: d.f32(), z: d.f32(), sl: d.f32(), vx: d.fix(10), vy: d.fix(10), left: d.fix(10), dmg: d.fix(50) }, q = d.u8(); return { ...s, team: (q & 1) as 0 | 1, kind: SHOT[q >> 1]!, by: d.u8(), hit: d.ids() }; });
-  m.fields = Array.from({ length: d.u8() }, (): Field => { const q = d.u8(); return { team: (q & 1) as 0 | 1, kind: q & 2 ? 'tempest' : 'trap', by: d.u8(), x: d.f32(), y: d.f32(), z: d.f32(), r: d.fix(10), t: d.fix(1000), arm: d.fix(1000) }; });
+  m.fields = Array.from({ length: d.u8() }, (): Field => { const q = d.u8(); return { team: (q & 1) as 0 | 1, kind: 'tempest', by: d.u8(), x: d.f32(), y: d.f32(), z: d.f32(), r: d.fix(10), t: d.fix(1000), arm: d.fix(1000) }; });
 }
 /** The newest inputs, oldest first. `seq` numbers the last one. */
 export function packInputs(seq: number, list: Input[]): ArrayBuffer { const o = new Out(); o.u32(seq); o.u8(list.length); for (const i of list) putInput(o, i); return o.done(); }

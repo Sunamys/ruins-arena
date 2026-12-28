@@ -1,5 +1,5 @@
 // Records the game's own sounds to dist/checks/*.wav and prints peak, loudness and balance: node tools/sounds.cjs orc-gun goblin-light elf-heavy orc-block ...
-// Kinds: gun (shots and hits), only (shots alone), light, heavy, smash, cue, block, crush (a full charge on a block), ting (bullets on a block), head, perfect, kill (three in a row), assist, crowd. A peak of 1.00 with many clipped samples is too loud.
+// Kinds: gun (shots and hits), only (shots alone), light, heavy, smash, cue, block, crush (a full charge on a block), rally (the war cry), ting (bullets on a block), head, perfect, kill (three in a row), assist, crowd. A peak of 1.00 with many clipped samples is too loud.
 const { open, out } = require('./page.cjs'), fs = require('node:fs');
 (async () => {
   for (const mode of process.argv.slice(2)) {
@@ -15,6 +15,7 @@ const { open, out } = require('./page.cjs'), fs = require('node:fs');
       if (a === 'heavy') { at(0.1, () => swing(me, 'heavy')); at(0.65, () => ev({ type: 'dmg', id: 5, by: 0, n: 95, melee: true, gun: false })); }
       if (a === 'smash') { at(0.1, () => swing(me, 'heavy')); [1, 2, 3, 4].forEach(n => at(0.35 + n * 0.25, () => { me.melee.power = n / 4 - 0.1; view.draw(m, me, game().look, 1 / 60, 1, m.units.map(u => ({ x: u.x, y: u.y, z: u.z }))); })); at(1.6, () => ev({ type: 'smash', id: 0, power: 1 })); at(1.8, () => ev({ type: 'dmg', id: 5, by: 0, n: 133, melee: true, gun: false })); }
       if (a === 'cue') at(0.1, () => swing(o, 'heavy', me.id)); if (a === 'block') at(0.1, () => ev({ type: 'blocked', id: 0, by: 5, saved: -1 }));
+      if (a === 'rally') at(0.1, () => ev({ type: 'rally', id: 0 }));
       if (a === 'crush') at(0.1, () => ev({ type: 'blocked', id: 0, by: 5, saved: -1, crush: true }));
       if (a === 'perfect') at(0.1, () => ev({ type: 'perfect', id: 0 }));
       if (a === 'ting') [0.1, 0.8, 1.5].forEach(t => at(t, () => { for (let j = 0; j < (k === 'orc' ? 7 : 1); j++) ev({ type: 'deflect', id: 0 }); }));
