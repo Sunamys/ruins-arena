@@ -8,7 +8,9 @@ A third-person 5v5 PvP arena game against bots or online with friends, for the b
 - **The sounds they love:** the clang of a block and the bullet hit "tinks" in `src/audio.ts`. Every other combat sound should be struck metal in the same key (C major pentatonic). No gunpowder booms. Two exceptions they asked for: the Elf's and Goblin's shots sound like light physical projectiles cutting the air (the Orc's stays heavy iron), and kills and assists use plucked strings and a drum so they stand apart.
 - A simple Celtic jig plays during matches (`src/music.ts`), in the plain style of a 32-bit console and the same scale as the combat sounds. It is our own tune. It stays under the fight, and the pause menu has its own slider for it.
 - Bullets on a raised block make a small ting of the block's steel (`ting`), well under the clang.
-- The Orc's melee is an axe in his left hand (the gun is in the right). His War cry (`RALLY`) only helps teammates, on purpose: he was the strongest class in bot matches when it was made. The Elf has the leg sweep, and the Orc a ground stomp that works the same way (both are `sweep` and `SWEEP`); it took the place of his Ground slam. There are no traps any more.
+- The Orc's melee is an axe in his left hand (the gun is in the right). His 2 is a ground stomp that works the same way as the Elf's leg sweep (both are `sweep` and `SWEEP`). It replaced a War cry that healed teammates. There are no traps any more.
+- A block can go up again 0.2 s after a proper hold, or 0.4 s after a tap that caught nothing (`again`, `spam`): the owner wants spamming it punished just slightly.
+- The Orc's axe makes people bleed (`BLEED`): a share of full health that grows with the charge, with blood dripping from them (`drip` in `src/view.ts`).
 - The Orc's shotgun fills a round cone and is the only gun that weakens with distance (`fade`).
 - The Orc's ultimate is for protecting allies, not for damage: a wide block with double charge (`GREAT`), no damage bonus.
 - The Elf's ultimate (`STAR`) is a rapid volley of piercing bolts, a little easier to land than bullets. Its role is the highest burst damage in the game; a test checks that.
@@ -69,7 +71,7 @@ Build first. The browser scripts write to `dist/checks/`.
 
 ## Known gaps and ideas
 
-- The Goblin dies more than she kills in bot matches (about 0.51 kills per death), even though her bots now heal allies in fights; her gun does about half the damage of the others' guns, and the Elf (about 1.15, after the owner had her rifle and Venom shot cooldown trimmed) and the Orc (about 1.1) are close.
+- The Goblin dies more than she kills in bot matches (about 0.49 kills per death), even though her bots now heal allies in fights; her gun does about half the damage of the others' guns, and the Elf (about 1.11, after the owner had her rifle and Venom shot cooldown trimmed) and the Orc (about 1.14) are close.
 - Bots rarely stand still for long now (about once in three matches). They do not climb or wall jump, so the lintels belong to people.
 - Speed on a real graphics card is untested with 10 fighters.
 - Online play is tested between browsers on one machine and over simulated lag, not yet between real homes. If the host leaves, the match ends.
