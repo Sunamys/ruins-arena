@@ -186,7 +186,7 @@ function choose(c: Cls) { pick = c; change(); document.querySelectorAll<HTMLElem
 /** The class buttons in the menu, and when a new choice takes effect. */
 function kits() {
   $('kits').replaceChildren(...ALL.map(c => { const b = document.createElement('button'); b.type = 'button'; b.dataset.p = c; b.textContent = CLASSES[c].name; b.setAttribute('aria-pressed', String(c === pick)); b.onclick = () => { choose(c); $('kits').querySelector<HTMLElement>(`[data-p=${c}]`)!.focus(); }; return b; }));
-  $('kitmsg').textContent = pick === me.cls ? 'Pick another class to come back as it.' : me.alive && me.safe <= 0 ? `You will be ${pick === 'orc' ? 'an ' : ''}${CLASSES[pick].name} the next time you come back.` : `Changing to ${CLASSES[pick].name}.`;
+  $('kitmsg').textContent = pick === me.cls ? 'Pick another class to come back as it.' : me.alive && me.safe <= 0 ? `You will be ${CLASSES[pick].name} the next time you come back.` : `Changing to ${CLASSES[pick].name}.`;
 }
 function alter(id: string, m: { name?: unknown; cls?: unknown; team?: unknown }) { const h = net as Hosting, p = h.players.find(q => q.id === id); if (!p) return; if (m.name !== undefined) p.name = cleanName(m.name); if (isCls(m.cls)) p.cls = m.cls; if ((m.team === 0 || m.team === 1) && m.team !== p.team && h.players.filter(q => q.team === m.team).length < TEAM_SIZE) p.team = m.team; }
 function quit(why = '') { const n = net; net = null; if (n?.kind === 'host') { for (const { w } of n.wires.values()) { w.onClose = () => {}; w.send({ t: 'bye' }); } setTimeout(n.stop, 300); } else if (n) { n.wire.onClose = () => {}; n.wire.close(); history.replaceState(null, '', location.pathname + location.search); } lobby(); note(why); }
