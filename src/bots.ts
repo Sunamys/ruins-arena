@@ -81,11 +81,11 @@ export class Brain {
     if (weak && u.cd.dash <= 0 && d < 300 && m.rnd() < 0.03) { i.dash = true; i.mx = -ax; i.my = -ay; }
     const ok = (s: 'q' | 'e' | 'r') => u.cd[s] <= 0 && u.res >= kit[s].cost && u.gcd <= 0 && !u.cast && u.lock <= 0; const p = m.rnd() < 0.05;
     if (p && u.ult >= 100 && !u.cast && (u.cls === 'orc' ? d < 450 : d < 560)) i.c = true;
-    else if (p && u.cls === 'orc') { if (ok('q') && d > 130 && d < 400) i.q = true; else if (ok('r') && d < 160 && !apart) i.r = true; else if (ok('e') && m.units.some(o => o !== u && o.team === u.team && o.alive && D(o) < RALLY.r - 30 && (o.hp < CLASSES[o.cls].hp - RALLY.hp || o.stam < 0.6))) i.e = true; }
-    else if (p && u.cls === 'elf') { if (ok('r') && d < SWEEP.r - 15 && !u.air && foe.z - u.z < SWEEP.over && foe.stun <= 0) i.r = true; else if (ok('e') && foe.venom <= 0) i.e = true; else if (ok('q') && weak) i.q = true; }
+    else if (p && u.cls === 'orc') { if (!guarded && ok('q') && d > 130 && d < 400) i.q = true; else if (!guarded && ok('r') && d < 160 && !apart) i.r = true; else if (ok('e') && m.units.some(o => o !== u && o.team === u.team && o.alive && D(o) < RALLY.r - 30 && (o.hp < CLASSES[o.cls].hp - RALLY.hp || o.stam < 0.6))) i.e = true; }
+    else if (p && u.cls === 'elf') { if (!guarded && ok('r') && d < SWEEP.r - 15 && !u.air && foe.z - u.z < SWEEP.over && foe.stun <= 0) i.r = true; else if (ok('e') && foe.venom <= 0) i.e = true; else if (ok('q') && weak) i.q = true; }
     else if (p && u.cls === 'goblin') { // Mend whoever is worst off, unless someone is close enough to interrupt it. Rime fills a reload, reaches past the gun or slows an Orc on the way in.
       const hurt = ok('e') && d > 200 ? m.units.filter(o => o.team === u.team && o.alive && D(o) < 560 && (o === u ? weak : o.hp < CLASSES[o.cls].hp * 0.6) && sees(u, o)).sort((a, b) => a.hp - b.hp)[0] ?? null : weak && ok('e') ? u : null;
-      if (hurt) { i.e = true; this.mend = hurt.id; i.tx = hurt.x; i.ty = hurt.y; } else if (ok('r') && d < 540 && d > 130 && foe.drN === 0) i.r = true; else if (ok('q') && d > 130 && (u.reload > 0.4 || d > 480 || (foe.cls === 'orc' && foe.slow <= 0 && d < 330))) i.q = true; }
+      if (hurt) { i.e = true; this.mend = hurt.id; i.tx = hurt.x; i.ty = hurt.y; } else if (!guarded && ok('r') && d < 540 && d > 130 && foe.drN === 0) i.r = true; else if (!guarded && ok('q') && d > 130 && (u.reload > 0.4 || d > 480 || (foe.cls === 'orc' && foe.slow <= 0 && d < 330))) i.q = true; }
     if (!u.cast && !i.q && !i.e && !i.r && !i.c && !(guarded && foe.stam > 0.4 && m.rnd() < 0.4 + this.skill * 0.6) && Math.abs(turn(u.aim, to)) < 0.3 && d < CLASSES[u.cls].gun.range * 0.95) i.fire = true;
     return i;
   }
