@@ -7,7 +7,7 @@ A third-person 5v5 PvP arena game against bots or online with friends, for the b
 - **The look comes first:** watercolor, like the first edition base set Pokémon cards. They love the brush effect over the whole picture (the painterly filter in `src/view.ts`). Never remove it, and check new art through it.
 - **The sounds they love:** the clang of a block and the bullet hit "tinks" in `src/audio.ts`. Every other combat sound should be struck metal in the same key (C major pentatonic). No gunpowder booms. Two exceptions they asked for: the Elf's and Goblin's shots sound like light physical projectiles cutting the air (the Orc's stays heavy iron), and kills and assists use plucked strings and a drum so they stand apart.
 - Weighty, intentional movement. Animation should be subtle and grounded, not cartoonish or exaggerated.
-- Dashes stay short and not too fast. The air dash is small: one per jump, about 1.6 m, on the dash's cooldown. The wavedash is separate, and only works right as the feet leave the ground.
+- Dashes stay short and not too fast. The air dash is small: one per jump, about 1.6 m, on the dash's cooldown. The wavedash is separate, costs no cooldown, and only works right as the feet leave the ground.
 - Using any ability restores a little health and a bit more block charge (`RESTORE` in `src/sim.ts`).
 - Everything works in the air: guns, melee, blocking and every ability. Keep it that way for anything new.
 - No limits on where people can look and shoot: straight up to straight down. Shots are 3D (`shoot`, `strikes` and `STEEP` in `src/sim.ts`); `target` and `shoulder` in `src/view.ts` keep the crosshair honest without turning the fighter sideways.
