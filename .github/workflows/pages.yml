@@ -29,5 +29,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+          name: site-${{ github.run_attempt }} # its own name each time, so a failed run can be run again
       - id: site
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: site-${{ github.run_attempt }}
