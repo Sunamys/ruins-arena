@@ -13,7 +13,7 @@ Needs Node.js 22.18 or newer.
 
 ## Play with friends
 
-Open https://sunamys.github.io/ruins-arena/, press **Play with friends** and send the invite link. Friends need no account. Everyone picks a class and either team, bots fill each team to five, and friends can still join after the match starts.
+Open https://sunamys.github.io/ruins-arena/, press **Play with friends** and send the invite link. Friends need no account. Everyone picks a class and either team, bots fill each team to five (or fewer: set the bots for each team, or none, and the other slots stay empty), and friends can still join after the match starts.
 
 The match runs in the browser of whoever opened the lobby, so that page has to stay open. Players connect directly to each other, which means their browsers learn each other's internet addresses. The free PeerJS service only introduces them. Some strict work or school networks block direct connections.
 
@@ -26,7 +26,7 @@ The web version is built from `main` by `.github/workflows/pages.yml`. It needs 
 | WASD | Move |
 | Mouse | Look and shoot |
 | Q or right mouse | Melee: tap for light, which chains up to three when it lands, or hold for heavy. A rising three-note chime means a heavy is coming |
-| F (hold) | Shield: soaks up 300 damage (the gold part of the health bar), recharges only while lowered, blocks for teammates, weak in the back. Blocking melee powers you up: per person blocked, you deal 15% more damage and take 15% less. If it breaks you are stunned and take more damage |
+| F (hold) | Shield: soaks up 300 damage (the gold part of the health bar) and heals you for what it soaks. It stops melee completely but only 75% of bullet damage. It recharges only while lowered, blocks for teammates, and is weak in the back. Blocking melee powers you up: per person blocked, you deal 15% more damage and take 15% less. If it breaks you are stunned and take more damage |
 | Shift | Dash, further when already running. Just as your feet leave the ground in a jump: wavedash, and crouch at the end of it to slide on |
 | Space | Jump: tap for a short hop, hold for a full hop, press again in the air. Against a wall: wall jump, or climb up if the top is within reach |
 | Ctrl or Z (hold) | Crouch: slower, steadier aim. During a dash: slide. While falling: drop fast |

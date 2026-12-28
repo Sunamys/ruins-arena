@@ -5,7 +5,7 @@ import '@fontsource/alegreya-sans-sc/latin-800.css';
 import './style.css';
 import { CLASSES, DT, FLOW, MATCH, Match, PARRY, POWER, SHIELD, TEAM_SIZE, idle, level, type Cls, type Ev, type Input, type Slot, type Unit } from './sim';
 import { Brain } from './bots';
-import { EVERY, GuestGame, HostGame, NAMES, PROTO, cleanName, fill, isCls, lean, type Player, type Seat } from './net';
+import { EVERY, GuestGame, HostGame, NAMES, PROTO, cleanName, fill, isCls, lean, type Bots, type Player, type Seat } from './net';
 import { canPlay, host, inviteCode, inviteLink, join, newCode, type Wire } from './link';
 import { View, type Look } from './view';
 import { setMuted, setVolume, sfx, unlock } from './audio';
@@ -39,14 +39,14 @@ function stop() { go(false); if (locked()) document.exitPointerLock(); $('board'
 
 function setup(player: boolean) {
   const skill = +$<HTMLSelectElement>('skill').value, m = new Match(1 + Math.floor(Math.random() * 2e9)); brains = []; let n = 0;
-  [pick, ...fill([pick])].forEach((c, i) => { const you = player && !i; m.add(0, c, you ? 'You' : NAMES[n++]!, !you); brains.push(you ? null : new Brain(player ? 0.45 : 0.6)); }); fill([]).forEach(c => { m.add(1, c, NAMES[n++]!, true); brains.push(new Brain(player ? skill : 0.6)); });
+  const [ally, enemy] = player ? limits() : [TEAM_SIZE, TEAM_SIZE]; [pick, ...fill([pick], Math.min(TEAM_SIZE, 1 + ally))].forEach((c, i) => { const you = player && !i; m.add(0, c, you ? 'You' : NAMES[n++]!, !you); brains.push(you ? null : new Brain(player ? 0.45 : 0.6)); }); fill([], enemy).forEach(c => { m.add(1, c, NAMES[n++]!, true); brains.push(new Brain(player ? skill : 0.6)); });
   match = m; me = m.units[0]!; prev = []; view.reset(); m.events = []; attract = !player;
 }
 function begin() { unlock(); if (net) { net.kind === 'host' ? startOnline() : net.wire.send({ t: 'join' }); return; } setup(true); enter(); }
 function enter() { for (const id of ['lobby', 'board', 'pause']) $(id).hidden = true; $('hud').hidden = false; $('feed').replaceChildren(); dock(); say('Capture the zones', 2); $('ptitle').textContent = net ? 'Settings' : 'Paused'; $('swap').textContent = net ? net.kind === 'host' ? 'End match for everyone' : 'Leave match' : 'Change class'; look.yaw = me.aim; look.pitch = -0.1; go(true); void capture(); (document.activeElement as HTMLElement | null)?.blur(); }
 function lobby() { if (net?.game) { if (net.kind === 'host') { net.game = null; tell({ t: 'stop' }); } else { net.game = null; net.wire.send({ t: 'out' }); } } go(false); if (locked()) document.exitPointerLock(); for (const id of ['board', 'pause', 'hud']) $(id).hidden = true; $('lobby').hidden = false; setup(false); room(); }
 const say = (s: string, t = 1.1) => { $('msg').textContent = s; msgT = t; };
-function board(title: string, end: boolean) { $('result').textContent = title; $('after').hidden = !end; $('rows').replaceChildren(...[...match!.units].sort((a, b) => a.team - b.team || b.k - a.k).map(u => { const r = document.createElement('tr'); if (u === me) r.className = 'me'; [u.name, CLASSES[u.cls].name, u.k, u.d].forEach((v, i) => { const d = document.createElement('td'); d.textContent = String(v); if (!i) d.className = 't' + u.team; r.append(d); }); return r; })); $('board').hidden = false; }
+function board(title: string, end: boolean) { $('result').textContent = title; $('after').hidden = !end; $('rows').replaceChildren(...match!.units.filter(u => !u.out).sort((a, b) => a.team - b.team || b.k - a.k).map(u => { const r = document.createElement('tr'); if (u === me) r.className = 'me'; [u.name, CLASSES[u.cls].name, u.k, u.d].forEach((v, i) => { const d = document.createElement('td'); d.textContent = String(v); if (!i) d.className = 't' + u.team; r.append(d); }); return r; })); $('board').hidden = false; }
 
 // ---- HUD
 interface KeyBox { el: HTMLElement; shade: HTMLElement; num: HTMLElement; get: () => [left: number, total: number, ok: boolean] } let boxes: KeyBox[] = [];
@@ -97,16 +97,18 @@ function frame(now: number) {
 }
 // ---- Online: one browser hosts the match, the others connect to it with an invite link.
 interface Hosting { kind: 'host'; code: string; stop: () => void; wires: Map<string, { w: Wire; at: number }>; players: Player[]; game: HostGame | null; heard: Ev[] }
-interface Visiting { kind: 'guest'; wire: Wire; id: string; players: Player[]; playing: boolean; game: GuestGame | null; heard: number }
+interface Visiting { kind: 'guest'; wire: Wire; id: string; players: Player[]; bots: Bots; playing: boolean; game: GuestGame | null; heard: number }
 let net: Hosting | Visiting | null = null, last2 = 0;
 const nameBox = $<HTMLInputElement>('name'), myName = () => cleanName(nameBox.value), note = (s: string) => { $('netmsg').textContent = s; };
 const tell = (m: unknown) => { if (net?.kind === 'host') for (const { w } of net.wires.values()) w.send(m); };
+/** How many bots each team may have, from the two menus. */
+const limits = (): Bots => [+$<HTMLSelectElement>('bots0').value, +$<HTMLSelectElement>('bots1').value];
 /** Show who is in the lobby, and pass it on to the guests when we are the host. */
 function room() {
-  $('lobby').classList.toggle('together', !!net); $('offline').hidden = !!net; $('teams').hidden = !net; $('invite').hidden = net?.kind !== 'host'; $('how').hidden = !!net; $('bots').hidden = net?.kind === 'guest'; $('quit').textContent = net?.kind === 'host' ? 'Close lobby' : 'Leave lobby'; const p = $<HTMLButtonElement>('play'); p.disabled = false; p.textContent = 'Start match'; if (!net) return;
-  if (net.kind === 'host') { $<HTMLInputElement>('url').value = inviteLink(net.code); for (const [id, { w }] of net.wires) w.send({ t: 'room', you: id, players: net.players, playing: !!net.game && !net.game.match.over }); } else { p.disabled = !net.playing; p.textContent = net.playing ? 'Join match' : 'Waiting for the host'; }
-  const id = net.kind === 'host' ? 'host' : net.id, mine = net.players.find(q => q.id === id)?.team;
-  for (const t of [0, 1] as const) { const on = net.players.filter(q => q.team === t); $('team' + t).replaceChildren(...Array.from({ length: TEAM_SIZE }, (_, i) => { const li = document.createElement('li'), q = on[i]; li.textContent = q ? `${q.name}${q.id === id ? ' (you)' : q.id === 'host' ? ' (host)' : ''}, ${CLASSES[q.cls].name}` : 'Bot'; if (!q) li.className = 'bot'; return li; })); const b = $<HTMLButtonElement>('to' + t); b.disabled = mine === t || on.length >= TEAM_SIZE; b.textContent = mine === t ? 'Your team' : on.length >= TEAM_SIZE ? 'Full' : 'Join this team'; }
+  $('lobby').classList.toggle('together', !!net); $('offline').hidden = !!net; $('teams').hidden = !net; $('invite').hidden = net?.kind !== 'host'; $('how').hidden = !!net; for (const k of ['bots', 'fill0', 'fill1']) $(k).hidden = net?.kind === 'guest'; q1('#fill0 span').textContent = net ? 'Red bots' : 'Ally bots'; q1('#fill1 span').textContent = net ? 'Blue bots' : 'Enemy bots'; $('quit').textContent = net?.kind === 'host' ? 'Close lobby' : 'Leave lobby'; const p = $<HTMLButtonElement>('play'); p.disabled = false; p.textContent = 'Start match'; if (!net) return;
+  if (net.kind === 'host') { $<HTMLInputElement>('url').value = inviteLink(net.code); for (const [id, { w }] of net.wires) w.send({ t: 'room', you: id, players: net.players, bots: limits(), playing: !!net.game && !net.game.match.over }); } else { p.disabled = !net.playing; p.textContent = net.playing ? 'Join match' : 'Waiting for the host'; }
+  const id = net.kind === 'host' ? 'host' : net.id, mine = net.players.find(q => q.id === id)?.team, bots = net.kind === 'host' ? limits() : net.bots;
+  for (const t of [0, 1] as const) { const on = net.players.filter(q => q.team === t); $('team' + t).replaceChildren(...Array.from({ length: TEAM_SIZE }, (_, i) => { const li = document.createElement('li'), q = on[i]; li.textContent = q ? `${q.name}${q.id === id ? ' (you)' : q.id === 'host' ? ' (host)' : ''}, ${CLASSES[q.cls].name}` : i < on.length + bots[t] ? 'Bot' : 'Empty'; if (!q) li.className = 'bot'; return li; })); const b = $<HTMLButtonElement>('to' + t); b.disabled = mine === t || on.length >= TEAM_SIZE; b.textContent = mine === t ? 'Your team' : on.length >= TEAM_SIZE ? 'Full' : 'Join this team'; }
 }
 /** While a connection is being made, nothing else can be started. */
 function busy(s: string) { note(s); $<HTMLButtonElement>('open').disabled = $<HTMLButtonElement>('play').disabled = true; $('play').textContent = 'Connecting…'; }
@@ -133,15 +135,15 @@ function greet(w: Wire) {
   w.onPacket = b => { const g = h.wires.get(w.id); if (g) { g.at = performance.now(); h.game?.receive(w.id, b); } };
   w.onClose = () => { if (!h.wires.delete(w.id)) return; h.players = h.players.filter(q => q.id !== w.id); h.game?.leave(w.id); if (net === h) { if (h.game) tell({ t: 'seats', seats: h.game.seats() }); room(); } };
 }
-function startOnline() { const h = net as Hosting; h.game = new HostGame(h.players, +$<HTMLSelectElement>('skill').value, 1 + Math.floor(Math.random() * 2e9)); h.heard = []; const seats = h.game.seats(); for (const [id, g] of h.wires) { g.at = performance.now(); g.w.send({ t: 'start', you: h.game.who.indexOf(id), seats }); } room(); seat(h.game.match, h.game.who.indexOf('host')); }
+function startOnline() { const h = net as Hosting; h.game = new HostGame(h.players, +$<HTMLSelectElement>('skill').value, 1 + Math.floor(Math.random() * 2e9), limits()); h.heard = []; const seats = h.game.seats(); for (const [id, g] of h.wires) { g.at = performance.now(); g.w.send({ t: 'start', you: h.game.who.indexOf(id), seats }); } room(); seat(h.game.match, h.game.who.indexOf('host')); }
 function seat(m: Match, you: number) { match = m; me = m.units[you]!; prev = []; acc = 0; last2 = performance.now(); view.reset(); attract = false; enter(); setTimeout(() => { if (live && !locked()) say('Click to look around', 3); }, 600); }
 async function visit(code: string) {
   busy('Joining your friend’s game…');
   try {
-    const wire = await join(code), g: Visiting = net = { kind: 'guest', wire, id: '', players: [], playing: false, game: null, heard: 0 };
+    const wire = await join(code), g: Visiting = net = { kind: 'guest', wire, id: '', players: [], bots: [TEAM_SIZE, TEAM_SIZE], playing: false, game: null, heard: performance.now() };
     wire.onClose = () => { if (net === g) quit('The host closed the game, or the connection was lost.'); }; wire.onPacket = b => { g.heard = performance.now(); g.game?.receive(b); };
-    wire.onMessage = raw => { const m = raw as { t: string; why: string; you: string & number; players: Player[]; playing: boolean; seats: Seat[]; e: Ev[]; s: [number, number] }; if (net !== g || !m) return;
-      if (m.t === 'room') { g.id = m.you; g.players = m.players; g.playing = m.playing; room(); if (!g.game) note(m.playing ? 'The match has started. Pick a team and jump in.' : 'You are in. Pick a class and a team.'); }
+    wire.onMessage = raw => { const m = raw as { t: string; why: string; you: string & number; players: Player[]; bots: Bots; playing: boolean; seats: Seat[]; e: Ev[]; s: [number, number] }; if (net !== g || !m) return; if (!g.game || g.game.match.over) g.heard = performance.now();
+      if (m.t === 'room') { g.id = m.you; g.players = m.players; g.bots = m.bots; g.playing = m.playing; room(); if (!g.game) note(m.playing ? 'The match has started. Pick a team and jump in.' : 'You are in. Pick a class and a team.'); }
       else if (m.t === 'start') { g.game = new GuestGame(m.seats, m.you); g.heard = performance.now(); seat(g.game.match, m.you); }
       else if (m.t === 'seats') g.game?.roster(m.seats); else if (m.t === 'ev') { if (g.game) { g.game.hear(document.hidden ? m.e.filter(e => e.type === 'over') : m.e); if (m.e.some(e => e.type === 'over')) g.game.match.score = m.s; } }
       else if (m.t === 'stop') { g.game = null; lobby(); note('The host ended the match.'); } else if (m.t === 'note') note(m.why); else if (m.t === 'no') quit(m.why); else if (m.t === 'bye') quit('The host closed the lobby.'); };
@@ -162,10 +164,10 @@ function pump(now: number) {
 function online() {
   const old = (() => { try { return localStorage.getItem('arena.name') ?? ''; } catch { return ''; } })(); nameBox.value = old; nameBox.onchange = () => { try { localStorage.setItem('arena.name', nameBox.value); } catch { /* storage blocked */ } change(); };
   if (!canPlay()) { $('open').hidden = $('namerow').hidden = true; $('web').hidden = false; return; }
-  $('open').onclick = () => { unlock(); void openLobby(); }; $('quit').onclick = () => quit(); $('to0').onclick = () => change(0); $('to1').onclick = () => change(1);
+  $('bots0').onchange = $('bots1').onchange = room; $('open').onclick = () => { unlock(); void openLobby(); }; $('quit').onclick = () => quit(); $('to0').onclick = () => change(0); $('to1').onclick = () => change(1);
   $('copy').onclick = async () => { const u = $<HTMLInputElement>('url'); u.select(); try { await navigator.clipboard.writeText(u.value); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Press Ctrl+C'; } setTimeout(() => { $('copy').textContent = 'Copy link'; }, 2000); };
   // Browsers stop drawing a page in the background, so a worker keeps the host's match going for everyone else.
-  const tick = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 16)'], { type: 'text/javascript' }))); tick.onmessage = () => { if (document.hidden && net?.kind === 'host' && net.game) pump(performance.now()); };
+  const tick = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 16)'], { type: 'text/javascript' }))); let beat = 0; tick.onmessage = () => { const now = performance.now(); if (net?.kind === 'host' && now - beat > 2000) { beat = now; tell({ t: 'here' }); } if (net?.kind === 'guest' && now - net.heard > 12000) { quit('Lost the connection to the host.'); return; } if (document.hidden && net?.kind === 'host' && net.game) pump(performance.now()); };
   const code = inviteCode(); if (code) void visit(code); addEventListener('hashchange', () => { const c = inviteCode(); if (c && !net) void visit(c); }); addEventListener('pagehide', () => { if (net?.kind === 'guest') net.wire.close(); else tell({ t: 'bye' }); });
 }
 async function boot() {

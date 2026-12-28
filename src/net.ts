@@ -5,7 +5,7 @@ import { Match, TEAM_SIZE, idle, type Cls, type Ev, type Field, type Input, type
 import { Brain } from './bots.ts';
 
 /** Raise this whenever messages or rules change, so an old page cannot join a new one. */
-export const PROTO = 1;
+export const PROTO = 4;
 /** Steps between snapshots (20 a second), and how many recent inputs each packet repeats in case earlier ones were lost. */
 export const EVERY = 3, REPEAT = 5;
 const CLS: Cls[] = ['orc', 'elf', 'goblin'], SLOT: Slot[] = ['q', 'e', 'r', 'c'], SHOT: Shot['kind'][] = ['gun', 'rime', 'venom', 'star'], PHASE = ['wind', 'strike', 'rec'] as const;
@@ -30,11 +30,11 @@ class In {
 function putInput(o: Out, i: Input) { o.u16(KEYS.reduce((b, k, n) => b | (i[k] ? 1 << n : 0), 0)); o.fix(i.mx, 10000); o.fix(i.my, 10000); o.f32(i.aim); o.fix(i.tx, 8); o.fix(i.ty, 8); o.fix(i.slope, 5000); }
 function getInput(d: In): Input { const b = d.u16(), i = idle(); KEYS.forEach((k, n) => { i[k] = !!(b & 1 << n); }); i.mx = d.fix(10000); i.my = d.fix(10000); i.aim = d.f32(); i.tx = d.fix(8); i.ty = d.fix(8); i.slope = d.fix(5000); return i; }
 
-const FULL = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim'] as const, BITS = ['alive', 'air', 'fast', 'dashNext', 'pOn', 'low', 'pend', 'bot'] as const, SMALL = ['jumps', 'jab', 'drN', 'kicked', 'venomBy'] as const, POINTS = ['hp', 'sh', 'res', 'ult', 'wardHp'] as const, CD = ['q', 'e', 'r', 'dash', 'parry'] as const;
+const FULL = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'aim'] as const, BITS = ['alive', 'air', 'fast', 'dashNext', 'pOn', 'low', 'pend', 'bot', 'out'] as const, SMALL = ['jumps', 'jab', 'drN', 'kicked', 'venomBy'] as const, POINTS = ['hp', 'sh', 'res', 'ult', 'wardHp'] as const, CD = ['q', 'e', 'r', 'dash', 'parry'] as const;
 const TIMES = ['squat', 'land', 'skim', 'wave', 'after', 'broken', 'pow', 'ward', 'calm', 'respawn', 'safe', 'gcd', 'lock', 'hold', 'jabT', 'want', 'parry', 'pT', 'stam', 'flow', 'slide', 'stun', 'root', 'slow', 'hex', 'stealth', 'trip', 'ultT', 'rush', 'dashT', 'venom', 'drT', 'reload', 'fireCd', 'tilt', 'rushDir'] as const;
 const CLIMB = ['z1', 't', 'x0', 'y0', 'z0', 'x1', 'y1'] as const;
 function putUnit(o: Out, u: Unit) {
-  for (const k of FULL) o.f32(u[k]); o.u8(BITS.reduce((b, k, n) => b | (u[k] ? 1 << n : 0), 0)); for (const k of SMALL) o.i8(u[k]); for (const k of POINTS) o.fix(u[k], 50); for (const k of TIMES) o.fix(u[k], 1000); for (const k of CD) o.fix(u.cd[k], 1000);
+  for (const k of FULL) o.f32(u[k]); o.u16(BITS.reduce((b, k, n) => b | (u[k] ? 1 << n : 0), 0)); for (const k of SMALL) o.i8(u[k]); for (const k of POINTS) o.fix(u[k], 50); for (const k of TIMES) o.fix(u[k], 1000); for (const k of CD) o.fix(u.cd[k], 1000);
   o.u8(CLS.indexOf(u.cls)); o.u8(u.ammo); o.u16(u.k); o.u16(u.d); o.ids(u.powWho); putInput(o, u.prev);
   o.u8((u.cast ? 1 : 0) | (u.melee ? 2 : 0) | (u.climb ? 4 : 0));
   if (u.cast) { o.u8(SLOT.indexOf(u.cast.slot)); o.fix(u.cast.t, 1000); o.fix(u.cast.dur, 1000); o.fix(u.cast.tx, 8); o.fix(u.cast.ty, 8); }
@@ -42,7 +42,7 @@ function putUnit(o: Out, u: Unit) {
   if (u.climb) for (const k of CLIMB) o.f32(u.climb[k]);
 }
 function getUnit(d: In, u: Unit) {
-  for (const k of FULL) u[k] = d.f32(); const b = d.u8(); BITS.forEach((k, n) => { u[k] = !!(b & 1 << n); }); for (const k of SMALL) u[k] = d.i8(); for (const k of POINTS) u[k] = d.fix(50); for (const k of TIMES) u[k] = d.fix(1000); for (const k of CD) u.cd[k] = d.fix(1000);
+  for (const k of FULL) u[k] = d.f32(); const b = d.u16(); BITS.forEach((k, n) => { u[k] = !!(b & 1 << n); }); for (const k of SMALL) u[k] = d.i8(); for (const k of POINTS) u[k] = d.fix(50); for (const k of TIMES) u[k] = d.fix(1000); for (const k of CD) u.cd[k] = d.fix(1000);
   u.cls = CLS[d.u8()]!; u.ammo = d.u8(); u.k = d.u16(); u.d = d.u16(); u.powWho = d.ids(); u.prev = getInput(d);
   const has = d.u8(); u.cast = has & 1 ? { slot: SLOT[d.u8()]!, t: d.fix(1000), dur: d.fix(1000), tx: d.fix(8), ty: d.fix(8) } : null;
   if (has & 2) { const q = d.u8(), m: NonNullable<Unit['melee']> = { kind: q & 1 ? 'heavy' : 'light', phase: PHASE[q >> 1 & 3]!, t: d.fix(1000), hit: d.ids() }; if (q & 8) m.tgt = d.u8(); if (q & 16) { m.dir = d.f32(); m.v = d.fix(10); m.len = d.f32(); } u.melee = m; } else u.melee = null;
@@ -72,31 +72,34 @@ export const rounded = (i: Input): Input => unpackInputs(packInputs(0, [i])).lis
 
 // ---- Who is playing
 export interface Player { id: string; name: string; team: 0 | 1; cls: Cls }
-export interface Seat { team: 0 | 1; name: string; cls: Cls; bot: boolean }
+export interface Seat { team: 0 | 1; name: string; cls: Cls; bot: boolean; out?: boolean }
+/** The most bots each team may have. They only ever fill places people leave open. */
+export type Bots = [number, number];
+export const FULL_TEAMS: Bots = [TEAM_SIZE, TEAM_SIZE];
 export const cleanName = (s: unknown) => (typeof s === 'string' ? s : '').replace(/[^\p{L}\p{N} '._-]/gu, '').trim().slice(0, 14) || 'Friend';
 export const isCls = (c: unknown): c is Cls => CLS.includes(c as Cls);
 export const NAMES = ['Bramble', 'Sorrel', 'Yarrow', 'Thistle', 'Clover', 'Tansy', 'Rook', 'Fennel', 'Burdock', 'Nettle', 'Hazel', 'Moss'];
 /** The classes bots take to fill a team: whatever it has fewest of, so every team ends up with a mix. */
 export function fill(have: Cls[], size = TEAM_SIZE): Cls[] { const all = [...have], out: Cls[] = []; while (all.length < size) { const c = CLS.map(k => ({ k, n: all.filter(q => q === k).length })).sort((a, b) => a.n - b.n)[0]!.k; all.push(c); out.push(c); } return out; }
-/** People first, then bots, on each team. `who` holds each seat's player id, or null for a bot. */
-export function lineUp(players: Player[]): { seats: Seat[]; who: (string | null)[] } {
+/** People first, then bots, then empty slots, on each team. `who` holds each seat's player id, or null for a bot. */
+export function lineUp(players: Player[], bots: Bots = FULL_TEAMS): { seats: Seat[]; who: (string | null)[] } {
   const seats: Seat[] = [], who: (string | null)[] = []; let n = 0;
-  for (const team of [0, 1] as const) { const p = players.filter(q => q.team === team).slice(0, TEAM_SIZE); for (const q of p) { seats.push({ team, name: q.name, cls: q.cls, bot: false }); who.push(q.id); } for (const cls of fill(p.map(q => q.cls))) { seats.push({ team, name: NAMES[n++ % NAMES.length]!, cls, bot: true }); who.push(null); } }
+  for (const team of [0, 1] as const) { const p = players.filter(q => q.team === team).slice(0, TEAM_SIZE); for (const q of p) { seats.push({ team, name: q.name, cls: q.cls, bot: false }); who.push(q.id); } for (const cls of fill(p.map(q => q.cls), Math.min(TEAM_SIZE, p.length + bots[team]))) { seats.push({ team, name: NAMES[n++ % NAMES.length]!, cls, bot: true }); who.push(null); } while (seats.length < TEAM_SIZE * (team + 1)) { seats.push({ team, name: '', cls: 'orc', bot: true, out: true }); who.push(null); } }
   return { seats, who };
 }
-export function build(seats: Seat[], seed: number) { const m = new Match(seed); for (const s of seats) m.add(s.team, s.cls, s.name, s.bot); m.events = []; return m; }
+export function build(seats: Seat[], seed: number) { const m = new Match(seed); for (const s of seats) { const u = m.add(s.team, s.cls, s.name, s.bot); if (s.out) m.vacate(u); } m.events = []; return m; }
 
 // ---- Host side
 interface Line { queue: Input[]; got: number; used: number; last: Input; quiet: number; spare: number; t: number }
 export class HostGame {
-  match: Match; who: (string | null)[]; tick = 0; private brains: Brain[]; private lines = new Map<string, Line>(); private skill: number;
-  constructor(players: Player[], skill: number, seed: number) { const l = lineUp(players); this.match = build(l.seats, seed); this.who = l.who; this.skill = skill; this.brains = l.seats.map(() => new Brain(skill)); for (const id of l.who) if (id) this.open(id); }
+  match: Match; who: (string | null)[]; tick = 0; private brains: Brain[]; private lines = new Map<string, Line>(); private skill: number; private bots: Bots;
+  constructor(players: Player[], skill: number, seed: number, bots: Bots = FULL_TEAMS) { const l = lineUp(players, bots); this.bots = bots; this.match = build(l.seats, seed); this.who = l.who; this.skill = skill; this.brains = l.seats.map(() => new Brain(skill)); for (const id of l.who) if (id) this.open(id); }
   private open(id: string) { this.lines.set(id, { queue: [], got: 0, used: 0, last: idle(), quiet: 0, spare: 99, t: 0 }); }
-  seats(): Seat[] { return this.match.units.map(u => ({ team: u.team, name: u.name, cls: u.cls, bot: u.bot })); }
-  /** Someone arrives mid-match and takes over a bot on their team. Returns the seat, or -1 if the team is full of people. */
-  join(p: Player): number { const had = this.who.indexOf(p.id); if (had >= 0) return had; const spots = this.match.units.filter(u => u.team === p.team && this.who[u.id] === null), u = spots.find(q => q.cls === p.cls) ?? spots[0]; if (!u) return -1; this.who[u.id] = p.id; this.match.seat(u, p.cls, p.name, false); this.open(p.id); return u.id; }
-  /** A bot takes over from someone who left. */
-  leave(id: string) { const n = this.who.indexOf(id); this.lines.delete(id); if (n < 0) return; this.who[n] = null; const u = this.match.units[n]!, used = new Set(this.match.units.map(q => q.name)); u.bot = true; u.name = NAMES.find(q => !used.has(q)) ?? 'Bot'; this.brains[n] = new Brain(this.skill); }
+  seats(): Seat[] { return this.match.units.map(u => ({ team: u.team, name: u.name, cls: u.cls, bot: u.bot, out: u.out })); }
+  /** Someone arrives mid-match and takes an empty slot on their team, or else a bot's place. Returns the seat, or -1 if the team is full of people. */
+  join(p: Player): number { const had = this.who.indexOf(p.id); if (had >= 0) return had; const spots = this.match.units.filter(u => u.team === p.team && this.who[u.id] === null), u = spots.find(q => q.out) ?? spots.find(q => q.cls === p.cls) ?? spots[0]; if (!u) return -1; this.who[u.id] = p.id; this.match.seat(u, p.cls, p.name, false); this.open(p.id); return u.id; }
+  /** A bot takes over from someone who left, or the slot goes empty if their team already has all the bots it may have. */
+  leave(id: string) { const n = this.who.indexOf(id); this.lines.delete(id); if (n < 0) return; this.who[n] = null; const u = this.match.units[n]!; if (this.match.units.filter((q, i) => q.team === u.team && !q.out && this.who[i] === null).length > this.bots[u.team]) { this.match.vacate(u); return; } const used = new Set(this.match.units.map(q => q.name)); u.bot = true; u.name = NAMES.find(q => !used.has(q)) ?? 'Bot'; this.brains[n] = new Brain(this.skill); }
   receive(id: string, b: ArrayBuffer) {
     const l = this.lines.get(id); if (!l) return; let p; try { p = unpackInputs(b); } catch { return; } const first = p.seq - p.list.length + 1; if (p.seq > l.got + 600) return;
     p.list.forEach((i, n) => { if (first + n > l.got) { l.got = first + n; l.queue.push(i); } });

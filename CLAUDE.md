@@ -8,7 +8,7 @@ A third-person 5v5 PvP arena game against bots or online with friends, for the b
 - **The sounds they love:** the parry clang and the bullet hit "tinks" in `src/audio.ts`. Every other combat sound should be struck metal in the same key (C major pentatonic). No gunpowder booms.
 - Weighty, intentional movement. Animation should be subtle and grounded, not cartoonish or exaggerated.
 - Dashes stay short and not too fast. There is no air dash, only the wavedash.
-- The parry is for jumping in front of allies, with a weak spot in the back.
+- The parry is for jumping in front of allies, with a weak spot in the back. It heals its holder for what it soaks. Against bullets it is only 75% effective (a quarter gets through), but reflected bullets keep their damage.
 - A powered-up fighter disturbs the ground around them. No flames or glow on the body.
 - Classes are named after their races: Orc, Elf, Goblin. The Goblin is a short, attractive, motherly woman with long wild hair. No apron. Her description in the game must not mention being a mother.
 - They like the climbable pillars, which remind them of a karate movie.
@@ -38,6 +38,7 @@ Build first. The browser scripts write to `dist/checks/`.
 - `src/sim.ts` is the whole game, stepped 60 times a second from one `Input` per fighter, with seeded randomness and no graphics. Tests import it directly, so `sim.ts` and `bots.ts` need `.ts` in imports and only type syntax that can be stripped.
 - Online: the host's browser runs the match (`HostGame` in `src/net.ts`). Guests send inputs, step their own copy of the whole match, and on each snapshot go back and replay what the host has not seen. So **every new field on `Unit`, `Shot` or `Field` must be added to the packing in `net.ts`**, and `PROTO` raised when messages or rules change. The snapshot test checks that no unit field is missing.
 - `src/link.ts` uses PeerJS. It cannot work inside a claude.ai artifact, so the play link there is solo and points to the web version, which GitHub Pages builds from `main`.
+- An online match always has ten `Unit`s. An empty slot is one with `out` set: it never lives, and a friend who joins late takes it first.
 - `me` can be on either team and at any index. Never assume team 0 or unit 0.
 - Units: 40 = 1 meter. The sim's (x, y) is the ground plane and `z` is height; in three.js they become X, Z and Y.
 - The map is point-symmetric: edit `half` in `sim.ts` and the other side follows. Bots walk on a 40-unit grid, so center gaps on odd multiples of 20 and keep them at least 80 wide.
