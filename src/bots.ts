@@ -20,7 +20,7 @@ export class Brain {
   private zone = -1; private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private chase: Int16Array | null = null; private out = idle(); private parryRoll = false; private guard = 0; private coverRoll = false; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
   constructor(skill = 0.5) { this.skill = skill; }
   decide(m: Match, u: Unit): Input {
-    const i = this.out = { ...idle(), aim: u.aim }; if (!u.alive) { this.zone = -1; this.cover = null; return i; } const dt = 1 / 60;
+    const i = this.out = { ...idle(), aim: u.aim, crouch: !this.cover && this.side > 0 && (u.slide > 0 || u.cd.dash > FLOW.dashCd - 0.35) }; if (!u.alive) { this.zone = -1; this.cover = null; return i; } const dt = 1 / 60;
     const D = (o: { x: number; y: number }) => Math.hypot(o.x - u.x, o.y - u.y), foes = m.units.filter(o => o.team !== u.team && o.alive && o.stealth <= 0 && o.safe <= 0 && D(o) < 860 && sees(u, o)), kit = CLASSES[u.cls].kit;
     const foe = foes.sort((a, b) => D(a) + (a.hp + a.sh) * 1.2 - D(b) - (b.hp + b.sh) * 1.2)[0];
     if ((this.think -= dt) <= 0) {

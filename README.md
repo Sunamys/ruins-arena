@@ -19,7 +19,8 @@ Needs Node.js 22.18 or newer.
 | Mouse | Look and shoot |
 | Right mouse or V | Tap for light melee, hold for heavy |
 | F (hold) | Parry: blocks for teammates behind it, with a weak spot in your back |
-| Shift or Space | Dash, further when already running |
+| Shift | Dash, further when already running |
+| Space (hold) | Crouch: slower, steadier aim. During a dash: slide |
 | Q, E, R | Abilities |
 | C | Ultimate |
 | X | Reload |

@@ -25,6 +25,7 @@ function clang(vol: number) {
 export const sfx = {
   shot(c: string, v: number) { if (c === 'warden') boom(36, 0.5, 1500, 1.7 * v, 1.5); else if (c === 'stalker') boom(44, 0.4, 1900, 1.5 * v, 1.2); else boom(56, 0.14, 1300, 0.8 * v, 0); },
   deflect(v: number) { tone(980, 620, 0.12, 0.28 * v, 'triangle'); tone(190, 90, 0.1, 0.4 * v); },
+  slide(v: number) { rush(620, 0.75, 0.5 * v, 0.06); },
   swing(h: boolean, v: number) { rush(h ? 800 : 1700, h ? 0.45 : 0.18, (h ? 0.5 : 0.3) * v, h ? 0.2 : 0.05); },
   hit(melee: boolean, v: number) { if (melee) { tone(130, 32, 0.22, 0.9 * v); rush(1300, 0.13, 0.7 * v); } else rush(1900, 0.05, 0.22 * v); },
   mark() { tone(1150, 900, 0.045, 0.13, 'triangle'); }, kill() { tone(520, 520, 0.09, 0.25, 'triangle'); tone(780, 780, 0.16, 0.25, 'triangle', 0.08); }, dead() { tone(300, 90, 0.6, 0.4, 'triangle'); },
