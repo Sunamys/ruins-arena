@@ -17,14 +17,14 @@ function follow(u: Unit, f: Int16Array): [number, number] {
 
 /** Plays with the same inputs a person has: it aims with error, reacts late and misses parries. */
 export class Brain {
-  private zone = -1; private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private chase: Int16Array | null = null; private out = idle(); private parryRoll = false; private guard = 0; private coverRoll = false; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
+  private zone = -1; private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private chase: Int16Array | null = null; private out = idle(); private parryRoll = false; private guard = 0; private coverRoll = false; private bait = false; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
   constructor(skill = 0.5) { this.skill = skill; }
   decide(m: Match, u: Unit): Input {
     const i = this.out = { ...idle(), aim: u.aim, crouch: !this.cover && this.side > 0 && (u.slide > 0 || u.cd.dash > FLOW.dashCd - 0.35) }; if (!u.alive) { this.zone = -1; this.cover = null; return i; } const dt = 1 / 60;
     const D = (o: { x: number; y: number }) => Math.hypot(o.x - u.x, o.y - u.y), foes = m.units.filter(o => o.team !== u.team && o.alive && o.stealth <= 0 && o.safe <= 0 && D(o) < 860 && sees(u, o)), kit = CLASSES[u.cls].kit;
     const foe = foes.sort((a, b) => D(a) + (a.hp + a.sh) * 1.2 - D(b) - (b.hp + b.sh) * 1.2)[0];
     if ((this.think -= dt) <= 0) {
-      this.think = 0.5 + m.rnd() * 0.5; this.side = m.rnd() < 0.3 ? -this.side : this.side; this.err = (m.rnd() + m.rnd() - 1) * (0.26 - this.skill * 0.2); this.parryRoll = m.rnd() < 0.15 + this.skill * 0.45; this.coverRoll = m.rnd() < 0.2 + this.skill * 0.6;
+      this.think = 0.5 + m.rnd() * 0.5; this.side = m.rnd() < 0.3 ? -this.side : this.side; this.err = (m.rnd() + m.rnd() - 1) * (0.26 - this.skill * 0.2); this.parryRoll = m.rnd() < 0.15 + this.skill * 0.45; this.coverRoll = m.rnd() < 0.2 + this.skill * 0.6; this.bait = this.skill < 0.45 && m.rnd() < 0.8;
       const need = ZONES.map((z, k) => ({ k, v: D(z) + (m.zones[k]!.owner === u.team ? 1300 : 0) + m.units.filter(o => o !== u && o.team === u.team && o.alive && Math.hypot(o.x - z.x, o.y - z.y) < 200).length * 420 + (this.zone === k ? -250 : 0) })).sort((a, b) => a.v - b.v)[0]!; this.zone = need.k; this.chase = foe ? flow(foe.x, foe.y) : null;
     }
     const z = ZONES[Math.max(0, this.zone)]!, inZone = D(z) < ZONE_R * 0.7; let mx = 0, my = 0;
@@ -37,6 +37,8 @@ export class Brain {
     // Peel for a teammate with an enemy on top of them: close in enough to step between, people before bots.
     if (this.coverRoll && !weak) { let best = 520, by: Unit | null = null, who: Unit | null = null; for (const a of m.units) if (a !== u && a.team === u.team && a.alive && D(a) < 520) for (const o of foes) { const q = Math.hypot(o.x - a.x, o.y - a.y); if (q > 230) continue; const v = D(a) - (a.bot ? 0 : 200); if (v < best) { best = v; by = o; who = a; } }
       if (by && who) { const gx = who.x - u.x, gy = who.y - u.y, g = Math.hypot(gx, gy) || 1; if (g > 105 && sees(u, who)) { mx = gx / g; my = gy / g; } } }
+    // Easy bots fall for a raised parry: they walk up to it and swing.
+    const fooled = this.bait && foe.parry > 0 && !weak; if (fooled && d < 330 && d > 70) { mx = ax; my = ay; }
     const l = Math.hypot(mx, my) || 1; i.mx = mx / l; i.my = my / l;
     if (this.react < 0.38 - this.skill * 0.2 || !m.free(u)) return i;
     if (this.protect(m, u, i, foes, dt)) return i;
@@ -49,7 +51,7 @@ export class Brain {
     const guarded = foe.parry > 0;
     this.wait -= dt;
     if (this.melee > 0) { this.melee -= dt; i.melee = true; return i; }
-    if (d < meleeReach(u, 'light') + meleeLunge(u, 'light') * 0.7 && !u.melee && u.parry <= 0 && this.wait <= 0 && (!guarded || weakSide(foe, u))) { this.wait = 0.5 + m.rnd() * 0.9; this.melee = m.rnd() < (foe.stun > 0 || foe.root > 0 ? 0.9 : 0.35) ? MELEE.hold + 0.08 : 0.05; i.melee = true; return i; }
+    if (d < meleeReach(u, 'light') + meleeLunge(u, 'light') * 0.7 && !u.melee && u.parry <= 0 && this.wait <= (fooled ? 0.35 : 0) && (!guarded || fooled || weakSide(foe, u))) { this.wait = 0.5 + m.rnd() * 0.9; this.melee = m.rnd() < (foe.stun > 0 || foe.root > 0 ? 0.9 : 0.35) ? MELEE.hold + 0.08 : 0.05; i.melee = true; return i; }
     if (foe.hex > 0 && foes.length > 1) return i;
     if (weak && u.cd.dash <= 0 && d < 300 && m.rnd() < 0.03) { i.dash = true; i.mx = -ax; i.my = -ay; }
     const ok = (s: 'q' | 'e' | 'r') => u.cd[s] <= 0 && u.res >= kit[s].cost && u.gcd <= 0 && !u.cast && u.lock <= 0; const p = m.rnd() < 0.05;
