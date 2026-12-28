@@ -8,9 +8,10 @@ A third-person 5v5 PvP arena game against bots or online with friends, for the b
 - **The sounds they love:** the parry clang and the bullet hit "tinks" in `src/audio.ts`. Every other combat sound should be struck metal in the same key (C major pentatonic). No gunpowder booms. Two exceptions they asked for: the Elf's and Goblin's shots sound like light physical projectiles cutting the air (the Orc's stays heavy iron), and kills and assists use plucked strings and a drum so they stand apart.
 - Weighty, intentional movement. Animation should be subtle and grounded, not cartoonish or exaggerated.
 - Dashes stay short and not too fast. The air dash is small: one per jump, about 1.6 m, on the dash's cooldown. The wavedash is separate, and only works right as the feet leave the ground.
+- Using any ability restores a little health and a bit more shield (`RESTORE` in `src/sim.ts`).
 - Everything works in the air: guns, melee, the shield and every ability. Keep it that way for anything new.
 - A raised shield never turns by itself: the character faces where the camera looks, not what the crosshair touches (`read` in `src/main.ts`).
-- The parry is for jumping in front of allies, with a weak spot in the back. It heals its holder for what it soaks. Against bullets it is only 75% effective (a quarter gets through), but reflected bullets keep their damage.
+- The parry is for jumping in front of allies, with a weak spot in the back. It heals its holder for what it soaks, and so does the small shield of a climb. Against bullets it is only 75% effective (a quarter gets through), but reflected bullets keep their damage.
 - A powered-up fighter disturbs the ground around them. No flames or glow on the body.
 - Classes are named after their races: Orc, Elf, Goblin. The Goblin is a short, attractive, motherly woman with long wild hair. No apron. She must look like she belongs with the Orc and Elf, whose art they prefer: the same belted tunic, cloak and leggings, brushed paint on everything, and a simple face (no big doll eyes or blush). Her description in the game must not mention being a mother.
 - They like the climbable pillars, which remind them of a karate movie.

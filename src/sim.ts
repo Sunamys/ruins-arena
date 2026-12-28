@@ -73,6 +73,8 @@ export const PARRY = { hp: 300, /** Share of the soaked damage that heals the ho
 export const FLOW = { build: 1.7, fade: 1.1, speed: 0.32, dash: 500, dashFlow: 190, dashCd: 4 };
 /** Air dash: any dash pressed higher than the wavedash's window. A short, level burst for `time` seconds, then back to running speed. It uses the same cooldown as the dash, so there is only one per jump. */
 export const AIRDASH = { speed: 450, time: 0.15, cd: 2.5 };
+/** Every ability that goes off, ultimates included, gives its user back this much health and regenerating shield. */
+export const RESTORE = { hp: 12, sh: 24 };
 export const SHIELD = 200, MEND = 200;
 const GCD = 0.7;
 /** Helping with a kill counts for this many seconds: hurting or hexing the victim, or mending the killer. */
@@ -206,9 +208,10 @@ export class Match {
     }
   }
   /** What the held shield soaks up comes back as health, and anything past full health as regenerating shield. */
-  private mend(u: Unit, n: number) { const h = Math.min(n, CLASSES[u.cls].hp - u.hp), s = Math.min(n - h, SHIELD - u.sh); u.hp += h; u.sh += s; if (h + s >= 0.5) this.events.push({ type: 'absorb', id: u.id, n: Math.round(h + s) }); }
+  private mend(u: Unit, n: number) { const h = Math.min(n, CLASSES[u.cls].hp - u.hp); this.give(u, h, n - h); }
+  private give(u: Unit, hp: number, sh: number) { const h = Math.max(0, Math.min(hp, CLASSES[u.cls].hp - u.hp)), s = Math.max(0, Math.min(sh, SHIELD - u.sh)); u.hp += h; u.sh += s; if (h + s >= 0.5) this.events.push({ type: 'absorb', id: u.id, n: Math.round(h + s) }); }
   /** The shield takes this much damage in place of whoever is behind it. Returns false if that was the end of it. */
-  private soak(u: Unit, n: number) { if (u.ward <= 0) { this.mend(u, Math.min(n, u.stam * PARRY.hp) * PARRY.heal); u.stam -= n / PARRY.hp; return u.stam > 0; } u.wardHp -= n; if (u.wardHp > 0) return true; u.ward = u.parry = 0; this.events.push({ type: 'wardbroke', id: u.id }); return false; }
+  private soak(u: Unit, n: number) { if (u.ward <= 0) { this.mend(u, Math.min(n, u.stam * PARRY.hp) * PARRY.heal); u.stam -= n / PARRY.hp; return u.stam > 0; } this.mend(u, Math.min(n, u.wardHp) * PARRY.heal); u.wardHp -= n; if (u.wardHp > 0) return true; u.ward = u.parry = 0; this.events.push({ type: 'wardbroke', id: u.id }); return false; }
   private lower(u: Unit) { u.pOn = false; u.parry = 0; u.pT = 0; u.cd.parry = PARRY.again; }
   /** The shield is gone: thrown up, helpless, and easier to hurt until it wears off. */
   private shatter(u: Unit) { this.lower(u); u.stam = PARRY.back; u.stun = u.broken = PARRY.stun; u.cast = null; u.melee = null; u.hold = 0; u.slide = 0; u.vx *= 0.2; u.vy *= 0.2; u.vz = PARRY.pop; u.air = true; u.fast = false; this.events.push({ type: 'broken', id: u.id }); }
@@ -264,7 +267,7 @@ export class Match {
   private resolve(u: Unit, s: Slot, tx: number, ty: number) {
     const a = CLASSES[u.cls].kit[s]; let hexed: Unit | undefined;
     if (u.cls === 'goblin' && s === 'r' && !(hexed = this.pick(u, tx, ty))) return this.deny(u, 'Target lost');
-    if (s === 'c') u.ult = 0; else { u.cd[s] = a.cd; u.res -= a.cost; } u.safe = 0; this.events.push({ type: 'cast', id: u.id, slot: s });
+    if (s === 'c') u.ult = 0; else { u.cd[s] = a.cd; u.res -= a.cost; } u.safe = 0; this.events.push({ type: 'cast', id: u.id, slot: s }); this.give(u, RESTORE.hp, RESTORE.sh);
     const foes = (r: number) => this.units.filter(o => o.team !== u.team && o.alive && dist(o, u) < r + R && o.z - u.z < 45 && u.z - o.z < this.under(u, 45) && sees(u, o));
     if (u.cls === 'orc') {
       if (s === 'q') { u.rush = 0.5; u.rushDir = u.aim; } else if (s === 'e') this.sweep(u); else if (s === 'c') { u.ultT = 8; u.sh = SHIELD; }
