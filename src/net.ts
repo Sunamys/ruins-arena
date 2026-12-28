@@ -5,7 +5,7 @@ import { Match, TEAM_SIZE, idle, type Cls, type Ev, type Field, type Input, type
 import { Brain } from './bots.ts';
 
 /** Raise this whenever messages or rules change, so an old page cannot join a new one. */
-export const PROTO = 31;
+export const PROTO = 32;
 /** Steps between snapshots (20 a second), and how many recent inputs each packet repeats in case earlier ones were lost. */
 export const EVERY = 3, REPEAT = 5;
 const CLS: Cls[] = ['orc', 'elf', 'goblin'], SLOT: Slot[] = ['q', 'e', 'r', 'c'], SHOT: Shot['kind'][] = ['gun', 'rime', 'venom', 'star'], PHASE = ['wind', 'strike', 'rec'] as const;
@@ -30,7 +30,7 @@ class In {
 function putInput(o: Out, i: Input) { o.u16(KEYS.reduce((b, k, n) => b | (i[k] ? 1 << n : 0), 0)); o.fix(i.mx, 10000); o.fix(i.my, 10000); o.f32(i.aim); o.fix(i.tx, 8); o.fix(i.ty, 8); o.f32(i.slope); }
 function getInput(d: In): Input { const b = d.u16(), i = idle(); KEYS.forEach((k, n) => { i[k] = !!(b & 1 << n); }); i.mx = d.fix(10000); i.my = d.fix(10000); i.aim = d.f32(); i.tx = d.fix(8); i.ty = d.fix(8); i.slope = d.f32(); return i; }
 
-const FULL = ['tilt', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'aim'] as const, BITS = ['alive', 'air', 'fast', 'rode', 'aired', 'dashNext', 'pOn', 'low', 'pend', 'bot', 'out'] as const, SMALL = ['jumps', 'jab', 'drN', 'kicked', 'venomBy', 'bleedBy'] as const, POINTS = ['hp', 'res', 'ult', 'wardHp'] as const, CD = ['q', 'e', 'r', 'dash', 'block'] as const;
+const FULL = ['tilt', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'aim'] as const, BITS = ['alive', 'air', 'fast', 'rode', 'deep', 'dashNext', 'pOn', 'low', 'pend', 'bot', 'out'] as const, SMALL = ['jumps', 'jab', 'drN', 'kicked', 'venomBy', 'bleedBy'] as const, POINTS = ['hp', 'res', 'ult', 'wardHp'] as const, CD = ['q', 'e', 'r', 'dash', 'air', 'block'] as const;
 const TIMES = ['squat', 'land', 'perf', 'rest', 'skim', 'wave', 'ride', 'off', 'after', 'broken', 'pow', 'ward', 'calm', 'respawn', 'safe', 'gcd', 'lock', 'hold', 'jabT', 'want', 'block', 'pT', 'stam', 'flow', 'slide', 'stun', 'root', 'slow', 'hex', 'volley', 'sleep', 'stealth', 'trip', 'ultT', 'rush', 'dashT', 'airT', 'venom', 'bleed', 'bleedN', 'drT', 'reload', 'fireCd', 'rushDir'] as const;
 const CLIMB = ['z1', 't', 'x0', 'y0', 'z0', 'x1', 'y1'] as const;
 function putUnit(o: Out, u: Unit) {
@@ -38,14 +38,14 @@ function putUnit(o: Out, u: Unit) {
   o.u8(CLS.indexOf(u.cls)); o.u8(u.ammo); o.u16(u.k); o.u16(u.d); o.ids(u.powWho); putInput(o, u.prev);
   o.u8((u.cast ? 1 : 0) | (u.melee ? 2 : 0) | (u.climb ? 4 : 0));
   if (u.cast) { o.u8(SLOT.indexOf(u.cast.slot)); o.fix(u.cast.t, 1000); o.fix(u.cast.dur, 1000); o.fix(u.cast.tx, 8); o.fix(u.cast.ty, 8); }
-  if (u.melee) { const m = u.melee; o.u8((m.kind === 'heavy' ? 1 : 0) | PHASE.indexOf(m.phase) << 1 | (m.tgt !== undefined ? 8 : 0) | (m.dir !== undefined ? 16 : 0) | (m.power !== undefined ? 32 : 0)); o.fix(m.t, 1000); o.ids(m.hit); if (m.tgt !== undefined) o.u8(m.tgt); if (m.dir !== undefined) { o.f32(m.dir); o.fix(m.v ?? 0, 10); o.f32(m.len ?? 0.08); } if (m.power !== undefined) o.f32(m.power); }
+  if (u.melee) { const m = u.melee; o.u8((m.kind === 'heavy' ? 1 : 0) | PHASE.indexOf(m.phase) << 1 | (m.tgt !== undefined ? 8 : 0) | (m.dir !== undefined ? 16 : 0) | (m.power !== undefined ? 32 : 0) | (m.sky ? 64 : 0)); o.fix(m.t, 1000); o.ids(m.hit); if (m.tgt !== undefined) o.u8(m.tgt); if (m.dir !== undefined) { o.f32(m.dir); o.fix(m.v ?? 0, 10); o.f32(m.len ?? 0.08); } if (m.power !== undefined) o.f32(m.power); }
   if (u.climb) for (const k of CLIMB) o.f32(u.climb[k]);
 }
 function getUnit(d: In, u: Unit) {
   for (const k of FULL) u[k] = d.f32(); const b = d.u16(); BITS.forEach((k, n) => { u[k] = !!(b & 1 << n); }); for (const k of SMALL) u[k] = d.i8(); for (const k of POINTS) u[k] = d.fix(50); for (const k of TIMES) u[k] = d.fix(1000); for (const k of CD) u.cd[k] = d.fix(1000);
   u.cls = CLS[d.u8()]!; u.ammo = d.u8(); u.k = d.u16(); u.d = d.u16(); u.powWho = d.ids(); u.prev = getInput(d);
   const has = d.u8(); u.cast = has & 1 ? { slot: SLOT[d.u8()]!, t: d.fix(1000), dur: d.fix(1000), tx: d.fix(8), ty: d.fix(8) } : null;
-  if (has & 2) { const q = d.u8(), m: NonNullable<Unit['melee']> = { kind: q & 1 ? 'heavy' : 'light', phase: PHASE[q >> 1 & 3]!, t: d.fix(1000), hit: d.ids() }; if (q & 8) m.tgt = d.u8(); if (q & 16) { m.dir = d.f32(); m.v = d.fix(10); m.len = d.f32(); } if (q & 32) m.power = d.f32(); u.melee = m; } else u.melee = null;
+  if (has & 2) { const q = d.u8(), m: NonNullable<Unit['melee']> = { kind: q & 1 ? 'heavy' : 'light', phase: PHASE[q >> 1 & 3]!, t: d.fix(1000), hit: d.ids() }; if (q & 8) m.tgt = d.u8(); if (q & 16) { m.dir = d.f32(); m.v = d.fix(10); m.len = d.f32(); } if (q & 32) m.power = d.f32(); if (q & 64) m.sky = true; u.melee = m; } else u.melee = null;
   u.climb = has & 4 ? Object.fromEntries(CLIMB.map(k => [k, d.f32()])) as unknown as Unit['climb'] : null;
 }
 /** The whole match in about two kilobytes. `ack` is the last input of the receiving guest that the match has used. */

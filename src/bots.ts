@@ -26,7 +26,7 @@ function follow(u: Unit, f: Int16Array): [number, number] {
 
 /** Plays with the same inputs a person has: it aims with error, reacts late and misses blocks. */
 export class Brain {
-  private zone = -1; private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private combo = false; private chase: Int16Array | null = null; private out = idle(); private blockRoll = false; private guard = 0; private coverRoll = false; private bait = false; private hop = 0; private wavy = 0; private spring = false; private still = 0; private push = 0; private spot = { x: 0, y: 0 }; private mend = -1; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
+  private zone = -1; private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private combo = false; private chase: Int16Array | null = null; private out = idle(); private blockRoll = false; private guard = 0; private coverRoll = false; private bait = false; private hop = 0; private sky = 0; private wavy = 0; private spring = false; private still = 0; private push = 0; private spot = { x: 0, y: 0 }; private mend = -1; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
   constructor(skill = 0.5) { this.skill = skill; }
   decide(m: Match, u: Unit): Input {
     const i = this.out = { ...idle(), aim: u.aim, crouch: !this.cover && this.side > 0 && (u.slide > 0 || u.cd.dash > FLOW.dashCd - 0.35) }; if (!u.alive) { this.zone = -1; this.cover = null; return i; } const dt = 1 / 60; if (this.hop > 0) { this.hop -= dt; i.jump = true; } if (this.wavy > 0) { this.wavy--; if (this.wavy === 5) i.jump = true; if (this.wavy === 1) i.dash = true; }
@@ -67,7 +67,10 @@ export class Brain {
     const guarded = foe.block > 0;
     this.wait -= dt;
     if (this.combo && u.melee?.kind === 'light' && u.melee.phase === 'rec' && u.melee.hit.length && u.jab < MELEE.chain - 1) { i.light = true; return i; }
+    // Jump in with the class's air attack, and follow a landed one with another.
+    if (this.sky > 0) { this.sky -= dt; if (u.air && !u.melee && u.vz < 260 && d < (u.cls === 'elf' ? 230 : u.cls === 'orc' ? 170 : 95)) { this.sky = u.cls === 'elf' ? 0.7 : 0; i.light = true; i.aim = to; i.slope = Math.min(0, (foe.z + 40 - u.z - 30) / Math.max(30, d)); return i; } if (u.air || this.hop > 0) return i; }
     if (this.melee > 0) { this.melee -= dt; i.melee = true; return i; }
+    if (!u.air && !u.melee && u.block <= 0 && u.root <= 0 && this.hop <= 0 && this.sky <= 0 && this.wait <= 0 && !apart && !guarded && d < (u.cls === 'elf' ? 220 : 150) && m.rnd() < 0.01 + 0.03 * this.skill) { this.wait = 0.7 + m.rnd() * 0.9; this.hop = 0.12; this.sky = 0.8; }
     if (d < meleeReach(u, 'light') + meleeLunge(u, 'light') * 0.7 && !apart && !u.melee && u.block <= 0 && this.wait <= (fooled ? 0.35 : 0) && (!guarded || fooled || weakSide(foe, u))) { this.wait = 0.5 + m.rnd() * 0.9; this.melee = m.rnd() < (foe.stun > 0 || foe.root > 0 ? 0.9 : 0.35) ? MELEE.hold + 0.08 + (m.rnd() < 0.35 ? 0.42 + m.rnd() * (foe.stun > 0 || foe.root > 0 ? 1 : 0.6) : 0) : 0.05; this.combo = m.rnd() < 0.15 + this.skill * 0.5; i.melee = true; return i; }
     // Now and then a charged heavy from further off, to close the gap.
     if (d > 210 && d < 380 && !apart && !u.melee && !u.cast && !u.air && u.block <= 0 && u.root <= 0 && this.wait <= 0 && !guarded && u.cls !== 'goblin' && m.rnd() < 0.004) { this.wait = 1.5 + m.rnd(); this.melee = MELEE.hold + MELEE.heavy.wind + 0.3 + m.rnd() * 0.5; this.combo = false; i.melee = true; return i; }

@@ -60,8 +60,17 @@ export const recovery = (m: { kind: 'light' | 'heavy'; power?: number }) => MELE
 export const VENOM = { time: 8, steal: 0.15, sleep: 1.5 };
 /** The Elf's ultimate: `n` bolts, one every `gap` seconds, wherever she aims. They go through people and blocks, and `size` is how much wider than a bullet each one hits. It has the highest burst damage in the game, so keep `n * dmg` above anything else that lands in a second. */
 export const STAR = { n: 12, gap: 0.09, dmg: 45, speed: 2200, range: 1100, size: 11, walk: 0.7 };
+/** A tap of melee in the air is each class's own air attack (`melee.sky`). All of them hit harder than a quick strike on the ground, and the first hit of each gives back the dash, the air dash and the second jump, so landing one leads into the next. `below` is how far under the feet they reach.
+ *  Orc: hangs for a moment, then comes down axe first where he looks. Falling further hits harder, up to `drop` more from `high`, and the landing hits everyone within `r`.
+ *  Elf: a flying kick along her look, `speed` for up to `len` seconds. She springs off the first body she meets, `up` high, ready to kick again.
+ *  Goblin: whirls with her arms out, floating down at `float` at most and steering freely. Every `tick` it hits everyone around her, and each such hit heals her and teammates within `mend` by `heal`. */
+export const AERIAL = {
+  orc: { name: 'Falling axe', text: 'Drop on them axe first. The further you fall, the harder it hits, and the landing hits everyone around you. It leaves a deep wound that bleeds and halves their healing.', wind: 0.2, len: 1.6, rec: 0.28, dmg: 64, r: 115, below: 62, drop: 40, high: 220, speed: 430, down: 950 },
+  elf: { name: 'Flying kick', text: 'Kick through the air where you look, then spring off whoever you hit, ready to kick again.', wind: 0.09, len: 0.34, rec: 0.16, dmg: 44, r: 44, below: 70, speed: 880, up: 470, steepest: 1.2, push: 380 },
+  goblin: { name: 'Healing whirl', text: 'Spin and float, hitting everyone around you. Each hit heals you and nearby teammates.', wind: 0.09, len: 0.78, rec: 0.12, dmg: 24, r: 74, below: 100, tick: 0.26, float: 70, heal: 14, mend: 300, push: 40 },
+} as const;
 /** The Orc's axe leaves a bleeding wound: over `time` seconds it costs this share of the victim's full health, more the longer a heavy was charged (`heavy`, plus up to `full`). A worse wound replaces a lighter one; they never add up. No block helps once it is open, but a blocked swing opens none. */
-export const BLEED = { time: 4, light: 0.015, heavy: 0.03, full: 0.06 };
+export const BLEED = { time: 4, light: 0.015, heavy: 0.03, full: 0.06, /** The air attack's wound is the worst of all, and healing is worth only `heal` of itself while it bleeds. */ sky: 0.1, heal: 0.5 };
 /** The Elf's leg sweep and the Orc's ground stomp, which work the same way: each knocks down everyone within `r` whose feet are lower than `over`, so a jump clears it. */
 export const SWEEP = { r: 135, dmg: 24, stun: 1.3, over: 16, push: 170 };
 /** How far a melee swing lands right now, with every bonus counted. */
@@ -72,7 +81,7 @@ export const WEAPON = { orc: { long: 85, high: 90 }, elf: { long: 82, high: 78 }
 /** How far to each side a swing hits. The third quick strike comes straight down, so it is narrow like a heavy. */
 export const meleeArc = (u: Unit, kind: 'light' | 'heavy') => u.ultT > 0 ? Math.PI : kind === 'heavy' || u.jab === MELEE.chain - 1 ? MELEE.heavy.arc : MELEE.light.arc;
 /** Close enough in height for this fighter's swing. */
-const inSwing = (u: Unit, o: Unit) => { const lift = u.melee?.kind === 'heavy' ? Math.max(-1, Math.min(1, u.tilt)) * SMASH.lift : 0; return o.z - u.z < WEAPON[u.cls].high * bulk(u) + Math.max(0, lift) && u.z - o.z < 62 + Math.max(0, -lift); };
+const inSwing = (u: Unit, o: Unit) => { const lift = u.melee?.kind === 'heavy' ? Math.max(-1, Math.min(1, u.tilt)) * SMASH.lift : 0; return o.z - u.z < WEAPON[u.cls].high * bulk(u) + Math.max(0, lift) && u.z - o.z < (u.melee?.sky ? AERIAL[u.cls].below : 62) + Math.max(0, -lift); };
 /** Crouch halves speed and steadies aim. Crouching out of a dash above `from` slides: it keeps the speed, sheds `drag` a second, steers a little, and ends below `to`. */
 export const SLIDE = { from: 410, to: 230, drag: 750, steer: 1.7, walk: 0.5, late: 0.7 };
 /** How wide shots spread right now: worse on the move, tighter when low. */
@@ -88,7 +97,9 @@ export const WALLWAVE = { window: 0.12, near: 36, rise: 150, gravity: 0.25 };
 /** What `kicked` holds after a kick off the bank; anything lower is a stone. */
 const EDGE = 120;
 /** Mantle: jump at a wall whose top is within `reach` of the feet, about head height, and you climb onto it instead of kicking off. The climb takes `time` seconds behind a small shield that soaks `ward` damage and costs nothing if it breaks. */
-export const MANTLE = { reach: 98, time: 0.3, ward: 80, in: 23 };
+/** The Orc is too heavy for that: he hauls himself up in `slow` seconds, with no shield. */
+export const MANTLE = { reach: 98, time: 0.3, slow: 0.6, ward: 80, in: 23 };
+export const climbTime = (u: Unit) => u.cls === 'orc' ? MANTLE.slow : MANTLE.time;
 /** Tops of the ruins can be stood on. The outer wall cannot be crossed. */
 export const LEDGE = 26;
 /** Landing a melee block powers the blocker up: one level for each different person blocked while it lasts. */
@@ -118,7 +129,8 @@ export const PERFECT = { window: 0.12, time: 0.8, rest: 0.4, /** Bots react like
 /** Momentum: builds while running, fills at once on a dash, and lengthens the next dash. */
 export const FLOW = { build: 1.7, fade: 1.1, speed: 0.32, dash: 500, dashFlow: 190, dashCd: 4 };
 /** Air dash: any dash pressed higher than the wavedash's window. It is the ground dash in the air: the same speed, distance and cooldown, held level for `time` seconds, then back to running speed. The `free` class's costs no cooldown and works during one, once until they land, climb or wall jump. */
-export const AIRDASH = { time: 0.2, free: 'elf' as Cls };
+/** An air dash. The `free` class's has its own short cooldown, `cd`, apart from the ground dash. */
+export const AIRDASH = { time: 0.2, cd: 1, free: 'elf' as Cls };
 /** Every ability that goes off, ultimates included, gives its user back this much health and block charge. */
 export const RESTORE = { hp: 12, block: 24 };
 export const MEND = 200;
@@ -128,18 +140,18 @@ export const ASSIST = 8;
 
 export interface Unit {
   id: number; team: 0 | 1; cls: Cls; bot: boolean; /** An empty slot: nobody plays it, and it never spawns. */ out: boolean; name: string; x: number; y: number; vx: number; vy: number; aim: number;
-  z: number; vz: number; air: boolean; jumps: number; squat: number; land: number; fast: boolean; climb: { z1: number; t: number; x0: number; y0: number; z0: number; x1: number; y1: number } | null; ward: number; wardHp: number; /** Seconds left of a perfect block. */ perf: number; /** Seconds until a perfect block is possible again. */ rest: number; skim: number; wave: number; /** Skidding along a wall. */ ride: number; /** Seconds left to wavedash after a wall jump. */ off: number; /** Has used up the wall's wavedash. */ rode: boolean; /** Has used up the Elf's free air dash. */ aired: boolean; after: number; dashNext: boolean; kicked: number; tilt: number; broken: number; pow: number; powWho: number[];
+  z: number; vz: number; air: boolean; jumps: number; squat: number; land: number; fast: boolean; climb: { z1: number; t: number; x0: number; y0: number; z0: number; x1: number; y1: number } | null; ward: number; wardHp: number; /** Seconds left of a perfect block. */ perf: number; /** Seconds until a perfect block is possible again. */ rest: number; skim: number; wave: number; /** Skidding along a wall. */ ride: number; /** Seconds left to wavedash after a wall jump. */ off: number; /** Has used up the wall's wavedash. */ rode: boolean; after: number; dashNext: boolean; kicked: number; tilt: number; broken: number; pow: number; powWho: number[];
   hp: number; res: number; ult: number; calm: number; alive: boolean; respawn: number; safe: number;
-  cd: Record<'q' | 'e' | 'r' | 'dash' | 'block', number>; gcd: number; lock: number;
+  cd: Record<'q' | 'e' | 'r' | 'dash' | 'air' | 'block', number>; gcd: number; lock: number;
   cast: { slot: Slot; t: number; dur: number; tx: number; ty: number } | null;
-  melee: { kind: 'light' | 'heavy'; phase: 'wind' | 'strike' | 'rec'; t: number; hit: number[]; tgt?: number; dir?: number; v?: number; len?: number; /** How far a heavy is charged, 0 to 1. */ power?: number } | null; hold: number; /** Which quick strike of a chain this is (0 to 2), how long the chain stays open, and a press waiting its turn. */ jab: number; jabT: number; want: number; /** Melee was pressed during a swing and is still held. */ pend: boolean;
+  melee: { kind: 'light' | 'heavy'; phase: 'wind' | 'strike' | 'rec'; t: number; hit: number[]; tgt?: number; dir?: number; v?: number; len?: number; /** How far a heavy is charged, 0 to 1. */ power?: number; /** An air attack (`AERIAL`). For the Orc `len` holds the height he fell from. */ sky?: boolean } | null; hold: number; /** Which quick strike of a chain this is (0 to 2), how long the chain stays open, and a press waiting its turn. */ jab: number; jabT: number; want: number; /** Melee was pressed during a swing and is still held. */ pend: boolean;
   block: number; pOn: boolean; pT: number; stam: number; flow: number; low: boolean; slide: number; stun: number; root: number; slow: number; hex: number; /** Seconds left of the Elf's ultimate. */ volley: number; /** Asleep, until hurt by anything but poison. */ sleep: number; stealth: number; trip: number; ultT: number; rush: number; rushDir: number; dashT: number; airT: number;
-  venom: number; venomBy: number; /** Seconds of bleeding left, the share of full health the whole wound costs, and whose it is. */ bleed: number; bleedN: number; bleedBy: number; drN: number; drT: number; ammo: number; reload: number; fireCd: number; k: number; d: number; prev: Input;
+  venom: number; venomBy: number; /** Seconds of bleeding left, the share of full health the whole wound costs, and whose it is. */ bleed: number; bleedN: number; bleedBy: number; /** Bleeding from the Orc's air attack, which cuts healing. */ deep: boolean; drN: number; drT: number; ammo: number; reload: number; fireCd: number; k: number; d: number; prev: Input;
 }
 export interface Shot { x: number; y: number; z: number; sl: number; vx: number; vy: number; left: number; dmg: number; team: 0 | 1; by: number; kind: 'gun' | 'rime' | 'venom' | 'star'; hit: number[] }
 export interface Field { kind: 'tempest'; x: number; y: number; z: number; r: number; t: number; team: 0 | 1; by: number; arm: number }
 export interface Zone { owner: -1 | 0 | 1; prog: number } // prog runs from -1 (team 0) to 1 (team 1)
-export type Ev = { type: 'shot'; id: number; x: number; y: number; aim: number } | { type: 'dmg'; id: number; by: number; n: number; x: number; y: number; melee: boolean; gun: boolean; head: boolean } | { type: 'heal'; id: number; n: number } | { type: 'absorb'; id: number; n: number } | { type: 'kill'; id: number; by: number; head: boolean; /** Teammates who helped. */ with: number[] } | { type: 'swing'; id: number; heavy: boolean } | { type: 'smash'; id: number; power: number } | { type: 'blocked'; id: number; by: number; /** A full charge that wore the shield down. */ crush: boolean; saved: number; x: number; y: number } | { type: 'deflect'; id: number; x: number; y: number } | { type: 'broken'; id: number } | { type: 'perfect'; id: number } | { type: 'power'; id: number; level: number } | { type: 'jump'; id: number; again: boolean } | { type: 'airdash'; id: number } | { type: 'star'; id: number; /** Which bolt of the volley, from 0. */ n: number } | { type: 'land'; id: number; v: number } | { type: 'wave'; id: number } | { type: 'mantle'; id: number } | { type: 'wardbroke'; id: number } | { type: 'kick'; id: number; nx: number; ny: number } | { type: 'ride'; id: number; nx: number; ny: number } | { type: 'slide'; id: number } | { type: 'cc'; id: number; kind: string } | { type: 'interrupt'; id: number } | { type: 'cast'; id: number; slot: Slot } | { type: 'sweep'; id: number } | { type: 'slam'; x: number; y: number; z: number; r: number } | { type: 'zone'; i: number; team: 0 | 1 } | { type: 'deny'; id: number; why: string } | { type: 'spawn'; id: number } | { type: 'over' };
+export type Ev = { type: 'shot'; id: number; x: number; y: number; aim: number } | { type: 'dmg'; id: number; by: number; n: number; x: number; y: number; melee: boolean; gun: boolean; head: boolean } | { type: 'heal'; id: number; n: number } | { type: 'absorb'; id: number; n: number } | { type: 'kill'; id: number; by: number; head: boolean; /** Teammates who helped. */ with: number[] } | { type: 'swing'; id: number; heavy: boolean; sky: boolean } | { type: 'smash'; id: number; power: number } | { type: 'blocked'; id: number; by: number; /** A full charge that wore the shield down. */ crush: boolean; saved: number; x: number; y: number } | { type: 'deflect'; id: number; x: number; y: number } | { type: 'broken'; id: number } | { type: 'perfect'; id: number } | { type: 'power'; id: number; level: number } | { type: 'jump'; id: number; again: boolean } | { type: 'airdash'; id: number } | { type: 'star'; id: number; /** Which bolt of the volley, from 0. */ n: number } | { type: 'land'; id: number; v: number } | { type: 'wave'; id: number } | { type: 'mantle'; id: number } | { type: 'wardbroke'; id: number } | { type: 'kick'; id: number; nx: number; ny: number } | { type: 'ride'; id: number; nx: number; ny: number } | { type: 'slide'; id: number } | { type: 'cc'; id: number; kind: string } | { type: 'interrupt'; id: number } | { type: 'cast'; id: number; slot: Slot } | { type: 'sweep'; id: number } | { type: 'drop'; id: number } | { type: 'slam'; x: number; y: number; z: number; r: number } | { type: 'zone'; i: number; team: 0 | 1 } | { type: 'deny'; id: number; why: string } | { type: 'spawn'; id: number } | { type: 'over' };
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 export const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -201,7 +213,7 @@ export class Match {
   spawn(u: Unit) {
     const want = this.next[u.id]; if (want && want !== u.cls) { u.cls = want; u.ult = 0; }
     const c = CLASSES[u.cls], i = this.units.filter(o => o.team === u.team).indexOf(u), x0 = 300 + i % 3 * 80, x = u.team ? W - x0 : x0, y = 780 + (i / 3 | 0) * 95 - i % 3 * 40; // team 1 lines up as the reflection of team 0
-    Object.assign(u, { x, y, vx: 0, vy: 0, aim: Math.atan2(H / 2 - y, W / 2 - x), hp: c.hp, res: u.cls === 'orc' ? 30 : 100, calm: 9, alive: true, respawn: 0, safe: 1.5, cd: { q: 0, e: 0, r: 0, dash: 0, block: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, jab: 0, jabT: 0, want: 0, pend: false, block: 0, pOn: false, pT: 9, stam: 1, z: 0, vz: 0, air: false, jumps: 1, squat: 0, land: 0, fast: false, climb: null, ward: 0, wardHp: 0, perf: 0, rest: 0, skim: 0, wave: 0, ride: 0, off: 0, rode: false, aired: false, after: 0, dashNext: false, kicked: -1, tilt: 0, broken: 0, pow: 0, powWho: [], flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, volley: 0, sleep: 0, stealth: 0, trip: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, airT: 0, venom: 0, venomBy: -1, bleed: 0, bleedN: 0, bleedBy: -1, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
+    Object.assign(u, { x, y, vx: 0, vy: 0, aim: Math.atan2(H / 2 - y, W / 2 - x), hp: c.hp, res: u.cls === 'orc' ? 30 : 100, calm: 9, alive: true, respawn: 0, safe: 1.5, cd: { q: 0, e: 0, r: 0, dash: 0, air: 0, block: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, jab: 0, jabT: 0, want: 0, pend: false, block: 0, pOn: false, pT: 9, stam: 1, z: 0, vz: 0, air: false, jumps: 1, squat: 0, land: 0, fast: false, climb: null, ward: 0, wardHp: 0, perf: 0, rest: 0, skim: 0, wave: 0, ride: 0, off: 0, rode: false, after: 0, dashNext: false, kicked: -1, tilt: 0, broken: 0, pow: 0, powWho: [], flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, volley: 0, sleep: 0, stealth: 0, trip: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, airT: 0, venom: 0, venomBy: -1, bleed: 0, bleedN: 0, bleedBy: -1, deep: false, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
     this.events.push({ type: 'spawn', id: u.id });
   }
 
@@ -217,11 +229,11 @@ export class Match {
 
   private tick(u: Unit, i: Input) {
     const c = CLASSES[u.cls], down = (v: number) => Math.max(0, v - DT);
-    for (const k of ['q', 'e', 'r', 'dash', 'block'] as const) u.cd[k] = down(u.cd[k]);
+    for (const k of ['q', 'e', 'r', 'dash', 'air', 'block'] as const) u.cd[k] = down(u.cd[k]);
     const was = u.ultT; for (const k of ['gcd', 'lock', 'stun', 'root', 'slow', 'hex', 'sleep', 'stealth', 'trip', 'ultT', 'fireCd', 'dashT', 'airT', 'block', 'safe', 'broken', 'pow', 'land', 'skim', 'after', 'ward', 'off', 'perf', 'rest'] as const) u[k] = down(u[k]);
     if (was > 0 && !u.ultT) u.stam = Math.min(1, u.stam * GREAT.hp / BLOCK.hp); // what is left carries over
     if ((u.drT = down(u.drT)) === 0) u.drN = 0; if (u.pow <= 0 && u.powWho.length) u.powWho = [];
-    u.calm += DT; if (u.calm > 8) u.hp = Math.min(c.hp, u.hp + 12 * DT);
+    u.calm += DT; if (u.calm > 8) u.hp = Math.min(c.hp, u.hp + this.cure(u, 12) * DT);
     u.res = Math.max(0, Math.min(100, u.res + (u.cls === 'orc' ? (u.calm > 5 ? -1.5 : 2) : u.cls === 'elf' ? 12 : 4.5) * DT)); u.ult = Math.min(100, u.ult + 0.85 * DT);
     if (u.bleed > 0) { const was = Math.ceil(u.bleed); u.bleed = down(u.bleed); if (Math.ceil(u.bleed) < was) { this.hurt(u, u.bleedBy, CLASSES[u.cls].hp * u.bleedN / BLEED.time, false, true, false, false, false, true); if (!u.alive) return; } }
     if (u.venom > 0) { const was = Math.floor(u.venom); u.venom = down(u.venom); if (Math.floor(u.venom) < was) { this.hurt(u, u.venomBy, 7, false, true); if (!u.alive) return; } }
@@ -247,11 +259,11 @@ export class Match {
     else if (go && !u.rush) {
       const gift = u.cls === AIRDASH.free, wait = u.cd.dash > 0, high = u.air && (up >= WAVE.height || (gift && wait && u.vz <= 0)), l = Math.hypot(i.mx, i.my), dx = l ? i.mx / l : Math.cos(u.aim), dy = l ? i.my / l : Math.sin(u.aim), able = u.root <= 0 && !u.melee;
       if (able && u.air && (high || u.off > 0) && this.wallWave(u, dx, dy)) u.cast = null; // needs no cooldown
-      else if (gift && wait && u.air && !high && !u.aired) u.dashNext = true; // too soon off the ground: hold on to the press until the feet are high enough
-      else if (gift && high && u.aired) this.deny(u, 'One air dash per jump');
+      else if (gift && wait && u.air && !high && u.cd.air <= 0) u.dashNext = true; // too soon off the ground: hold on to the press until the feet are high enough
+      else if (gift && high && u.cd.air > 0) this.deny(u, 'Air dash not ready');
       else if (wait && !(gift && high)) this.deny(u, 'Dash not ready'); else if (u.root > 0) this.deny(u, 'Rooted');
       else if (able) {
-        const v = FLOW.dash + FLOW.dashFlow * u.flow; u.vx = dx * v; u.vy = dy * v; u.flow = 1; if (gift && high) u.aired = true; else u.cd.dash = FLOW.dashCd; u.cast = null; if (u.air) u.fast = false;
+        const v = FLOW.dash + FLOW.dashFlow * u.flow; u.vx = dx * v; u.vy = dy * v; u.flow = 1; if (gift && high) u.cd.air = AIRDASH.cd; else u.cd.dash = FLOW.dashCd; u.cast = null; if (u.air) u.fast = false;
         if (high) { u.vz = 0; u.airT = AIRDASH.time; this.events.push({ type: 'airdash', id: u.id }); } else { u.dashT = 0.2; if (u.air) { u.vz = -Math.max(300, up / 0.06); u.skim = 0.2; } }
       }
     }
@@ -280,7 +292,9 @@ export class Match {
     }
   }
   /** What the held shield soaks up comes back as health. */
-  private mend(u: Unit, n: number) { const h = Math.max(0, Math.min(n, CLASSES[u.cls].hp - u.hp)); u.hp += h; if (h >= 0.5) this.events.push({ type: 'absorb', id: u.id, n: Math.round(h) }); }
+  /** What `n` of healing comes to: less with a deep wound. */
+  private cure(u: Unit, n: number) { return n * (u.deep && u.bleed > 0 ? BLEED.heal : 1); }
+  private mend(u: Unit, n: number) { const h = Math.max(0, Math.min(this.cure(u, n), CLASSES[u.cls].hp - u.hp)); u.hp += h; if (h >= 0.5) this.events.push({ type: 'absorb', id: u.id, n: Math.round(h) }); }
   /** The shield takes this much damage in place of whoever is behind it. `extra` only wears the shield down: it heals nobody, and a perfect block ignores it. Returns false if that was the end of it. */
   private soak(u: Unit, n: number, extra = 0) { if (u.ward <= 0) { if (u.pOn && u.pT <= PERFECT.window && u.perf <= 0) { u.perf = PERFECT.time; this.events.push({ type: 'perfect', id: u.id }); } this.mend(u, Math.min(n, u.stam * room(u)) * BLOCK.heal); if (u.perf > 0) return true; u.stam -= (n + extra) / room(u); return u.stam > 0; } if (u.climb && u.climb.t <= PERFECT.window && u.perf <= 0) { u.perf = PERFECT.time; this.events.push({ type: 'perfect', id: u.id }); } this.mend(u, Math.min(n, u.wardHp) * BLOCK.heal); if (u.perf > 0) return true; u.wardHp -= n + extra; if (u.wardHp > 0) return true; u.ward = u.block = 0; this.events.push({ type: 'wardbroke', id: u.id }); return false; }
   private lower(u: Unit) { u.cd.block = u.pT < BLOCK.tap && u.perf <= 0 ? BLOCK.spam : BLOCK.again; u.pOn = false; u.block = 0; u.pT = 0; u.rest = PERFECT.rest; }
@@ -301,13 +315,13 @@ export class Match {
   private mantle(u: Unit, i: Input, most = 0.3) {
     const l = Math.hypot(i.mx, i.my) || 1;
     for (const w of STONES) { if (w.capped || u.z >= w.top || w.top - u.z > MANTLE.reach * bulk(u)) continue; const e = edgeOf(w, u.x, u.y), ox = u.x - e.x, oy = u.y - e.y, d = Math.hypot(ox, oy); if (d < 0.001 || d > R + KICK.near || (i.mx * ox + i.my * oy) / l / d > most) continue;
-      const { x: x1, y: y1 } = edgeOf(w, u.x, u.y, MANTLE.in); u.climb = { t: 0, x0: u.x, y0: u.y, z0: u.z, z1: w.top, x1, y1 }; u.ward = MANTLE.time; u.wardHp = MANTLE.ward; u.block = 0.05; u.cast = null; u.hold = 0; u.vx = u.vy = u.vz = 0; u.fast = false; u.skim = u.airT = u.ride = 0; this.events.push({ type: 'mantle', id: u.id }); return true; }
+      const { x: x1, y: y1 } = edgeOf(w, u.x, u.y, MANTLE.in); u.climb = { t: 0, x0: u.x, y0: u.y, z0: u.z, z1: w.top, x1, y1 }; if (u.cls !== 'orc') { u.ward = MANTLE.time; u.wardHp = MANTLE.ward; u.block = 0.05; } u.cast = null; u.hold = 0; u.vx = u.vy = u.vz = 0; u.fast = false; u.skim = u.airT = u.ride = 0; this.events.push({ type: 'mantle', id: u.id }); return true; }
     return false;
   }
   /** Up first, then over the edge. */
   private climb(u: Unit) {
-    const c = u.climb!, ease = (v: number) => { const q = Math.max(0, Math.min(1, v)); return q * q * (3 - 2 * q); }; c.t += DT; const q = c.t / MANTLE.time, a = ease(q / 0.75), b = ease((q - 0.45) / 0.55); u.x = c.x0 + (c.x1 - c.x0) * b; u.y = c.y0 + (c.y1 - c.y0) * b; u.z = c.z0 + (c.z1 - c.z0) * a; u.vx = u.vy = u.vz = 0; u.block = u.ward > 0 ? 0.05 : 0;
-    if (q >= 0.999) { u.climb = null; u.z = c.z1; u.air = false; u.jumps = 1; u.kicked = -1; u.rode = u.aired = false; u.land = 0.12; u.ward = 0; u.block = u.perf > 0 ? 0.05 : 0; this.events.push({ type: 'land', id: u.id, v: 200 }); }
+    const c = u.climb!, ease = (v: number) => { const q = Math.max(0, Math.min(1, v)); return q * q * (3 - 2 * q); }; c.t += DT; const q = c.t / climbTime(u), a = ease(q / 0.75), b = ease((q - 0.45) / 0.55); u.x = c.x0 + (c.x1 - c.x0) * b; u.y = c.y0 + (c.y1 - c.y0) * b; u.z = c.z0 + (c.z1 - c.z0) * a; u.vx = u.vy = u.vz = 0; u.block = u.ward > 0 || u.perf > 0 ? 0.05 : 0;
+    if (q >= 0.999) { u.climb = null; u.z = c.z1; u.air = false; u.jumps = 1; u.kicked = -1; u.rode = false; u.land = 0.12; u.ward = 0; u.block = u.perf > 0 ? 0.05 : 0; this.events.push({ type: 'land', id: u.id, v: 200 }); }
   }
   /** The nearest stone face within `reach` that is level with the body, and which way it faces. */
   private wall(u: Unit, reach: number, skip = -1) {
@@ -320,7 +334,7 @@ export class Match {
     if (id < 0) return false; const l = Math.hypot(i.mx, i.my), dx = l > 0.1 ? i.mx / l : nx, dy = l > 0.1 ? i.my / l : ny, into = dx * nx + dy * ny;
     if (into < -KICK.into) { const t = (u.vy * nx - u.vx * ny) * 0.4; u.vx = -ny * t; u.vy = nx * t; }
     else { const v = Math.max(KICK.out, u.vx * dx + u.vy * dy), more = Math.max(0, KICK.clear - into * v); u.vx = dx * v + nx * more; u.vy = dy * v + ny * more; }
-    u.vz = KICK.up; u.fast = u.rode = u.aired = false; u.skim = u.airT = u.ride = 0; u.off = WALLWAVE.window; u.kicked = id; this.events.push({ type: 'kick', id: u.id, nx, ny }); return true;
+    u.vz = KICK.up; u.fast = u.rode = false; u.skim = u.airT = u.ride = 0; u.off = WALLWAVE.window; u.kicked = id; this.events.push({ type: 'kick', id: u.id, nx, ny }); return true;
   }
   /** Start a wavedash along a wall. False if there is no wall to skid on, or the keys point away from it. */
   private wallWave(u: Unit, dx: number, dy: number) {
@@ -337,7 +351,7 @@ export class Match {
   }
   private fall(u: Unit) {
     const f = floorAt(u.x, u.y, u.z); if (!u.air) { if (u.z > f + 12) { u.air = true; u.vz = 0; } else { u.z = f; return; } }
-    u.vz = Math.max(u.fast ? -JUMP.fast : -JUMP.fall, u.vz - (u.airT > 0 ? 0 : JUMP.gravity * (u.ride > 0 ? WALLWAVE.gravity : 1)) * DT); const roof = roofAt(u.x, u.y, u.z) - tall(u); u.z += u.vz * DT; if (u.vz > 0 && u.z > roof) { u.z = Math.max(f, roof); u.vz = 0; } const g = floorAt(u.x, u.y, Math.max(u.z, u.z - u.vz * DT)); if (u.vz <= 0 && u.z <= g) { this.events.push({ type: 'land', id: u.id, v: -u.vz }); u.z = g; u.vz = 0; u.air = u.fast = false; u.jumps = 1; u.kicked = -1; u.rode = u.aired = false; u.ride = 0; u.land = 0.12; if (u.skim > 0 && this.free(u)) { u.skim = 0; u.wave = 1; u.dashT = 0; u.cd.dash = 0; this.events.push({ type: 'wave', id: u.id }); } }
+    u.vz = Math.max(u.fast ? -JUMP.fast : -JUMP.fall, u.vz - (u.airT > 0 ? 0 : JUMP.gravity * (u.ride > 0 ? WALLWAVE.gravity : 1)) * DT); const roof = roofAt(u.x, u.y, u.z) - tall(u); u.z += u.vz * DT; if (u.vz > 0 && u.z > roof) { u.z = Math.max(f, roof); u.vz = 0; } const g = floorAt(u.x, u.y, Math.max(u.z, u.z - u.vz * DT)); if (u.vz <= 0 && u.z <= g) { this.events.push({ type: 'land', id: u.id, v: -u.vz }); u.z = g; u.vz = 0; u.air = u.fast = false; u.jumps = 1; u.kicked = -1; u.rode = false; u.ride = 0; u.land = 0.12; if (u.skim > 0 && this.free(u)) { u.skim = 0; u.wave = 1; u.dashT = 0; u.cd.dash = 0; this.events.push({ type: 'wave', id: u.id }); } }
   }
   private deny(u: Unit, why: string) { if (!u.bot) this.events.push({ type: 'deny', id: u.id, why }); }
   /** Fire where the fighter aims, `side` radians off to one side and `up` radians above. Speed and range are along the shot, so they are the same at every angle. */
@@ -372,7 +386,7 @@ export class Match {
       else if (s === 'r') this.sweep(u);
       else { u.volley = STAR.n * STAR.gap; u.reload = 0; }
     } else if (s === 'q') this.shoot(u, 'rime', 0, 900, 760, 48);
-    else if (s === 'e') { const o = this.units.filter(q => q.team === u.team && q.alive && q !== u && dist(q, { x: tx, y: ty }) < 130 && dist(q, u) < 620 && sees(u, q)).sort((p, q) => dist(p, { x: tx, y: ty }) - dist(q, { x: tx, y: ty }))[0] ?? u, c = CLASSES[o.cls], h = Math.min(MEND, c.hp - o.hp); o.hp += h; if (o !== u) (this.aid[o.id] ??= [])[u.id] = this.time; this.events.push({ type: 'heal', id: o.id, n: Math.round(h) }); }
+    else if (s === 'e') { const o = this.units.filter(q => q.team === u.team && q.alive && q !== u && dist(q, { x: tx, y: ty }) < 130 && dist(q, u) < 620 && sees(u, q)).sort((p, q) => dist(p, { x: tx, y: ty }) - dist(q, { x: tx, y: ty }))[0] ?? u, c = CLASSES[o.cls], h = Math.min(this.cure(o, MEND), c.hp - o.hp); o.hp += h; if (o !== u) (this.aid[o.id] ??= [])[u.id] = this.time; this.events.push({ type: 'heal', id: o.id, n: Math.round(h) }); }
     else if (s === 'r') { if (this.stops(hexed!, u, 0)) return; this.cc(hexed!, 'hex', 3); (this.harm[hexed!.id] ??= [])[u.id] = this.time; }
     else { const d = Math.min(620, Math.hypot(tx - u.x, ty - u.y)), a2 = Math.atan2(ty - u.y, tx - u.x), l = Math.max(0, ray(u.x, u.y, Math.cos(a2), Math.sin(a2), d, 0, u.z + 60) - 5), fx = u.x + Math.cos(a2) * l, fy = u.y + Math.sin(a2) * l; this.fields.push({ kind: 'tempest', x: fx, y: fy, z: floorAt(fx, fy, u.z + 40), r: 190, t: 6, team: u.team, by: u.id, arm: 0 }); }
   }
@@ -410,14 +424,50 @@ export class Match {
     if (o.hp <= 0) { o.hp = 0; o.alive = false; o.climb = null; o.respawn = 4.5; o.d++; s.k++; s.ult = Math.min(100, s.ult + 10); const held = this.zones.filter(z => z.owner === s.team).length; this.score[s.team] += held >= 2 ? 2 : 1; const late = (t?: number) => t !== undefined && this.time - t <= ASSIST; this.events.push({ type: 'kill', id: o.id, by, head, with: this.units.filter(q => q !== s && q.team === s.team && !q.out && (late(this.harm[o.id]?.[q.id]) || late(this.aid[s.id]?.[q.id]))).map(q => q.id) }); this.harm[o.id] = []; this.aid[o.id] = []; }
   }
 
-  private swing(u: Unit, kind: 'light' | 'heavy') { u.hold = u.want = 0; u.jab = kind === 'light' && u.jabT > 0 && u.jab < MELEE.chain - 1 ? u.jab + 1 : 0; u.jabT = 0; u.melee = { kind, phase: 'wind', t: 0, hit: [] }; u.melee.tgt = this.foeAhead(u, 90); u.reload = 0; this.events.push({ type: 'swing', id: u.id, heavy: kind === 'heavy' }); }
+  private swing(u: Unit, kind: 'light' | 'heavy') { u.hold = u.want = 0; u.jab = kind === 'light' && u.jabT > 0 && u.jab < MELEE.chain - 1 ? u.jab + 1 : 0; u.jabT = 0; u.melee = { kind, phase: 'wind', t: 0, hit: [] }; if (kind === 'light' && u.air) { u.melee.sky = true; u.jab = 0; u.fast = false; u.airT = 0; } else u.melee.tgt = this.foeAhead(u, 90); u.reload = 0; this.events.push({ type: 'swing', id: u.id, heavy: kind === 'heavy', sky: !!u.melee.sky }); }
   private stepMelee(u: Unit, i: Input) {
+    if (u.melee!.sky) { this.stepSky(u); return; }
     const m = u.melee!, d = MELEE[m.kind]; m.t += DT;
     if (m.phase === 'wind') m.tgt = m.kind === 'heavy' ? this.meant(u)?.id : this.meant(u)?.id ?? m.tgt; // a light stays on whoever it picked, unless they get away
     if (m.phase === 'wind' && m.t >= d.wind) { if (m.kind === 'heavy' && i.melee && (m.power ?? 0) < 1) { m.t = d.wind; m.power = Math.min(1, (m.power ?? 0) + DT / SMASH.time); } else this.lunge(u); }
     else if (m.phase === 'strike') { if (m.kind === 'heavy') this.steer(u, i); this.strike(u); }
     else if (m.phase === 'rec' && m.t >= (m.kind === 'light' && m.hit.length && u.jab < MELEE.chain - 1 ? MELEE.next : recovery(m))) { if (m.kind === 'light' && m.hit.length) u.jabT = MELEE.keep; u.melee = null; }
   }
+  private stepSky(u: Unit) {
+    const m = u.melee!, a = AERIAL[u.cls]; m.t += DT; const end = () => { m.phase = 'rec'; m.t = 0; m.v = 0; u.stealth = 0; };
+    if (m.phase === 'rec') { if (m.t >= a.rec) u.melee = null; return; }
+    if (m.phase === 'wind') {
+      if (u.cls === 'orc') { u.vz = Math.max(u.vz * 0.9, 40); u.vx *= 0.94; u.vy *= 0.94; } if (m.t < a.wind) return;
+      m.phase = 'strike'; m.t = 0; m.dir = u.aim; m.v = 0; m.len = a.len; const pitch = Math.atan(u.tilt);
+      // The steeper the look, the steeper the drop, but never flat: he always comes down.
+      if (u.cls === 'orc') { m.len = u.z; m.v = u.root > 0 ? 0 : AERIAL.orc.speed * Math.cos(Math.max(-1.4, Math.min(0, pitch))); }
+      if (u.cls === 'elf') { const e = Math.max(-AERIAL.elf.steepest, Math.min(0.5, pitch)); m.v = u.root > 0 ? 0 : AERIAL.elf.speed * Math.cos(e); u.vz = AERIAL.elf.speed * Math.sin(e); }
+    }
+    if (u.cls === 'orc') {
+      const g = AERIAL.orc, dmg = g.dmg + g.drop * Math.min(1, Math.max(0, (m.len ?? u.z) - u.z) / g.high);
+      if (!u.air) { this.events.push({ type: 'drop', id: u.id }); this.skyHit(u, g.r, dmg, 190); if (u.melee && m.phase === 'strike') { end(); u.vx *= 0.2; u.vy *= 0.2; } return; }
+      u.fast = true; u.vz = -g.down; this.skyHit(u, 34, dmg, 190); if (u.melee && m.phase === 'strike' && m.t > g.len) end();
+    } else if (u.cls === 'elf') {
+      const g = AERIAL.elf, e = Math.atan(u.tilt); u.vz = Math.max(u.vz, g.speed * Math.sin(Math.max(-g.steepest, Math.min(0.5, e))) - 60);
+      if (this.skyHit(u, g.r, g.dmg, g.push)) { if (m.phase === 'strike') end(); u.air = true; u.vz = g.up; u.vx = Math.cos(m.dir!) * 120; u.vy = Math.sin(m.dir!) * 120; return; }
+      if (m.phase === 'strike' && (m.t >= g.len || !u.air)) { end(); u.vx *= 0.55; u.vy *= 0.55; if (u.vz > 200) u.vz = 200; }
+    } else {
+      const g = AERIAL.goblin, n = Math.floor(m.t / g.tick + 0.01); if (n > Math.floor((m.t - DT) / g.tick + 0.01)) m.hit = []; u.vz = Math.max(u.vz, -g.float);
+      if (this.skyHit(u, g.r, g.dmg, g.push)) for (const o of this.units) { if (o.team !== u.team || !o.alive || dist(o, u) > g.mend) continue; const h = Math.min(this.cure(o, g.heal), CLASSES[o.cls].hp - o.hp); if (h < 0.5) continue; o.hp += h; if (o !== u) (this.aid[o.id] ??= [])[u.id] = this.time; this.events.push({ type: 'heal', id: o.id, n: Math.round(h) }); }
+      if (m.phase === 'strike' && (m.t >= g.len || !u.air)) end();
+    }
+  }
+  /** An air attack touches everyone within `r` it has not hit yet. True when it landed on somebody, false when a block stopped it. */
+  private skyHit(u: Unit, r: number, dmg: number, push: number): boolean {
+    const m = u.melee!, near = this.units.filter(o => o.team !== u.team && o.alive && !m.hit.includes(o.id) && dist(o, u) <= r * bulk(u) + R && inSwing(u, o) && sees(u, o)); if (!near.length) return false;
+    const by = near.map(o => this.blocker(u, o)).find(p => p); if (by) { this.blocked(u, by, dmg); return false; }
+    for (const o of near) {
+      m.hit.push(o.id); const a = u.cls === 'elf' ? m.dir! : Math.atan2(o.y - u.y, o.x - u.x); o.vx += Math.cos(a) * push; o.vy += Math.sin(a) * push; if (u.cls === 'orc' && o.air) o.vz = Math.min(o.vz, -500);
+      this.hurt(o, u.id, dmg * (u.stealth > 0 ? 1.6 : 1), true); if (u.cls === 'orc') this.wound(o, u, BLEED.sky, true);
+    }
+    u.jumps = 1; u.kicked = -1; u.cd.dash = u.cd.air = 0; return true;
+  }
+  private wound(o: Unit, u: Unit, cut: number, deep = false) { if (o.alive && o.safe <= 0 && cut >= o.bleedN * Math.ceil(o.bleed) / BLEED.time) Object.assign(o, { bleed: BLEED.time, bleedN: cut, bleedBy: u.id, deep: deep || (o.deep && o.bleed > 0) }); }
   /** The enemy a swing is meant for. `extra` allows for ground covered during the wind-up. */
   private foeAhead(u: Unit, extra: number, only?: number): number | undefined {
     const m = u.melee!, far = (u.root > 0 ? 0 : meleeLunge(u, m.kind)) + meleeReach(u, m.kind) + R + extra; let best = Infinity, id: number | undefined;
@@ -458,7 +508,7 @@ export class Match {
     const by = (aimed && aimed !== tgt && dist(aimed, u) <= reach ? aimed : null) ?? near.map(o => this.blocker(u, o)).find(p => p); if (by) { this.blocked(u, by); return; }
     for (const o of near) {
       m.hit.push(o.id); const back = m.kind === 'heavy' ? 420 + SMASH.push * (m.power ?? 0) : 150, a = Math.atan2(o.y - u.y, o.x - u.x), hid = u.stealth > 0; o.vx += Math.cos(a) * back; o.vy += Math.sin(a) * back; this.hurt(o, u.id, (d.dmg + SMASH.dmg * (m.power ?? 0)) * (hid ? 1.6 : 1), true); if (m.power === 1 && o.air && o.alive && o.safe <= 0) this.slam(o);
-      if (u.cls === 'orc' && o.alive && o.safe <= 0) { const cut = m.kind === 'heavy' ? BLEED.heavy + BLEED.full * (m.power ?? 0) : BLEED.light; if (cut >= o.bleedN * Math.ceil(o.bleed) / BLEED.time) Object.assign(o, { bleed: BLEED.time, bleedN: cut, bleedBy: u.id }); }
+      if (u.cls === 'orc') this.wound(o, u, m.kind === 'heavy' ? BLEED.heavy + BLEED.full * (m.power ?? 0) : BLEED.light);
       // A heavy carries on only as far as the first body it struck stood, unless that finished them.
       if (m.kind === 'heavy' && m.v && o.alive && Math.abs(turn(dir, a)) < 1.2) m.len = Math.min(m.len!, m.t + Math.max(0, dist(o, u) - MELEE.stop) / m.v);
     }
@@ -473,8 +523,8 @@ export class Match {
   /** Struck out of the air by a full charge: straight down, and knocked down. */
   private slam(o: Unit) { const was = o.stun; o.vz = -JUMP.fast; o.fast = true; o.skim = o.airT = o.ride = 0; o.vx *= 0.4; o.vy *= 0.4; this.cc(o, 'stun', SMASH.down, 'Knocked down'); if (o.stun > was) o.trip = o.stun; }
   /** A swing that meets a shield bounces off. It costs the shield charge, and powers up whoever held it. */
-  private blocked(u: Unit, o: Unit) {
-    const m = u.melee!, t = m.tgt, a = Math.atan2(u.y - o.y, u.x - o.x); const hit = (MELEE[m.kind].dmg + SMASH.dmg * (m.power ?? 0)) * (u.stealth > 0 ? 1.6 : 1) * (1 + POWER.dmg * level(u)), full = m.power === 1, held = this.soak(o, hit, full ? hit * SMASH.crush : 0); this.events.push({ type: 'blocked', id: u.id, by: o.id, crush: full && o.perf <= 0, saved: t === undefined || t === o.id ? -1 : t, x: (u.x + o.x) / 2, y: (u.y + o.y) / 2 });
+  private blocked(u: Unit, o: Unit, dmg = MELEE[u.melee!.kind].dmg) {
+    const m = u.melee!, t = m.tgt, a = Math.atan2(u.y - o.y, u.x - o.x); const hit = (dmg + SMASH.dmg * (m.power ?? 0)) * (u.stealth > 0 ? 1.6 : 1) * (1 + POWER.dmg * level(u)), full = m.power === 1, held = this.soak(o, hit, full ? hit * SMASH.crush : 0); this.events.push({ type: 'blocked', id: u.id, by: o.id, crush: full && o.perf <= 0, saved: t === undefined || t === o.id ? -1 : t, x: (u.x + o.x) / 2, y: (u.y + o.y) / 2 });
     m.phase = 'rec'; m.t = 0; m.v = 0; u.stealth = 0; u.vx = Math.cos(a) * 300; u.vy = Math.sin(a) * 300; o.vx -= Math.cos(a) * 110; o.vy -= Math.sin(a) * 110; if (!held) return;
     o.ult = Math.min(100, o.ult + 5); if (!o.powWho.includes(u.id) && o.powWho.length < POWER.max) o.powWho.push(u.id); o.pow = POWER.time; this.events.push({ type: 'power', id: o.id, level: o.powWho.length });
   }
