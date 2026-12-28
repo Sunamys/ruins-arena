@@ -3,12 +3,14 @@ import '@fontsource/alegreya-sans/latin-700.css';
 import '@fontsource/alegreya-sans/latin-800.css';
 import '@fontsource/alegreya-sans-sc/latin-800.css';
 import './style.css';
-import { CLASSES, DT, FLOW, MATCH, Match, PARRY, POWER, SHIELD, idle, level, type Cls, type Input, type Slot, type Unit } from './sim';
+import { CLASSES, DT, FLOW, MATCH, Match, PARRY, POWER, SHIELD, TEAM_SIZE, idle, level, type Cls, type Ev, type Input, type Slot, type Unit } from './sim';
 import { Brain } from './bots';
+import { EVERY, GuestGame, HostGame, NAMES, PROTO, cleanName, fill, isCls, lean, type Player, type Seat } from './net';
+import { canPlay, host, inviteCode, inviteLink, join, newCode, type Wire } from './link';
 import { View, type Look } from './view';
 import { setMuted, setVolume, sfx, unlock } from './audio';
 
-const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T, ALL: Cls[] = ['orc', 'elf', 'goblin'], NAMES = ['Bramble', 'Sorrel', 'Yarrow', 'Thistle', 'Clover', 'Tansy', 'Rook', 'Fennel', 'Burdock', 'Nettle', 'Hazel', 'Moss'];
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T, ALL: Cls[] = ['orc', 'elf', 'goblin'];
 let match: Match | null = null, me: Unit, brains: (Brain | null)[] = [], view: View, pick: Cls = 'orc', live = false, muted = false, attract = true, msgT = 0;
 const held = new Set<string>(), taps = new Set<string>(), look: Look = { yaw: 0, pitch: -0.1 }, mouse = { x: innerWidth / 2 };
 const store = { get(k: string, d: number) { try { return +(localStorage.getItem('arena.' + k) ?? d) || d; } catch { return d; } }, set(k: string, v: number) { try { localStorage.setItem('arena.' + k, String(v)); } catch { /* storage blocked: keep playing */ } } };
@@ -25,7 +27,7 @@ addEventListener('keydown', e => { if (e.code === 'Escape' && match && !match.ov
 addEventListener('keyup', e => { held.delete(e.code); if (e.code === 'Tab' && match && !match.over) $('board').hidden = true; });
 addEventListener('mousemove', e => { mouse.x = e.clientX; if (!live) return; const x = Math.max(-250, Math.min(250, e.movementX)), y = Math.max(-250, Math.min(250, e.movementY)); look.yaw += x * 0.0023 * speed; look.pitch = Math.max(-0.62, Math.min(0.38, look.pitch - y * 0.0019 * speed)); }); $('view').addEventListener('click', () => { if (live) { unlock(); void capture(); } }); addEventListener('mousedown', e => { if (live) { down('M' + e.button); e.preventDefault(); } }); addEventListener('mouseup', e => held.delete('M' + e.button)); addEventListener('contextmenu', e => { if (live) e.preventDefault(); }); addEventListener('blur', () => { held.clear(); if (live && !match?.over) stop(); });
 // Crouch is on Control, and no page can stop Ctrl+W from closing its tab. So: ask before closing mid-match, and in full screen take those keys over where the browser allows it.
-addEventListener('beforeunload', e => { if (live && !match?.over) e.preventDefault(); });
+addEventListener('beforeunload', e => { if ((live && !match?.over) || (net?.kind === 'host' && net.wires.size)) e.preventDefault(); });
 const keys = (navigator as Navigator & { keyboard?: { lock?: (k: string[]) => Promise<void> } }).keyboard;
 async function full() { try { if (document.fullscreenElement) { await document.exitFullscreen(); return; } await document.documentElement.requestFullscreen(); await keys?.lock?.(['ControlLeft', 'ControlRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'KeyC', 'KeyV', 'KeyX', 'KeyT', 'KeyN', 'Tab', 'Space', 'ShiftLeft']); } catch { /* not allowed here: the window stays as it is */ } }
 function read(): Input {
@@ -37,11 +39,12 @@ function stop() { go(false); if (locked()) document.exitPointerLock(); $('board'
 
 function setup(player: boolean) {
   const skill = +$<HTMLSelectElement>('skill').value, m = new Match(1 + Math.floor(Math.random() * 2e9)); brains = []; let n = 0;
-  const mates = [...ALL.filter(c => c !== pick), ...ALL]; [pick, ...mates].forEach((c, i) => { const you = player && !i; m.add(0, c, you ? 'You' : NAMES[n++]!, !you); brains.push(you ? null : new Brain(player ? 0.45 : 0.6)); }); [...ALL, ...ALL].forEach(c => { m.add(1, c, NAMES[n++]!, true); brains.push(new Brain(player ? skill : 0.6)); });
+  [pick, ...fill([pick])].forEach((c, i) => { const you = player && !i; m.add(0, c, you ? 'You' : NAMES[n++]!, !you); brains.push(you ? null : new Brain(player ? 0.45 : 0.6)); }); fill([]).forEach(c => { m.add(1, c, NAMES[n++]!, true); brains.push(new Brain(player ? skill : 0.6)); });
   match = m; me = m.units[0]!; prev = []; view.reset(); m.events = []; attract = !player;
 }
-function begin() { unlock(); setup(true); for (const id of ['lobby', 'board', 'pause']) $(id).hidden = true; $('hud').hidden = false; $('feed').replaceChildren(); dock(); say('Capture the zones', 2); look.yaw = me.aim; look.pitch = -0.1; go(true); void capture(); (document.activeElement as HTMLElement | null)?.blur(); }
-function lobby() { go(false); for (const id of ['board', 'pause', 'hud']) $(id).hidden = true; $('lobby').hidden = false; setup(false); }
+function begin() { unlock(); if (net) { net.kind === 'host' ? startOnline() : net.wire.send({ t: 'join' }); return; } setup(true); enter(); }
+function enter() { for (const id of ['lobby', 'board', 'pause']) $(id).hidden = true; $('hud').hidden = false; $('feed').replaceChildren(); dock(); say('Capture the zones', 2); $('ptitle').textContent = net ? 'Settings' : 'Paused'; $('swap').textContent = net ? net.kind === 'host' ? 'End match for everyone' : 'Leave match' : 'Change class'; look.yaw = me.aim; look.pitch = -0.1; go(true); void capture(); (document.activeElement as HTMLElement | null)?.blur(); }
+function lobby() { if (net?.game) { if (net.kind === 'host') { net.game = null; tell({ t: 'stop' }); } else { net.game = null; net.wire.send({ t: 'out' }); } } go(false); if (locked()) document.exitPointerLock(); for (const id of ['board', 'pause', 'hud']) $(id).hidden = true; $('lobby').hidden = false; setup(false); room(); }
 const say = (s: string, t = 1.1) => { $('msg').textContent = s; msgT = t; };
 function board(title: string, end: boolean) { $('result').textContent = title; $('after').hidden = !end; $('rows').replaceChildren(...[...match!.units].sort((a, b) => a.team - b.team || b.k - a.k).map(u => { const r = document.createElement('tr'); if (u === me) r.className = 'me'; [u.name, CLASSES[u.cls].name, u.k, u.d].forEach((v, i) => { const d = document.createElement('td'); d.textContent = String(v); if (!i) d.className = 't' + u.team; r.append(d); }); return r; })); $('board').hidden = false; }
 
@@ -71,8 +74,8 @@ function events(m: Match) {
   for (const e of m.events) {
     if (attract && e.type !== 'deny') { quiet(() => view.event(e, m, me)); continue; } view.event(e, m, me);
     if (e.type === 'kill') { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('span'), k = m.units[e.by]!, v = m.units[e.id]!; a.className = 't' + k.team; a.textContent = k.name; b.className = 't' + v.team; b.textContent = v.name; d.append(a, ' beat ', b); $('feed').append(d); setTimeout(() => d.remove(), 5000); while ($('feed').children.length > 5) $('feed').firstChild!.remove(); }
-    else if (e.type === 'deny') say(e.why, 0.8); else if (e.type === 'zone') say(`Zone ${'ABC'[e.i]} ${e.team ? 'lost' : 'captured'}`, 1.4);
-    else if (e.type === 'over') { go(false); if (locked()) document.exitPointerLock(); const [a, b] = m.score; board(a === b ? 'Draw' : a > b ? `Victory, ${a} to ${b}` : `Defeat, ${a} to ${b}`, true); $('again').focus(); }
+    else if (e.type === 'deny') { if (e.id === me.id) say(e.why, 0.8); } else if (e.type === 'zone') say(`Zone ${'ABC'[e.i]} ${e.team === me.team ? 'captured' : 'lost'}`, 1.4);
+    else if (e.type === 'over') { go(false); if (locked()) document.exitPointerLock(); const [a, b] = me.team ? [m.score[1], m.score[0]] : m.score, guest = net?.kind === 'guest'; $('again').hidden = guest; $('back').textContent = net ? 'Back to lobby' : 'Change class'; board(a === b ? 'Draw' : a > b ? `Victory, ${a} to ${b}` : `Defeat, ${a} to ${b}`, true); (guest ? $('back') : $('again')).focus(); }
   }
   m.events = [];
 }
@@ -81,20 +84,95 @@ function quiet(f: () => void) { const saved = { ...sfx }; for (const k of Object
 
 function cards() {
   $('classes').replaceChildren(...ALL.map(c => { const d = CLASSES[c], b = document.createElement('button'), cv = document.createElement('canvas'), n = document.createElement('strong'), r = document.createElement('span'), ul = document.createElement('ul'); b.type = 'button'; b.className = 'cls'; b.dataset.c = c; b.setAttribute('aria-pressed', String(c === pick)); cv.width = 660; cv.height = 400; view.portrait(cv, c); n.textContent = d.name; r.textContent = `${d.role}. ${d.gun.name}, ${d.resource.toLowerCase()}.`;
-    for (const [s, k] of [['q', 'V'], ['e', 'E'], ['r', 'R'], ['c', 'C']] as [Slot, string][]) { const li = document.createElement('li'), t = document.createElement('b'); t.textContent = `${k} ${d.kit[s].name}: `; li.append(t, d.kit[s].text.replace('Ultimate. ', '')); ul.append(li); } b.append(cv, n, r, ul); b.onclick = () => { pick = c; document.querySelectorAll<HTMLElement>('.cls').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.c === c))); }; return b; }));
+    for (const [s, k] of [['q', 'V'], ['e', 'E'], ['r', 'R'], ['c', 'C']] as [Slot, string][]) { const li = document.createElement('li'), t = document.createElement('b'); t.textContent = `${k} ${d.kit[s].name}: `; li.append(t, d.kit[s].text.replace('Ultimate. ', '')); ul.append(li); } b.append(cv, n, r, ul); b.onclick = () => { pick = c; change(); document.querySelectorAll<HTMLElement>('.cls').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.c === c))); }; return b; }));
 }
 let last = 0, acc = 0, prev: { x: number; y: number; z: number }[] = [];
 function frame(now: number) {
-  requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; const m = match!;
-  if (live || attract) { acc += dt; while (acc >= DT) { acc -= DT; prev = m.units.map(u => ({ x: u.x, y: u.y, z: u.z })); m.step(m.units.map((u, i) => brains[i] ? brains[i]!.decide(m, u) : read())); events(m); if (attract && m.over) { setup(false); return; } if (!live && !attract) break; } }
+  requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; let m = match!;
+  if (net?.game) pump(now); else if (live || attract) { acc += dt; while (acc >= DT) { acc -= DT; prev = m.units.map(u => ({ x: u.x, y: u.y, z: u.z })); m.step(m.units.map((u, i) => brains[i] ? brains[i]!.decide(m, u) : read())); events(m); if (attract && m.over) { setup(false); return; } if (!live && !attract) break; } }
   if (attract) { look.yaw += Math.atan2(Math.sin(me.aim - look.yaw), Math.cos(me.aim - look.yaw)) * (1 - Math.exp(-2 * dt)); look.pitch = -0.16; } else if (live) edges(dt);
-  view.draw(m, me, look, live || attract ? dt : 0, acc / DT, prev, attract); if (!attract) hud(dt);
+  m = match!; const off = net?.kind === 'guest' && net.game ? net.game.off : null, shift = (k: number) => off?.forEach((o, i) => { const u = m.units[i]!; u.x += o.x * k; u.y += o.y * k; u.z += o.z * k; });
+  shift(1); view.draw(m, me, look, live || attract || net?.game ? dt : 0, acc / DT, prev, attract); shift(-1); if (!attract) hud(dt);
+  if (net?.kind === 'guest' && net.game && now - net.heard > 2500 && !m.over) say('Waiting for the host', 0.1);
+}
+// ---- Online: one browser hosts the match, the others connect to it with an invite link.
+interface Hosting { kind: 'host'; code: string; stop: () => void; wires: Map<string, { w: Wire; at: number }>; players: Player[]; game: HostGame | null; heard: Ev[] }
+interface Visiting { kind: 'guest'; wire: Wire; id: string; players: Player[]; playing: boolean; game: GuestGame | null; heard: number }
+let net: Hosting | Visiting | null = null, last2 = 0;
+const nameBox = $<HTMLInputElement>('name'), myName = () => cleanName(nameBox.value), note = (s: string) => { $('netmsg').textContent = s; };
+const tell = (m: unknown) => { if (net?.kind === 'host') for (const { w } of net.wires.values()) w.send(m); };
+/** Show who is in the lobby, and pass it on to the guests when we are the host. */
+function room() {
+  $('lobby').classList.toggle('together', !!net); $('offline').hidden = !!net; $('teams').hidden = !net; $('invite').hidden = net?.kind !== 'host'; $('how').hidden = !!net; $('bots').hidden = net?.kind === 'guest'; $('quit').textContent = net?.kind === 'host' ? 'Close lobby' : 'Leave lobby'; const p = $<HTMLButtonElement>('play'); p.disabled = false; p.textContent = 'Start match'; if (!net) return;
+  if (net.kind === 'host') { $<HTMLInputElement>('url').value = inviteLink(net.code); for (const [id, { w }] of net.wires) w.send({ t: 'room', you: id, players: net.players, playing: !!net.game && !net.game.match.over }); } else { p.disabled = !net.playing; p.textContent = net.playing ? 'Join match' : 'Waiting for the host'; }
+  const id = net.kind === 'host' ? 'host' : net.id, mine = net.players.find(q => q.id === id)?.team;
+  for (const t of [0, 1] as const) { const on = net.players.filter(q => q.team === t); $('team' + t).replaceChildren(...Array.from({ length: TEAM_SIZE }, (_, i) => { const li = document.createElement('li'), q = on[i]; li.textContent = q ? `${q.name}${q.id === id ? ' (you)' : q.id === 'host' ? ' (host)' : ''}, ${CLASSES[q.cls].name}` : 'Bot'; if (!q) li.className = 'bot'; return li; })); const b = $<HTMLButtonElement>('to' + t); b.disabled = mine === t || on.length >= TEAM_SIZE; b.textContent = mine === t ? 'Your team' : on.length >= TEAM_SIZE ? 'Full' : 'Join this team'; }
+}
+/** While a connection is being made, nothing else can be started. */
+function busy(s: string) { note(s); $<HTMLButtonElement>('open').disabled = $<HTMLButtonElement>('play').disabled = true; $('play').textContent = 'Connecting…'; }
+/** Our own name, class or team changed in the lobby. */
+function change(team?: 0 | 1) { if (!net) return; const set = { name: myName(), cls: pick, ...(team === undefined ? {} : { team }) }; if (net.kind === 'guest') net.wire.send({ t: 'set', ...set }); else { alter('host', set); room(); } }
+function alter(id: string, m: { name?: unknown; cls?: unknown; team?: unknown }) { const h = net as Hosting, p = h.players.find(q => q.id === id); if (!p) return; if (m.name !== undefined) p.name = cleanName(m.name); if (isCls(m.cls)) p.cls = m.cls; if ((m.team === 0 || m.team === 1) && m.team !== p.team && h.players.filter(q => q.team === m.team).length < TEAM_SIZE) p.team = m.team; }
+function quit(why = '') { const n = net; net = null; if (n?.kind === 'host') { for (const { w } of n.wires.values()) { w.onClose = () => {}; w.send({ t: 'bye' }); } setTimeout(n.stop, 300); } else if (n) { n.wire.onClose = () => {}; n.wire.close(); history.replaceState(null, '', location.pathname + location.search); } lobby(); note(why); }
+async function openLobby() {
+  busy('Opening a lobby…'); const code = newCode();
+  try { const stop = await host(code, greet); net = { kind: 'host', code, stop, wires: new Map(), players: [{ id: 'host', name: myName(), team: 0, cls: pick }], game: null, heard: [] }; note('Send the link to your friends. Keep this page open: the match runs on your computer.'); } catch (e) { note((e as Error).message); } $<HTMLButtonElement>('open').disabled = false; room();
+}
+/** The host's side of one guest. Everything a guest sends is checked before it is used. */
+function greet(w: Wire) {
+  const h = net as Hosting | null; if (h?.kind !== 'host') { w.close(); return; }
+  w.onMessage = raw => {
+    const m = raw as Record<string, unknown> | null, inn = h.wires.has(w.id); if (net !== h || !m || typeof m !== 'object') return;
+    if (m.t === 'hi' && !inn) {
+      const no = m.v !== PROTO ? 'Your page is a different version of the game. Reload it, and ask the host to reload too.' : h.players.length >= TEAM_SIZE * 2 ? 'This lobby is full.' : ''; if (no) { w.send({ t: 'no', why: no }); setTimeout(() => w.close(), 500); return; }
+      const n = (t: number) => h.players.filter(q => q.team === t).length; h.wires.set(w.id, { w, at: performance.now() }); h.players.push({ id: w.id, name: cleanName(m.name), cls: isCls(m.cls) ? m.cls : 'orc', team: n(1) < n(0) ? 1 : 0 }); room();
+    } else if (!inn) return; else if (m.t === 'set') { alter(w.id, m); room(); }
+    else if (m.t === 'join' && h.game && !h.game.match.over) { const you = h.game.join(h.players.find(q => q.id === w.id)!); if (you < 0) w.send({ t: 'note', why: 'That team is full of players. Pick the other one.' }); else { w.send({ t: 'start', you, seats: h.game.seats() }); tell({ t: 'seats', seats: h.game.seats() }); h.wires.get(w.id)!.at = performance.now(); } }
+    else if (m.t === 'out' && h.game) { h.game.leave(w.id); tell({ t: 'seats', seats: h.game.seats() }); }
+  };
+  w.onPacket = b => { const g = h.wires.get(w.id); if (g) { g.at = performance.now(); h.game?.receive(w.id, b); } };
+  w.onClose = () => { if (!h.wires.delete(w.id)) return; h.players = h.players.filter(q => q.id !== w.id); h.game?.leave(w.id); if (net === h) { if (h.game) tell({ t: 'seats', seats: h.game.seats() }); room(); } };
+}
+function startOnline() { const h = net as Hosting; h.game = new HostGame(h.players, +$<HTMLSelectElement>('skill').value, 1 + Math.floor(Math.random() * 2e9)); h.heard = []; const seats = h.game.seats(); for (const [id, g] of h.wires) { g.at = performance.now(); g.w.send({ t: 'start', you: h.game.who.indexOf(id), seats }); } room(); seat(h.game.match, h.game.who.indexOf('host')); }
+function seat(m: Match, you: number) { match = m; me = m.units[you]!; prev = []; acc = 0; last2 = performance.now(); view.reset(); attract = false; enter(); setTimeout(() => { if (live && !locked()) say('Click to look around', 3); }, 600); }
+async function visit(code: string) {
+  busy('Joining your friend’s game…');
+  try {
+    const wire = await join(code), g: Visiting = net = { kind: 'guest', wire, id: '', players: [], playing: false, game: null, heard: 0 };
+    wire.onClose = () => { if (net === g) quit('The host closed the game, or the connection was lost.'); }; wire.onPacket = b => { g.heard = performance.now(); g.game?.receive(b); };
+    wire.onMessage = raw => { const m = raw as { t: string; why: string; you: string & number; players: Player[]; playing: boolean; seats: Seat[]; e: Ev[]; s: [number, number] }; if (net !== g || !m) return;
+      if (m.t === 'room') { g.id = m.you; g.players = m.players; g.playing = m.playing; room(); if (!g.game) note(m.playing ? 'The match has started. Pick a team and jump in.' : 'You are in. Pick a class and a team.'); }
+      else if (m.t === 'start') { g.game = new GuestGame(m.seats, m.you); g.heard = performance.now(); seat(g.game.match, m.you); }
+      else if (m.t === 'seats') g.game?.roster(m.seats); else if (m.t === 'ev') { if (g.game) { g.game.hear(document.hidden ? m.e.filter(e => e.type === 'over') : m.e); if (m.e.some(e => e.type === 'over')) g.game.match.score = m.s; } }
+      else if (m.t === 'stop') { g.game = null; lobby(); note('The host ended the match.'); } else if (m.t === 'note') note(m.why); else if (m.t === 'no') quit(m.why); else if (m.t === 'bye') quit('The host closed the lobby.'); };
+    wire.send({ t: 'hi', v: PROTO, name: myName(), cls: pick });
+  } catch (e) { note((e as Error).message); } $<HTMLButtonElement>('open').disabled = false; room();
+}
+/** Step an online match up to `now`. It never pauses: with the menu open or the window in the back, our fighter just stands there. */
+function pump(now: number) {
+  acc += Math.max(0, Math.min(0.25, (now - last2) / 1000)); last2 = now;
+  while (acc >= DT && net?.game) {
+    acc -= DT; const i = live ? read() : { ...idle(), aim: look.yaw }, m = net.game.match; if (m.over) { m.events = []; continue; }
+    if (net.kind === 'guest') { net.wire.packet(net.game.step(i)); prev = net.game.prev; events(m); continue; }
+    const h = net, g = net.game; prev = m.units.map(u => ({ x: u.x, y: u.y, z: u.z })); g.step('host', () => i); h.heard.push(...m.events.filter(e => e.type !== 'deny'));
+    if (g.tick % EVERY === 0 || m.over) { const e = lean(h.heard); h.heard = []; for (const [id, { w, at }] of h.wires) if (g.who.includes(id)) { if (e.length) w.send({ t: 'ev', e, s: m.score }); w.packet(g.snapshot(id)); if (now - at > 15000) { g.leave(id); w.send({ t: 'stop' }); tell({ t: 'seats', seats: g.seats() }); } } }
+    events(m); if (m.over) room();
+  }
+}
+function online() {
+  const old = (() => { try { return localStorage.getItem('arena.name') ?? ''; } catch { return ''; } })(); nameBox.value = old; nameBox.onchange = () => { try { localStorage.setItem('arena.name', nameBox.value); } catch { /* storage blocked */ } change(); };
+  if (!canPlay()) { $('open').hidden = $('namerow').hidden = true; $('web').hidden = false; return; }
+  $('open').onclick = () => { unlock(); void openLobby(); }; $('quit').onclick = () => quit(); $('to0').onclick = () => change(0); $('to1').onclick = () => change(1);
+  $('copy').onclick = async () => { const u = $<HTMLInputElement>('url'); u.select(); try { await navigator.clipboard.writeText(u.value); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Press Ctrl+C'; } setTimeout(() => { $('copy').textContent = 'Copy link'; }, 2000); };
+  // Browsers stop drawing a page in the background, so a worker keeps the host's match going for everyone else.
+  const tick = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 16)'], { type: 'text/javascript' }))); tick.onmessage = () => { if (document.hidden && net?.kind === 'host' && net.game) pump(performance.now()); };
+  const code = inviteCode(); if (code) void visit(code); addEventListener('hashchange', () => { const c = inviteCode(); if (c && !net) void visit(c); }); addEventListener('pagehide', () => { if (net?.kind === 'guest') net.wire.close(); else tell({ t: 'bye' }); });
 }
 async function boot() {
   await Promise.all(['500 17px "Alegreya Sans"', '700 17px "Alegreya Sans"', '800 17px "Alegreya Sans"', '800 17px "Alegreya Sans SC"'].map(f => document.fonts.load(f).catch(() => null))); await new Promise(r => setTimeout(r, 30));
   view = new View($<HTMLCanvasElement>('view'), $<HTMLCanvasElement>('over')); view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; cards(); setup(false);
   const p = $<HTMLButtonElement>('play'); p.disabled = false; p.onclick = $('again').onclick = begin; $('swap').onclick = $('back').onclick = lobby; $('resume').onclick = resume; $('mute').onclick = () => { muted = !muted; setMuted(muted); $('mute').textContent = muted ? 'Sound off' : 'Sound on'; }; if (matchMedia('(pointer: coarse) and (hover: none)').matches) $('lead').textContent = 'This prototype needs a mouse and keyboard. You can watch the bots play behind this panel.';
   for (const b of document.querySelectorAll<HTMLButtonElement>('.full')) { b.hidden = !document.fullscreenEnabled; b.onclick = () => void full(); } document.addEventListener('fullscreenchange', () => document.querySelectorAll('.full').forEach(b => { b.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; })); const sp = $<HTMLInputElement>('speed'); sp.value = String(speed); sp.oninput = () => { speed = +sp.value; store.set('speed', speed); }; const vols = [...document.querySelectorAll<HTMLInputElement>('.vol')], setVol = (v: number) => { setVolume(v); vols.forEach(o => { o.value = String(v); }); }; /* stored as 1 to 2, since the store treats 0 as missing */ setVol(store.get('volume', 2) - 1); for (const o of vols) { o.oninput = () => { unlock(); if (muted) $('mute').click(); setVol(+o.value); store.set('volume', 1 + +o.value); }; o.onchange = () => sfx.sample(); } const ef = $('effect'), show = () => { ef.textContent = view.paint ? 'Brush effect on' : 'Brush effect off'; }; view.paint = store.get('paint', 1) === 1; ef.onclick = () => { view.paint = !view.paint; store.set('paint', view.paint ? 1 : 2); show(); }; show();
-  requestAnimationFrame(frame); Object.assign(window, { game: () => ({ match, me, view, look }) });
+  online(); requestAnimationFrame(frame); Object.assign(window, { game: () => ({ match, me, view, look }) });
 }
 boot().catch(e => { console.error(e); $('lead').textContent = 'The arena could not start in this browser. Try a recent version of Chrome, Edge, Firefox or Safari.'; });

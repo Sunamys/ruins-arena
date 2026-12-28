@@ -8,7 +8,7 @@ for (let i = 0; i < N; i++) {
   if (up > LEDGE) high[i + N] = up; if (r && up > LEDGE) continue;
   const shut = WALLS.some(w => near(w, x, y, R - 2)) || RAMPS.some(q => near(q, x, y, R - 2) && rampAt(q, Math.max(q.x, Math.min(x, q.x + q.w)), Math.max(q.y, Math.min(y, q.y + q.h))) > LEDGE); if (!shut) high[i] = r ? up : 0;
 }
-const cell = (x: number, y: number, z: number) => { const i = Math.min(GW - 1, Math.max(0, x / C | 0)) + Math.min(GH - 1, Math.max(0, y / C | 0)) * GW, up = high[i + N]!; return up === up && (high[i] !== high[i] || Math.abs(z - up) < Math.abs(z - high[i]!)) ? i + N : i; };
+const cell = (x: number, y: number, z: number) => { const i = Math.min(GW - 1, Math.max(0, x / C | 0)) + Math.min(GH - 1, Math.max(0, y / C | 0)) * GW, up = high[i + N]!; return up === up && (high[i] !== high[i] ? z > up - 60 : Math.abs(z - up) < Math.abs(z - high[i]!)) ? i + N : i; };
 /** Can someone walk from cell `a` to the next cell `b`? Small steps go both ways; a long drop only goes down, and only where nothing is overhead. */
 const walks = (a: number, b: number) => { const p = high[a]!, q = high[b]!; return p === p && q === q && (Math.abs(p - q) <= 30 || (p - q > 30 && b < N && high[b + N] !== high[b + N])); };
 /** Steps to a goal from every cell, walking around walls and up ramps. */
@@ -22,14 +22,14 @@ const zoneFlow = ZONES.map(z => flow(z.x, z.y, z.z));
 const seen = (team: 0 | 1, o: { x: number; y: number }) => team ? { x: W - o.x, y: H - o.y } : o;
 const zoneWay = (team: 0 | 1, k: number) => zoneFlow[team ? ZONES.length - 1 - k : k]!;
 function follow(u: Unit, f: Int16Array): [number, number] {
-  const at = seen(u.team, u), here = cell(at.x, at.y, u.z), cx = at.x / C | 0, cy = at.y / C | 0, ok = (k: number) => high[here] !== high[here] || walks(here, k); let best = 1e9, bx = 0, by = 0;
+  const at = seen(u.team, u), here = cell(at.x, at.y, u.z), cx = at.x / C | 0, cy = at.y / C | 0, ok = (k: number) => high[here] !== high[here] ? high[k]! - u.z <= 30 : walks(here, k); let best = 1e9, bx = 0, by = 0;
   for (let ay = -1; ay <= 1; ay++) for (let ax = -1; ax <= 1; ax++) for (const l of [0, N]) { const x = cx + ax, y = cy + ay, k = x + y * GW + l; if (x < 0 || y < 0 || x >= GW || y >= GH || f[k]! < 0 || high[k] !== high[k] || (k !== here && !ok(k))) continue; if (ax && ay && ![cx + ax + cy * GW, cx + y * GW].every(o => ok(o) || ok(o + N))) continue; const v = f[k]! + (ax && ay ? 0.4 : 0); if (v < best) { best = v; bx = (x + 0.5) * C - at.x; by = (y + 0.5) * C - at.y; } }
   return u.team ? [-bx, -by] : [bx, by];
 }
 
 /** Plays with the same inputs a person has: it aims with error, reacts late and misses parries. */
 export class Brain {
-  private zone = -1; private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private combo = false; private chase: Int16Array | null = null; private out = idle(); private parryRoll = false; private guard = 0; private coverRoll = false; private bait = false; private hop = 0; private wavy = 0; private spring = false; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
+  private zone = -1; private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private combo = false; private chase: Int16Array | null = null; private out = idle(); private parryRoll = false; private guard = 0; private coverRoll = false; private bait = false; private hop = 0; private wavy = 0; private spring = false; private still = 0; private push = 0; private spot = { x: 0, y: 0 }; private mend = -1; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
   constructor(skill = 0.5) { this.skill = skill; }
   decide(m: Match, u: Unit): Input {
     const i = this.out = { ...idle(), aim: u.aim, crouch: !this.cover && this.side > 0 && (u.slide > 0 || u.cd.dash > FLOW.dashCd - 0.35) }; if (!u.alive) { this.zone = -1; this.cover = null; return i; } const dt = 1 / 60; if (this.hop > 0) { this.hop -= dt; i.jump = true; } if (this.wavy > 0) { this.wavy--; if (this.wavy === 5) i.jump = true; if (this.wavy === 1) i.dash = true; }
@@ -41,10 +41,13 @@ export class Brain {
     }
     const z = ZONES[Math.max(0, this.zone)]!, inZone = D(z) < ZONE_R * 0.7 && holds(u, Math.max(0, this.zone)); let mx = 0, my = 0;
     if (!inZone) [mx, my] = follow(u, zoneWay(u.team, Math.max(0, this.zone)));
+    // Dithering on one spot (strafing into a wall, or stepping in and out of cover): give up the strafe and walk on toward the zone for a moment.
+    this.push = Math.max(0, this.push - dt); if (inZone || Math.hypot(u.x - this.spot.x, u.y - this.spot.y) > 40 || u.cast || u.parry > 0 || u.root > 0 || !m.free(u)) { this.spot.x = u.x; this.spot.y = u.y; this.still = 0; } else if ((this.still += dt) > 0.9) { this.still = 0; this.push = 1; this.side = -this.side; }
     if (!foe) { this.react = 0; const l = Math.hypot(mx, my); if (l > 5) i.aim = Math.atan2(my, mx); else i.aim = u.aim + 0.02 * this.side; i.reload = u.ammo < CLASSES[u.cls].gun.mag * 0.5; const n = l || 1; i.mx = mx / n; i.my = my / n; this.heal(m, u, i); return i; }
-    this.react += dt; const d = D(foe), lead = d / CLASSES[u.cls].gun.speed, to = Math.atan2(foe.y + foe.vy * lead - u.y, foe.x + foe.vx * lead - u.x); i.aim = to + this.err; i.slope = (foe.z + (foe.slide > 0 ? 25 : foe.low ? 34 : 50) + foe.vz * lead * 0.5 - muzzle(u)) / Math.max(50, d) + this.err * 0.25; i.tx = foe.x; i.ty = foe.y;
+    this.react += dt; const d = D(foe), lead = d / CLASSES[u.cls].gun.speed, to = Math.atan2(foe.y + foe.vy * lead - u.y, foe.x + foe.vx * lead - u.x); i.aim = to + this.err; i.slope = (foe.z + (foe.slide > 0 ? 25 : foe.low ? 34 : 50) + foe.vz * lead * 0.5 - muzzle(u)) / Math.max(50, d) + this.err * 0.25; i.tx = foe.x; i.ty = foe.y; if (u.cast?.slot === 'e' && this.mend >= 0) { const o = m.units[this.mend]!; i.tx = o.x; i.ty = o.y; }
     const weak = u.hp + u.sh < 140, want = u.ultT > 0 ? 40 : { orc: 70, elf: 480, goblin: 360 }[u.cls] + (weak ? 200 : 0), ax = (foe.x - u.x) / (d || 1), ay = (foe.y - u.y) / (d || 1), apart = Math.abs(foe.z - u.z) > 62;
-    if ((d > want + 60 || (apart && u.cls === 'orc')) && this.chase && (u.cls === 'orc' || !inZone)) { const [a, b] = u.cls === 'orc' ? follow(u, this.chase) : [mx, my]; const l = Math.hypot(a, b) || 1; mx = a / l - ay * this.side * 0.5; my = b / l + ax * this.side * 0.5; }
+    if (this.push > 0 && !inZone && d > 110) { /* keep to the path */ }
+    else if ((d > want + 60 || (apart && u.cls === 'orc')) && this.chase && (u.cls === 'orc' || !inZone)) { const [a, b] = u.cls === 'orc' ? follow(u, this.chase) : [mx, my]; const l = Math.hypot(a, b) || 1; mx = a / l - ay * this.side * 0.5; my = b / l + ax * this.side * 0.5; }
     else { const p = d < want - 50 ? -1 : 0; mx = ax * p - ay * this.side; my = ay * p + ax * this.side; }
     // Peel for a teammate with an enemy on top of them: close in enough to step between, people before bots.
     if (this.coverRoll && !weak) { let best = 520, by: Unit | null = null, who: Unit | null = null; for (const a of m.units) if (a !== u && a.team === u.team && a.alive && D(a) < 520) for (const o of foes) { const q = Math.hypot(o.x - a.x, o.y - a.y); if (q > 230 || Math.abs(o.z - a.z) > 62 || Math.abs(a.z - u.z) > 62) continue; const v = D(a) - (a.bot ? 0 : 200); if (v < best) { best = v; by = o; who = a; } }
@@ -78,7 +81,9 @@ export class Brain {
     if (p && u.ult >= 100 && !u.cast && (u.cls === 'orc' ? d < 260 : d < 560)) i.c = true;
     else if (p && u.cls === 'orc') { if (ok('q') && d > 130 && d < 400) i.q = true; else if (ok('r') && d < 160 && !apart) i.r = true; else if (ok('e') && d < SWEEP.r - 15 && !u.air && foe.z - u.z < SWEEP.over && foe.stun <= 0) i.e = true; }
     else if (p && u.cls === 'elf') { if (ok('e') && foe.venom <= 0) i.e = true; else if (ok('q') && weak) i.q = true; else if (ok('r') && (d < 260 || inZone)) i.r = true; }
-    else if (p && u.cls === 'goblin') { if (weak && ok('e')) { i.e = true; i.tx = u.x; i.ty = u.y; } else if (ok('r') && d < 540 && d > 130 && foe.drN === 0) i.r = true; else if (ok('q') && d > 130) i.q = true; }
+    else if (p && u.cls === 'goblin') { // Mend whoever is worst off, unless someone is close enough to interrupt it. Rime fills a reload, reaches past the gun or slows an Orc on the way in.
+      const hurt = ok('e') && d > 200 ? m.units.filter(o => o.team === u.team && o.alive && D(o) < 560 && (o === u ? weak : o.hp < CLASSES[o.cls].hp * 0.6) && sees(u, o)).sort((a, b) => a.hp + a.sh - b.hp - b.sh)[0] ?? null : weak && ok('e') ? u : null;
+      if (hurt) { i.e = true; this.mend = hurt.id; i.tx = hurt.x; i.ty = hurt.y; } else if (ok('r') && d < 540 && d > 130 && foe.drN === 0) i.r = true; else if (ok('q') && d > 130 && (u.reload > 0.4 || d > 480 || (foe.cls === 'orc' && foe.slow <= 0 && d < 330))) i.q = true; }
     if (!u.cast && !i.q && !i.e && !i.r && !i.c && !(guarded && foe.stam > 0.4 && m.rnd() < 0.4 + this.skill * 0.6) && Math.abs(turn(u.aim, to)) < 0.3 && d < CLASSES[u.cls].gun.range * 0.95) i.fire = true;
     return i;
   }
@@ -100,5 +105,5 @@ export class Brain {
     const c = this.cover, o = m.units[c.by]!, a = m.units[c.ally]!; c.t += dt; if (!o.alive || !a.alive || o.stun > 0 || c.t > 0.9 || (o.melee?.phase !== 'wind' && o.melee?.phase !== 'strike')) { this.cover = null; return false; }
     const s = spot(o, a), go = s.d > 14 ? 1 / s.d : 0; i.mx = (s.x - u.x) * go; i.my = (s.y - u.y) * go; i.aim = Math.atan2(o.y - u.y, o.x - u.x); i.parry = u.stam > 0.12; return true;
   }
-  private heal(m: Match, u: Unit, i: Input) { if (u.cls !== 'goblin' || u.cd.e > 0 || u.cast || u.res < 45) { if (u.cast) { i.tx = u.cast.tx; i.ty = u.cast.ty; } return; } const o = m.units.filter(q => q.team === u.team && q.alive && q.hp < CLASSES[q.cls].hp * 0.75 && Math.hypot(q.x - u.x, q.y - u.y) < 560 && sees(u, q))[0]; if (o) { i.e = !u.prev.e; i.tx = o.x; i.ty = o.y; } }
+  private heal(m: Match, u: Unit, i: Input) { if (u.cls !== 'goblin' || u.cd.e > 0 || u.cast || u.res < 45) { if (u.cast) { i.tx = u.cast.tx; i.ty = u.cast.ty; } return; } const o = m.units.filter(q => q.team === u.team && q.alive && q.hp < CLASSES[q.cls].hp * 0.75 && Math.hypot(q.x - u.x, q.y - u.y) < 560 && sees(u, q))[0]; if (o) { this.mend = o.id; i.e = !u.prev.e; i.tx = o.x; i.ty = o.y; } }
 }

@@ -1,6 +1,6 @@
 # Ruins arena
 
-A 6v6 arena game for the browser with a watercolor look and a camera behind the player. Three classes (Orc, Elf and Goblin) fight over three zones with guns, abilities, and light, heavy and parry melee. This is a prototype: you play with and against bots.
+A 5v5 arena game for the browser with a watercolor look and a camera behind the player. Three classes (Orc, Elf and Goblin) fight over three zones with guns, abilities, and light, heavy and parry melee. This is a prototype: play against bots, or online with friends and bots in the empty places.
 
 ## Run it
 
@@ -10,6 +10,14 @@ Needs Node.js 22.18 or newer.
 - `npm run dev` to play locally
 - `npm test` for the rules tests and bot matches
 - `npm run build` to make the single-file page, `dist/index.html`
+
+## Play with friends
+
+Open https://sunamys.github.io/ruins-arena/, press **Play with friends** and send the invite link. Friends need no account. Everyone picks a class and either team, bots fill each team to five, and friends can still join after the match starts.
+
+The match runs in the browser of whoever opened the lobby, so that page has to stay open. Players connect directly to each other, which means their browsers learn each other's internet addresses. The free PeerJS service only introduces them. Some strict work or school networks block direct connections.
+
+The web version is built from `main` by `.github/workflows/pages.yml`. It needs one setting, once: repository Settings, Pages, Source: GitHub Actions.
 
 ## Controls
 
@@ -31,13 +39,15 @@ Needs Node.js 22.18 or newer.
 ## Code
 
 - `src/sim.ts`: every rule and number. No graphics, so a server could run it.
+- `src/net.ts`: online matches: packing, the host, and guests who play ahead and correct themselves. No browser parts.
+- `src/link.ts`: connections between browsers and invite links.
 - `src/bots.ts`: bots, using the same inputs as players.
 - `src/world.ts`, `src/art.ts`, `src/paint.ts`: 3D arena, characters and painted textures.
 - `src/view.ts`: camera, effects and radar.
 - `src/audio.ts`: sounds, all generated in code.
-- `src/main.ts`: menus, HUD and controls.
-- `test/`: rules tests and full bot matches.
-- `tools/`: checks that need a browser (pictures, sounds, keys) and a balance report.
+- `src/main.ts`: menus, lobby, HUD and controls.
+- `test/`: rules tests, online tests over a pretend bad connection, and full bot matches.
+- `tools/`: checks that need a browser (pictures, sounds, keys, online) and a balance report.
 - `CLAUDE.md`: how to continue this project with Claude Code.
 - `topdown/`: files from the earlier top-down view, kept for reference. They are not part of the build.
 
@@ -45,6 +55,6 @@ Ctrl+W closes a browser tab, and a page cannot block that. Play in full screen (
 
 The Orc's melee is a headbutt, and its E is a leg sweep that knocks down everyone nearby unless they jump.
 
-Not built yet: online play, gamepad and touch controls.
+Not built yet: matchmaking with strangers, gamepad and touch controls.
 
 The map follows the layout of Blade's Edge Arena: teams start in opposite corners, a bridge crosses the middle with a ramp at each end and one on each side, with four clusters of four climbable pillars beside it and two supports under it. Zone B is on the bridge.

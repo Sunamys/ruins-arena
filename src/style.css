@@ -29,3 +29,10 @@ table{width:100%;border-collapse:collapse}th,td{text-align:start;padding:6px 4px
 #board table td, #board table th { padding-top: min(7px, .7vh); padding-bottom: min(7px, .7vh); }
 #board { max-height: 100dvh; overflow-y: auto; }
 #row .vol { width: 120px; vertical-align: middle; accent-color: var(--us); }
+#online { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+#online input { font: 500 17px/1.2 'Alegreya Sans', system-ui, sans-serif; color: var(--ink); background: #fffaf0; border: 2px solid var(--ink); border-radius: 8px; min-height: 44px; padding: 8px 12px; user-select: text; -webkit-user-select: text; }
+#online input:focus-visible { outline: 4px solid var(--gold); outline-offset: 2px; }
+#name { width: 170px; } #invite { display: flex; gap: 8px; flex: 1 1 340px; } #url { flex: 1; } #copy { background: var(--gold); white-space: nowrap; } #netmsg:empty { display: none; }
+#teams { flex: 1 0 100%; display: grid; grid-template-columns: 1fr 1fr auto; gap: 14px; align-items: end; } #teams h3 { margin: 0; font: 800 22px/1.1 'Alegreya Sans SC', sans-serif; } #teams ol { margin: 4px 0 8px; padding: 0; list-style: none; font-size: 16px; line-height: 1.35; } #teams li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #teams li.bot { color: #7d6a52; }
+@media (max-width: 860px) { #teams { grid-template-columns: 1fr 1fr; } }
+#lobby.together .cls ul, #lobby.together #lead { display: none; } #lobby.together .cls canvas { max-height: 17vh; }

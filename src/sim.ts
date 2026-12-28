@@ -5,7 +5,7 @@ export type Slot = 'q' | 'e' | 'r' | 'c';
 export interface Input { mx: number; my: number; aim: number; tx: number; ty: number; fire: boolean; melee: boolean; light: boolean; parry: boolean; dash: boolean; crouch: boolean; jump: boolean; slope: number; reload: boolean; q: boolean; e: boolean; r: boolean; c: boolean }
 export const idle = (): Input => ({ mx: 0, my: 0, aim: 0, tx: 0, ty: 0, fire: false, melee: false, light: false, parry: false, dash: false, crouch: false, jump: false, slope: 0, reload: false, q: false, e: false, r: false, c: false });
 
-export const W = 2800, H = 1800, DT = 1 / 60, R = 24, LIMIT = 80, MATCH = 480, TEAM_SIZE = 6;
+export const W = 2800, H = 1800, DT = 1 / 60, R = 24, LIMIT = 80, MATCH = 480, TEAM_SIZE = 5;
 /** `top` is set only on blocks that hold the bridge up; the rest are `TOP` high and can be climbed. */
 export interface Rect { x: number; y: number; w: number; h: number; top?: number }
 /** The bridge: a slab with room to walk underneath, `DECK` high and `SLAB` thick. */
@@ -30,7 +30,7 @@ export const CLASSES: Record<Cls, ClassDef> = {
   elf: { name: 'Elf', role: 'Hunter who picks when to fight', hp: 190, speed: 305, resource: 'Energy',
     gun: { name: 'Moonwood rifle', dmg: 41, n: 1, cd: 0.7, range: 980, speed: 2100, spread: 0.012, mag: 8, reload: 1.7 },
     kit: { q: { name: 'Vanish', text: 'Go unseen for 4 seconds. Melee from hiding hits 60% harder.', cost: 40, cd: 16, cast: 0 }, e: { name: 'Venom shot', text: 'Poisons the target for 8 seconds.', cost: 30, cd: 7, cast: 0 }, r: { name: 'Snare trap', text: 'Place a hidden trap that roots.', cost: 30, cd: 12, cast: 0.4 }, c: { name: 'Starfall', text: 'Ultimate. Loose a fan of piercing bolts.', cost: 0, cd: 0, cast: 0.6 } } },
-  goblin: { name: 'Goblin', role: 'Mother of the camp who heals, slows and disables', hp: 190, speed: 285, resource: 'Mana',
+  goblin: { name: 'Goblin', role: 'Healer who slows and disables enemies', hp: 190, speed: 285, resource: 'Mana',
     gun: { name: 'Spark rattler', dmg: 9.5, n: 1, cd: 0.115, range: 620, speed: 1350, spread: 0.055, mag: 32, reload: 1.8 },
     kit: { q: { name: 'Rime bolt', text: 'Heavy bolt that slows by half.', cost: 18, cd: 2.5, cast: 1.1 }, e: { name: 'Mend', text: 'Heal the ally nearest your cursor, or yourself.', cost: 26, cd: 3, cast: 1.4 }, r: { name: 'Hex', text: 'Disable an enemy for 3 seconds. Any damage breaks it.', cost: 24, cd: 15, cast: 1.2 }, c: { name: 'Tempest', text: 'Ultimate. Call a storm that burns and slows an area.', cost: 0, cd: 0, cast: 0.9 } } },
 };
@@ -127,13 +127,15 @@ const LEDGES = [...WALLS.slice(0, INNER).filter(w => !w.top).map(w => ({ ...w, z
 export const inZone = (u: Unit, i: number) => { const z = ZONES[i]!; return dist(u, z) < ZONE_R && u.z > z.z - 60 && u.z < z.z + 170; };
 
 export class Match {
-  units: Unit[] = []; shots: Shot[] = []; fields: Field[] = []; zones: Zone[] = ZONES.map(() => ({ owner: -1, prog: 0 })); score: [number, number] = [0, 0]; time = 0; over = false; events: Ev[] = []; private seed: number;
+  units: Unit[] = []; shots: Shot[] = []; fields: Field[] = []; zones: Zone[] = ZONES.map(() => ({ owner: -1, prog: 0 })); score: [number, number] = [0, 0]; time = 0; over = false; events: Ev[] = []; seed: number;
   constructor(seed = 1) { this.seed = seed; }
   rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
 
   add(team: 0 | 1, cls: Cls, name: string, bot: boolean): Unit {
     const u = { id: this.units.length, team, cls, bot, name, k: 0, d: 0, ult: 0 } as Unit; this.units.push(u); this.spawn(u); return u;
   }
+  /** Hand a fighter to someone else, starting fresh from their own side. */
+  seat(u: Unit, cls: Cls, name: string, bot: boolean) { Object.assign(u, { cls, name, bot, ult: 0 }); this.spawn(u); }
   spawn(u: Unit) {
     const c = CLASSES[u.cls], i = this.units.filter(o => o.team === u.team).indexOf(u), x0 = 300 - i % 3 * 85, y0 = H - 225 + (i / 3 | 0) * 95, x = u.team ? W - x0 : x0, y = u.team ? H - y0 : y0; // the map is turned half way round for team 1, so its line-up is too
     Object.assign(u, { x, y, vx: 0, vy: 0, aim: Math.atan2(H / 2 - y, W / 2 - x), hp: c.hp, sh: SHIELD, res: u.cls === 'orc' ? 30 : 100, calm: 9, alive: true, respawn: 0, safe: 1.5, cd: { q: 0, e: 0, r: 0, dash: 0, parry: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, jab: 0, jabT: 0, want: 0, pend: false, parry: 0, pOn: false, pT: 9, stam: 1, z: 0, vz: 0, air: false, jumps: 1, squat: 0, land: 0, fast: false, climb: null, ward: 0, wardHp: 0, skim: 0, wave: 0, after: 0, dashNext: false, kicked: -1, tilt: 0, broken: 0, pow: 0, powWho: [], flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, stealth: 0, trip: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, venom: 0, venomBy: -1, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);

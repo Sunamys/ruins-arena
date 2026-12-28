@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ruins arena prototype</title>
-<meta name="claude:search" content="A third-person 6v6 arena shooter prototype with a watercolour look and a camera behind the player. Pick one of three classes, an orc, an elf or a goblin, then capture zones in a ruined garden against bots using guns, cast-time spells, cooldowns, and light, heavy and parry melee. Also known as a class-based PvP shooter, hero arena game or zone control game. Played with mouse and keyboard.">
+<meta name="claude:search" content="A third-person 5v5 arena shooter prototype with a watercolour look and a camera behind the player. Pick one of three classes, an orc, an elf or a goblin, then capture zones in a ruined garden with friends or against bots, using guns, cast-time spells, cooldowns, and light, heavy and parry melee. Also known as a class-based PvP shooter, hero arena game or zone control game. Played with mouse and keyboard.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 </head>
 <body>
@@ -19,12 +19,19 @@
 </div>
 <section id="lobby" class="panel">
   <h1>Ruins arena</h1>
-  <p id="lead">Six against six. Hold the zones, and be first to 80 points.</p>
+  <p id="lead">Five against five. Hold the zones, and be first to 80 points.</p>
   <div id="classes"><p>Painting the arena…</p></div>
-  <div id="row"><label>Bots <select id="skill"><option value="0.15">Easy</option><option value="0.45" selected>Normal</option><option value="0.85">Hard</option></select></label><button id="play" type="button" disabled>Start match</button><label>Volume <input class="vol" type="range" min="0" max="1" step="0.05" aria-label="Volume"></label><button id="mute" type="button">Sound on</button><button class="full" type="button">Full screen</button></div>
+  <div id="online">
+    <div id="offline"><button id="open" type="button">Play with friends</button><p id="web" hidden>To play with friends, open the web version at <a href="https://sunamys.github.io/ruins-arena/" target="_blank" rel="noopener">sunamys.github.io/ruins-arena</a>.</p></div>
+    <label id="namerow">Your name <input id="name" type="text" maxlength="14" placeholder="Friend" autocomplete="off" spellcheck="false"></label>
+    <div id="invite" hidden><input id="url" type="text" readonly aria-label="Invite link"><button id="copy" type="button">Copy link</button></div>
+    <p id="netmsg" aria-live="polite"></p>
+    <div id="teams" hidden><div><h3 class="t0">Red team</h3><ol id="team0"></ol><button id="to0" type="button">Join this team</button></div><div><h3 class="t1">Blue team</h3><ol id="team1"></ol><button id="to1" type="button">Join this team</button></div><button id="quit" type="button">Leave lobby</button></div>
+  </div>
+  <div id="row"><label id="bots">Bots <select id="skill"><option value="0.15">Easy</option><option value="0.45" selected>Normal</option><option value="0.85">Hard</option></select></label><button id="play" type="button" disabled>Start match</button><label>Volume <input class="vol" type="range" min="0" max="1" step="0.05" aria-label="Volume"></label><button id="mute" type="button">Sound on</button><button class="full" type="button">Full screen</button></div>
   <p id="how"><b>WASD</b> move, <b>mouse</b> look and shoot, <b>Shift</b> dash, <b>X</b> reload. <b>Q</b> or <b>right mouse</b> melee: tap for light, which chains up to three when it lands, or hold for heavy. A rising three-note chime means a heavy is coming: raise your shield. <b>Space</b> jump: tap for a short hop, hold for a full one, press again in the air, or against a wall to kick off it. If the top is within arm's reach you climb up instead, behind a brief shield. Jump, then <b>Shift</b> just as your feet leave the ground: wavedash, a quick skid that keeps your aim free. Crouch at the end of it to slide further. Hold <b>Ctrl</b> or <b>Z</b> to crouch, slide out of a dash, or drop fast while falling. Hold <b>F</b> to shield: it turns bullets back and covers allies, and each different person whose melee you block powers you up. It soaks up damage until its charge, the gold part of your health bar, runs out. Then it breaks, leaving you stunned and easier to hurt. Your back is weak to melee. <b>V E R</b> abilities, <b>C</b> ultimate, <b>Tab</b> scores, <b>Esc</b> pause and settings.</p>
 </section>
-<section id="pause" class="panel small" hidden><h2>Paused</h2><button id="resume" type="button">Keep playing</button><label>Mouse speed <input id="speed" type="range" min="0.3" max="2.5" step="0.1"></label><label>Volume <input class="vol" type="range" min="0" max="1" step="0.05" aria-label="Volume"></label><button class="full" type="button">Full screen</button><button id="effect" type="button">Brush effect on</button><button id="swap" type="button">Change class</button></section>
+<section id="pause" class="panel small" hidden><h2 id="ptitle">Paused</h2><button id="resume" type="button">Keep playing</button><label>Mouse speed <input id="speed" type="range" min="0.3" max="2.5" step="0.1"></label><label>Volume <input class="vol" type="range" min="0" max="1" step="0.05" aria-label="Volume"></label><button class="full" type="button">Full screen</button><button id="effect" type="button">Brush effect on</button><button id="swap" type="button">Change class</button></section>
 <section id="board" class="panel small" hidden><h2 id="result">Scores</h2><table><thead><tr><th>Fighter</th><th>Class</th><th>Kills</th><th>Deaths</th></tr></thead><tbody id="rows"></tbody></table><div id="after" hidden><button id="again" type="button">Play again</button><button id="back" type="button">Change class</button></div></section>
 <script type="module" src="/src/main.ts"></script>
 </body>

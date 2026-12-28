@@ -78,7 +78,7 @@ export function buildFigure(cls: Cls, team: 0 | 1): Figure {
     for (const d of [-1, 1]) { ball(flat('#fffaf0'), 2.1, 8.9, 1.4, d * 3.7, [0.5, 0.72, 1.1]); ball(leaf, 1.35, 9.6, 1.4, d * 3.6, [0.6, 1, 0.9]); add(head, new T.CapsuleGeometry(0.55, 3.4, 3, 6), hair, 9.9, 4.4, d * 3.9, [Math.PI / 2 - d * 0.25, 0, 0]); ear(d, [0, 0.5, 7.5], [-9, 11, 21], 3.6, skin); trail(hair, [[4, 9, 6 * d], [6.4, 1, 9 * d], [4.6, -9, 9.6 * d], [4, -17, 8.6 * d]], 2.6, 1.1, 26); }
     ball(flat('#c26a5c'), 1.5, 9.4, -5, 0, [0.5, 0.4, 1.3]); trail(hair, [[-7, 6, 0], [-12, -6, 0], [-16, -20, 0], [-19, -34, 0]], 8.2, 3, 14, [0.62, 1, 1.15]); add(head, new T.TorusGeometry(11.2, 0.9, 6, 26), steel, -0.8, 5.6, 0, [Math.PI / 2, 0.12, 0], [1, 0.92, 1]); add(head, new T.OctahedronGeometry(2.1), glow, 10.6, 6.6, 0, [0, 0, 0], [0.6, 1.3, 0.8]);
   } else {
-    // The Goblin: a kind, tired-eyed mother of the camp, with long untamed hair and daisies behind her ear.
+    // The Goblin: kind and tired-eyed, with long untamed hair and daisies behind her ear.
     const white = flat('#fffdf2'), pink = flat('#ee9c86'), rose = flat('#b9504e'), iris = flat('#a0621f'), brass = paint(INKS.brass, 81, 1), hair = paint(INKS.auburn, 82, 1, Math.PI / 2), lid = flat('#7fa551');
     add(head, new T.CylinderGeometry(4, 4.8, 12, 10), skin, -1.5, -11, 0); ball(skin, 12, 0, 1.6, 0, [0.95, 1, 0.98]); ball(skin, 7.6, 4, -5.4, 0, [0.92, 0.8, 1]); ball(skin, 1.7, 12, -1.5, 0, [1, 0.9, 1.05]);
     for (const d of [-1, 1]) {
