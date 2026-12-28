@@ -89,6 +89,15 @@ function blast(v: number, t: number) {
   forge(130.8, 0.42 * v, 0.8, 49, 0.5, 0.6, 0.004); tink(784, 0.26 * v, 0.6, t + 0.03, 'orc'); tink(523.3, 0.28 * v, 0.6, t + 0.06, 'orc');
   forge(392, 0.34 * v, 0.09, 98, 0.9, 0.15, 0.4); forge(523.3, 0.42 * v, 0.12, 130.8, 1.1, 0.2, 0.52);
 }
+/** The iron ball: a real cannon, which the owner asked for, the one gunpowder sound in the game. A crack as the powder catches, a blast that shoves the air, the pressure dropping away under it, the ball tearing off, and the thunder of it rolling back from the hills. */
+function cannon(v: number, t: number) {
+  const c = ctx!, dry = c.createGain(), wet = c.createGain(), bite = c.createWaveShaper(), k = 1 + (Math.random() - 0.5) * 0.06; dry.gain.value = 0.8 * v; wet.gain.value = 0.55; bite.curve = BITE; bite.connect(dry); dry.connect(out); dry.connect(wet).connect(hall);
+  /** Noise through a falling low pass, swelling in `rise` and gone after `len`. */
+  const roar = (at: number, from: number, to: number, len: number, vol: number, rise: number, into: AudioNode) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise; s.loop = true; s.playbackRate.value = 0.8 + Math.random() * 0.3; f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.setValueAtTime(from * k, at); f.frequency.exponentialRampToValueAtTime(to, at + len * 0.7); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + rise); g.gain.exponentialRampToValueAtTime(0.0005, at + len); s.connect(f).connect(g).connect(into); s.start(at, Math.random() * 0.5); s.stop(at + len); };
+  roar(t, 9000, 1500, 0.05, 0.5, 0.0008, dry); roar(t + 0.003, 2400, 90, 0.55, 0.6, 0.004, bite); roar(t + 0.02, 420, 60, 1.1, 0.9, 0.02, dry);
+  { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(125 * k, t); o.frequency.exponentialRampToValueAtTime(34, t + 0.28); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(1.1, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.75); o.connect(g).connect(dry); o.start(t); o.stop(t + 0.76); }
+  for (const [w, vol, len] of [[0.26, 0.34, 0.7], [0.47, 0.24, 0.9], [0.8, 0.15, 1.2]] as const) roar(t + w * k, 300, 70, len, vol, 0.07, dry); zip(1500, 500, 0.4, 0.5 * v, 1.6);
+}
 export const sfx = {
   /** A bullet hitting a fighter. Your own hits climb the scale while they keep coming, then play around its top; pellets that land together become a quick strum. */
   /** Your headshot: a high fifth struck on silver, on top of the hit's own tink. */
@@ -101,8 +110,8 @@ export const sfx = {
   /** The Orc's gun is a dragon barking iron. The other two throw something light: mostly the snap that sends it and the air it cuts, with a touch of their own metal in the hits' key. */
   shot(c: string, v: number, alt = false) {
     if (!ctx || v < 0.02) return; const t = ctx.currentTime;
-    // The other fire. Orc: one great anvil blow. Elf: three strings let go almost together. Human: a long ray with a bell chord in it.
-    if (alt) { if (c === 'orc') { forge(98, 0.72 * v, 1.2, 49, 0.9, 0.7); forge(293.7, 0.24 * v, 0.6, 0, 0.4, 0.4, 0.02); tone(98, 41, 0.42, 0.5 * v, 'sine', 0.006); tink(587.3, 0.4 * v, 0.9, t + 0.02, c); } else if (c === 'elf') for (const [i, f] of [784, 880, 1174.7].entries()) { zip(5600 + i * 500, 1200, 0.22, 0.75 * v, 3); tone(f, f / 2, 0.05, 0.2 * v, 'triangle', i * 0.022); tink(f, 0.1 * v, 0.25, t + 0.006 + i * 0.022, c); } else { zip(3400, 7200, 0.3, 0.9 * v, 2.4); for (const [i, f] of [523.3, 784, 1318.5].entries()) tink(f, 0.2 * v, 0.6, t + i * 0.018, c); tone(523.3, 1046.5, 0.18, 0.2 * v, 'triangle'); } return; }
+    // The other fire. Orc: see `cannon`. Elf: three strings let go almost together. Human: a long ray with a bell chord in it.
+    if (alt) { if (c === 'orc') { cannon(v, t); } else if (c === 'elf') for (const [i, f] of [784, 880, 1174.7].entries()) { zip(5600 + i * 500, 1200, 0.22, 0.75 * v, 3); tone(f, f / 2, 0.05, 0.2 * v, 'triangle', i * 0.022); tink(f, 0.1 * v, 0.25, t + 0.006 + i * 0.022, c); } else { zip(3400, 7200, 0.3, 0.9 * v, 2.4); for (const [i, f] of [523.3, 784, 1318.5].entries()) tink(f, 0.2 * v, 0.6, t + i * 0.018, c); tone(523.3, 1046.5, 0.18, 0.2 * v, 'triangle'); } return; }
     // Orc: see `blast`. Elf: a taut string and a long whistle through the air. Human: quick little flicks that still play a tune.
     if (c === 'orc') { blast(v, t); }
     else if (c === 'elf') { zip(6200, 1300, 0.26, 1.5 * v, 3); zip(2600, 900, 0.05, 1 * v, 1.2); tone(784, 392, 0.055, 0.42 * v, 'triangle'); tone(196, 130.8, 0.07, 0.26 * v); tink(1174.7, 0.13 * v, 0.25, t + 0.006, c); }

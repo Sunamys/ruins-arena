@@ -12,8 +12,8 @@ export const FRAME: Record<Cls, Frame> = {
   orc: { sh: 21, hw: 10, sy: 71, ua: 18, fa: 18, wd: 1.22, head: 92 }, elf: { sh: 15, hw: 7.4, sy: 71.5, ua: 16.5, fa: 17, wd: 0.9, head: 91 }, human: { sh: 14, hw: 7.4, sy: 69, ua: 15.5, fa: 16, wd: 0.86, head: 88 },
 };
 export interface Bones { root: T.Group; pelvis: T.Bone; spine: T.Bone; chest: T.Bone; head: T.Bone; clav: Pair; upper: Pair; fore: Pair; hand: Pair; thigh: Pair; shin: Pair; foot: Pair; /** The cloak: three hems side by side, each `LINKS` long. */ cape: T.Bone[]; hair: Pair; gun: T.Bone; barrels: T.Bone; axe: T.Bone; edge: T.Object3D; wings: T.Bone[]; /** How much longer than usual the legs are. */ up: number }
-/** How big a fighter is drawn. Lilith's longer legs would make her taller, so all of her is a little smaller. */
-export const drawn = (cls: Cls, foe: Foe | null) => SCALE * (cls === 'orc' ? 1.08 : cls === 'human' ? 0.84 : foe ? 1 : 100 / (100 + TALLER));
+/** How big a fighter is drawn. Lilith stands between Mike and Mary, and her longer legs would make her taller, so the rest of her is a little smaller. */
+export const drawn = (cls: Cls, foe: Foe | null) => SCALE * (cls === 'orc' ? 1.08 : cls === 'human' ? 0.84 : 0.92 * (foe ? 1 : 100 / (100 + TALLER)));
 /** How much longer Lilith's legs are than the others', and where a point of her standing figure goes for it: the feet stay, the legs stretch and the rest of her moves up. `leg` is how far the point belongs to a leg. */
 export const TALLER = 15, stretch = (y: number, leg: number) => y + TALLER * (1 - leg + leg * clamp((y - ANKLE) / (HIP - ANKLE), 0, 1));
 export function grow(b: Bones) { b.up = TALLER; b.pelvis.position.y += TALLER; b.gun.position.y += TALLER; b.axe.position.y += TALLER; for (const o of [...b.shin, ...b.foot]) o.position.y = -LEG - TALLER / 2; }
@@ -166,18 +166,22 @@ export class Motion {
   /** A melee blow: coil, let go from the hips, and follow through. */
   private blow(u: Unit, still: number) {
     const m = u.melee!, orc = this.cls === 'orc', f = this.frame, wd = f.sh + 4, heavy = m.kind === 'heavy', pw = m.phase === 'wind' ? m.power ?? 0 : 0, e = ease(m.t / MELEE[m.kind].wind), r = m.phase === 'rec' ? 1 - ease(m.t / recovery(m)) : 1; if (m.sky && !orc) return;
+    // The Orc's leap: coiled low over the axe behind him, then stretched out flat behind it as it tears up and across.
+    if (m.sky) {
+      if (m.phase === 'wind') { this.to(e, { cw: 0.95, pw: 0.5, ct: 0.3 + 0.1 * pw, pt: 0.1, cr: 0.12, px: -4 - 3 * pw, py: -4, ht: -0.25, lx: -10 - 4 * pw, ly: -12 + 3 * pw, lz: -wd - 14, aw: 1.9, ae: -1.1, ar: -1.45, gx: 16, gy: -16, gz: wd }); if (u.air) this.to(1, { fk: 1, f0x: -10, f0y: 21, f0t: -0.9, f1x: 12, f1y: 24, f1t: -0.2 }); return; }
+      this.to(r, { cw: -0.75, pw: -0.4, ct: 0.42, pt: 0.34, cr: -0.12, px: 9, py: -2, ht: -0.4, lx: 27, ly: 3, lz: 8, aw: -0.75, ae: -1.15, ar: -1.45, gx: -9, gy: -14, gz: wd + 7, ge: -0.2 }); if (u.air || m.phase === 'strike') this.to(r, { fk: 1, f0x: -30, f0y: 20, f0t: -1.2, f1x: 13, f1y: 20, f1t: -0.1 }); return;
+    }
     // Which way it comes: from the weapon's side, then back across, then overhead.
-    const over = heavy || m.sky || (u.jab === 2 && !orc), way = over ? 1 : orc ? this.swipe : u.jab === 1 ? -1 : 1, hand = orc ? -1 : 1, d = way * hand, lead = orc ? way > 0 ? 0 : 1 : way > 0 ? 1 : 0, feet = (a: number, b: number, w: number, up: number) => this.to(w, lead ? { fk: 1, f1x: a, f1y: 5, f1z: f.hw, f1t: 0, f0x: b, f0y: 5 + up * 6, f0z: -f.hw - 2, f0t: -up } : { fk: 1, f0x: a, f0y: 5, f0z: -f.hw, f0t: 0, f1x: b, f1y: 5 + up * 6, f1z: f.hw + 2, f1t: -up });
-    const hang = m.sky && u.air;
-    if (m.phase === 'wind' || (m.sky && m.phase === 'strike' && u.air)) {
-      const k = m.phase === 'wind' ? e : 1, big = heavy || m.sky ? 1 : 0.7;
+    const over = heavy || (u.jab === 2 && !orc), way = over ? 1 : orc ? this.swipe : u.jab === 1 ? -1 : 1, hand = orc ? -1 : 1, d = way * hand, lead = orc ? way > 0 ? 0 : 1 : way > 0 ? 1 : 0, feet = (a: number, b: number, w: number, up: number) => this.to(w, lead ? { fk: 1, f1x: a, f1y: 5, f1z: f.hw, f1t: 0, f0x: b, f0y: 5 + up * 6, f0z: -f.hw - 2, f0t: -up } : { fk: 1, f0x: a, f0y: 5, f0z: -f.hw, f0t: 0, f1x: b, f1y: 5 + up * 6, f1z: f.hw + 2, f1t: -up });
+    if (m.phase === 'wind') {
+      const k = e, big = heavy ? 1 : 0.7;
       if (over) { this.to(k, { cw: -0.42 * hand * big, pw: -0.28 * hand * big, ct: -0.26 * big - 0.12 * pw, pt: -0.08 * big, cr: 0, px: (-5 - 3 * pw) * big, py: -5 * big - 6 * pw, ht: 0.1 }); if (orc) this.to(k, { lx: -4 - 5 * pw, ly: 25 + 2 * pw, lz: -14, ae: 0.75 + 0.5 * pw, aw: 0.15, ar: 0, gx: 20, gy: -11, gz: 15, ge: 0.25 }); else this.to(k, { two: 1, gx: 1 - 4 * pw, gy: 5 + 3 * pw, gz: 13, ge: 1.45 + 0.35 * pw, gw: 0.2 }); }
       else { this.to(k, { cw: -0.85 * d, pw: -0.4 * d, ct: 0.06, px: -4, py: -5, ht: 0.05, cr: 0.06 * d }); if (orc) this.to(k, way > 0 ? { lx: -4, ly: -5, lz: -wd - 13, aw: 1.75, ae: -1.35, ar: -1.45 } : { lx: 14, ly: -5, lz: 10, aw: -1.35, ae: -1.35, ar: 1.45 }); else this.to(k, way > 0 ? { two: 0.6, gx: 1, gy: -9, gz: wd + 8, gw: -1.25, ge: 0.15 } : { two: 0.6, gx: 14, gy: -7, gz: -6, gw: 1.35, ge: 0.1 }); if (orc) this.to(k, { gx: 14, gy: -19, gz: wd }); }
-      if (hang) { this.to(1, { fk: 1, f0x: -13, f0y: 17, f0t: -1, f1x: 10, f1y: 25, f1t: -0.3, ct: -0.34 - 0.1 * pw }); } else feet(orc && !over ? 7 : 9, -13 - 4 * pw, k * Math.max(still, heavy ? 0 : 0.35), 0.25);
-      if (m.sky && m.phase === 'strike') this.to(0.7, { ct: 0.3, pt: 0.2, ht: 0.35, f0x: -16, f1x: 4, f1y: 22 }); return;
+      feet(orc && !over ? 7 : 9, -13 - 4 * pw, k * Math.max(still, heavy ? 0 : 0.35), 0.25);
+      return;
     }
-    const big = heavy || m.sky ? 1 : 0.75; feet(24 * big, -24 * big, r * (m.phase === 'strike' ? 1 : Math.max(still, r * r)), 0.75);
-    if (over) { this.to(r, { cw: 0.42 * hand * big, pw: 0.3 * hand * big, ct: 0.52 * big, pt: 0.2 * big, px: 9 * big, py: -10 * big - (m.sky ? 5 : 0), ht: 0.12, cr: 0 }); if (orc) this.to(r, { lx: 29, ly: -23, lz: -3, ae: -2.05, aw: -0.12, ar: 0, gx: -7, gy: -19, gz: wd + 7, ge: -0.3 }); else this.to(r, { two: 1, gx: 25, gy: -20, gz: 5, ge: -0.6, gw: 0.12 }); }
+    const big = heavy ? 1 : 0.75; feet(24 * big, -24 * big, r * (m.phase === 'strike' ? 1 : Math.max(still, r * r)), 0.75);
+    if (over) { this.to(r, { cw: 0.42 * hand * big, pw: 0.3 * hand * big, ct: 0.52 * big, pt: 0.2 * big, px: 9 * big, py: -10 * big, ht: 0.12, cr: 0 }); if (orc) this.to(r, { lx: 29, ly: -23, lz: -3, ae: -2.05, aw: -0.12, ar: 0, gx: -7, gy: -19, gz: wd + 7, ge: -0.3 }); else this.to(r, { two: 1, gx: 25, gy: -20, gz: 5, ge: -0.6, gw: 0.12 }); }
     else { this.to(r, { cw: 0.8 * d, pw: 0.42 * d, ct: 0.26, pt: 0.1, px: 7, py: -7, ht: 0.08, cr: -0.08 * d }); if (orc) this.to(r, way > 0 ? { lx: 22, ly: -13, lz: 12, aw: -1.05, ae: -1.5, ar: -1.45, gx: -8, gy: -19, gz: wd + 5 } : { lx: 13, ly: -10, lz: -wd - 14, aw: 1.35, ae: -1.5, ar: 1.45, gx: 17, gy: -18, gz: wd - 5 }); else this.to(r, way > 0 ? { two: 0.4, gx: 24, gy: -12, gz: -9, gw: 1.05, ge: -0.08 } : { two: 0.2, gx: 19, gy: -10, gz: 26, gw: -0.85, ge: 0.05 }); }
   }
 

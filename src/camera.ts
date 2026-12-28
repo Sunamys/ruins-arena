@@ -2,7 +2,7 @@ import { RIM, W, H, ray, roofAt, type Unit } from './sim.ts';
 
 type At = { x: number; y: number; z: number };
 /** How far behind the camera sits, and how near a wall may push it. With your back to a stone it sits at `BACK`, inside the stone, which cannot be seen from within. */
-export const FAR = 275, NEAR = 30, BACK = 64;
+export const FAR = 215, NEAR = 30, BACK = 64;
 /** The outer bank is low, so the camera may look over it once this high. */
 const OVER = 84;
 const ease = (from: number, to: number, rate: number, dt: number) => from + (to - from) * (1 - Math.exp(-rate * dt));
