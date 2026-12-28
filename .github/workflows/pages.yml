@@ -1,8 +1,8 @@
-# Puts this copy of the game on the web. Only runs by hand for now: the repository is private, and Pages is not set up.
-# To deploy after every push to main, put back "push: { branches: [main] }" under "on".
+# Puts this copy of the game on the web after every push to main: https://sunamys.github.io/ruins-arena-next/
 # Needs one setting, once: repository Settings, Pages, Source: "GitHub Actions".
 name: Web version
 on:
+  push: { branches: [main] }
   workflow_dispatch:
 permissions:
   contents: read

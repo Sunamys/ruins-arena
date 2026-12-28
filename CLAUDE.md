@@ -4,7 +4,7 @@ A third-person 5v5 PvP arena game against bots or online with friends, for the b
 
 ## This is a separate copy
 
-This repository, `ruins-arena-next`, was copied from `Sunamys/ruins-arena` at commit 5316bc4 for a new round of edits. The original is the live game. Until the owner says otherwise, work here must not touch it: do not push to `ruins-arena`, and skip steps 4 to 6 of "After every change", because the web version, the play link and the game note all belong to the original. This copy has its own private play link, https://claude.ai/artifact/1dpvW2ybS31cDyxxhVkL6N, made of `dist/index.html`: update that one after every change. The owner also asked for this repository to be updated (committed and pushed) at the end of every task, without being asked again.
+This repository, `ruins-arena-next`, was copied from `Sunamys/ruins-arena` at commit 5316bc4 for a new round of edits. The original is the live game. Until the owner says otherwise, work here must not touch it: do not push to `ruins-arena`, and skip steps 5 and 6 of "After every change", because that play link and the game note belong to the original. This copy has its own web version for playing with friends, https://sunamys.github.io/ruins-arena-next/, which the owner asked for. This copy has its own private play link, https://claude.ai/artifact/1dpvW2ybS31cDyxxhVkL6N, made of `dist/index.html`: update that one after every change. The owner also asked for this repository to be updated (committed and pushed) at the end of every task, without being asked again.
 
 ## What the owner wants
 
@@ -64,7 +64,7 @@ This repository, `ruins-arena-next`, was copied from `Sunamys/ruins-arena` at co
 1. `npx tsc --noEmit`, `npm test` and `npm run build`.
 2. Look at it and measure it with the scripts below. You cannot hear sounds, so say so and ask the owner to listen.
 3. Commit and push to `main`. The owner asked for no pull requests.
-4. The web version, https://sunamys.github.io/ruins-arena/, deploys itself from `main`. Check that the page is about 1 MB; about 5 KB means the raw source was published, because the Pages source was set to a branch instead of GitHub Actions.
+4. The web version, https://sunamys.github.io/ruins-arena-next/, deploys itself from `main`. Check that the page is about 1 MB; about 5 KB means the raw source was published, because the Pages source was set to a branch instead of GitHub Actions.
 5. Update the play link (a private Claude artifact made of the single file `dist/index.html`). It does not follow GitHub by itself.
 6. Update the game note without being asked, and tell the owner what changed.
 

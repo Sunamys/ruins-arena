@@ -13,7 +13,7 @@ Needs Node.js 22.18 or newer.
 
 ## Play with friends
 
-Open https://sunamys.github.io/ruins-arena/, press **Play with friends** and send the invite link. Friends need no account. Everyone picks a class and either team, bots fill each team to five (or fewer: set the bots for each team, or none, and the other slots stay empty), and friends can still join after the match starts. You can change class during a match from the menu (Esc); it counts from your next return and costs your ultimate charge.
+Open https://sunamys.github.io/ruins-arena-next/, press **Play with friends** and send the invite link. Friends need no account. Everyone picks a class and either team, bots fill each team to five (or fewer: set the bots for each team, or none, and the other slots stay empty), and friends can still join after the match starts. You can change class during a match from the menu (Esc); it counts from your next return and costs your ultimate charge.
 
 The match runs in the browser of whoever opened the lobby, so that page has to stay open. Players connect directly to each other, which means their browsers learn each other's internet addresses. The free PeerJS service only introduces them. Some strict work or school networks block direct connections.
 
