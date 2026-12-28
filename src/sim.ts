@@ -2,8 +2,8 @@
 // A server can run this file unchanged for online play.
 export type Cls = 'warden' | 'stalker' | 'weaver';
 export type Slot = 'q' | 'e' | 'r' | 'c';
-export interface Input { mx: number; my: number; aim: number; tx: number; ty: number; fire: boolean; melee: boolean; parry: boolean; dash: boolean; crouch: boolean; jump: boolean; slope: number; reload: boolean; q: boolean; e: boolean; r: boolean; c: boolean }
-export const idle = (): Input => ({ mx: 0, my: 0, aim: 0, tx: 0, ty: 0, fire: false, melee: false, parry: false, dash: false, crouch: false, jump: false, slope: 0, reload: false, q: false, e: false, r: false, c: false });
+export interface Input { mx: number; my: number; aim: number; tx: number; ty: number; fire: boolean; melee: boolean; light: boolean; parry: boolean; dash: boolean; crouch: boolean; jump: boolean; slope: number; reload: boolean; q: boolean; e: boolean; r: boolean; c: boolean }
+export const idle = (): Input => ({ mx: 0, my: 0, aim: 0, tx: 0, ty: 0, fire: false, melee: false, light: false, parry: false, dash: false, crouch: false, jump: false, slope: 0, reload: false, q: false, e: false, r: false, c: false });
 
 export const W = 2800, H = 1800, DT = 1 / 60, R = 24, LIMIT = 80, MATCH = 480, TEAM_SIZE = 6;
 /** `top` is set only on blocks that hold the bridge up; the rest are `TOP` high and can be climbed. */
@@ -30,11 +30,12 @@ export const CLASSES: Record<Cls, ClassDef> = {
   stalker: { name: 'Stalker', role: 'Elf hunter who picks when to fight', hp: 190, speed: 305, resource: 'Energy',
     gun: { name: 'Moonwood rifle', dmg: 41, n: 1, cd: 0.7, range: 980, speed: 2100, spread: 0.012, mag: 8, reload: 1.7 },
     kit: { q: { name: 'Vanish', text: 'Go unseen for 4 seconds. Melee from hiding hits 60% harder.', cost: 40, cd: 16, cast: 0 }, e: { name: 'Venom shot', text: 'Poisons the target for 8 seconds.', cost: 30, cd: 7, cast: 0 }, r: { name: 'Snare trap', text: 'Place a hidden trap that roots.', cost: 30, cd: 12, cast: 0.4 }, c: { name: 'Starfall', text: 'Ultimate. Loose a fan of piercing bolts.', cost: 0, cd: 0, cast: 0.6 } } },
-  weaver: { name: 'Weaver', role: 'Goblin tinkerer who heals, slows and disables', hp: 190, speed: 285, resource: 'Mana',
+  weaver: { name: 'Weaver', role: 'Goblin mother of the camp who heals, slows and disables', hp: 190, speed: 285, resource: 'Mana',
     gun: { name: 'Spark rattler', dmg: 9.5, n: 1, cd: 0.115, range: 620, speed: 1350, spread: 0.055, mag: 32, reload: 1.8 },
     kit: { q: { name: 'Rime bolt', text: 'Heavy bolt that slows by half.', cost: 18, cd: 2.5, cast: 1.1 }, e: { name: 'Mend', text: 'Heal the ally nearest your cursor, or yourself.', cost: 26, cd: 3, cast: 1.4 }, r: { name: 'Hex', text: 'Disable an enemy for 3 seconds. Any damage breaks it.', cost: 24, cd: 15, cast: 1.2 }, c: { name: 'Tempest', text: 'Ultimate. Call a storm that burns and slows an area.', cost: 0, cd: 0, cast: 0.9 } } },
 };
-export const MELEE = { light: { wind: 0.17, rec: 0.3, dmg: 42, reach: 62, arc: 0.9, lunge: 105, speed: 900 }, heavy: { wind: 0.5, rec: 0.55, dmg: 95, reach: 70, arc: 0.75, lunge: 205, speed: 980 }, assist: 0.55, stop: 52, hold: 0.2 };
+export const MELEE = { light: { wind: 0.17, rec: 0.3, dmg: 42, reach: 62, arc: 0.9, lunge: 105, speed: 900 }, heavy: { wind: 0.5, rec: 0.55, dmg: 95, reach: 70, arc: 0.75, lunge: 205, speed: 980 }, assist: 0.55, stop: 52, hold: 0.2,
+  /** Quick strikes chain: one that lands cuts its recovery to `next`, up to `chain` in a row. A press up to `early` seconds too soon still counts. */ chain: 3, next: 0.09, early: 0.28, keep: 0.8 };
 /** The Warden's leg sweep: knocks down everyone within `r` whose feet are lower than `over`, so a jump clears it. */
 export const SWEEP = { r: 135, dmg: 24, stun: 1.3, over: 16, push: 170 };
 /** How far a melee swing lands right now, with every bonus counted. */
@@ -59,10 +60,11 @@ export const POWER = { time: 8, max: 3, dmg: 0.15, guard: 0.15, speed: 0.06, siz
 export const level = (u: Unit) => u.pow > 0 ? u.powWho.length : 0;
 export const bulk = (u: Unit) => 1 + POWER.size * level(u);
 /** How tall a fighter stands right now, which is what bullets have to meet. */
-export const tall = (u: Unit) => (u.slide > 0 ? 50 : u.low ? 68 : 100) * bulk(u);
+export const SIZE: Record<Cls, number> = { warden: 1, stalker: 1, weaver: 0.84 };
+export const tall = (u: Unit) => SIZE[u.cls] * (u.slide > 0 ? 50 : u.low ? 68 : 100) * bulk(u);
 /** The shield shrinks as its charge runs down, and covers less for teammates. */
 export const guard = (u: Unit) => u.ward > 0 ? 0.8 : 0.6 + 0.4 * u.stam;
-export const muzzle = (u: Unit) => u.z + (u.slide > 0 ? 32 : u.low ? 42 : 57) * bulk(u);
+export const muzzle = (u: Unit) => u.z + SIZE[u.cls] * (u.slide > 0 ? 32 : u.low ? 42 : 57) * bulk(u);
 /** Held parry, run like a Melee shield: it soaks up `hp` points of damage, one for one, and then breaks. Holding it also leaks slowly (`leak` seconds from full to empty). It recharges only while lowered (`refill` seconds from empty).
  *  Breaking means `stun` seconds helpless, taking `hurt` times the damage, and starting again from the `back` share of the charge. `stam` on a unit is the share left, 0 to 1.
  *  It is a full circle that turns bullets and covers teammates within `cover` of a swing's path. `weak` is the half-angle of the weak spot in the back, which only counts for melee aimed at the parrier. */
@@ -78,7 +80,7 @@ export interface Unit {
   hp: number; sh: number; res: number; ult: number; calm: number; alive: boolean; respawn: number; safe: number;
   cd: Record<'q' | 'e' | 'r' | 'dash' | 'parry', number>; gcd: number; lock: number;
   cast: { slot: Slot; t: number; dur: number; tx: number; ty: number } | null;
-  melee: { kind: 'light' | 'heavy'; phase: 'wind' | 'strike' | 'rec'; t: number; hit: number[]; tgt?: number; dir?: number; v?: number; len?: number } | null; hold: number;
+  melee: { kind: 'light' | 'heavy'; phase: 'wind' | 'strike' | 'rec'; t: number; hit: number[]; tgt?: number; dir?: number; v?: number; len?: number } | null; hold: number; /** Which quick strike of a chain this is (0 to 2), how long the chain stays open, and a press waiting its turn. */ jab: number; jabT: number; want: number;
   parry: number; pOn: boolean; pT: number; stam: number; flow: number; low: boolean; slide: number; stun: number; root: number; slow: number; hex: number; stealth: number; trip: number; ultT: number; rush: number; rushDir: number; dashT: number;
   venom: number; venomBy: number; drN: number; drT: number; ammo: number; reload: number; fireCd: number; k: number; d: number; prev: Input;
 }
@@ -134,7 +136,7 @@ export class Match {
   }
   spawn(u: Unit) {
     const c = CLASSES[u.cls], i = this.units.filter(o => o.team === u.team).indexOf(u), x0 = 300 - i % 3 * 85, y0 = H - 225 + (i / 3 | 0) * 95, x = u.team ? W - x0 : x0, y = u.team ? H - y0 : y0; // the map is turned half way round for team 1, so its line-up is too
-    Object.assign(u, { x, y, vx: 0, vy: 0, aim: Math.atan2(H / 2 - y, W / 2 - x), hp: c.hp, sh: SHIELD, res: u.cls === 'warden' ? 30 : 100, calm: 9, alive: true, respawn: 0, safe: 1.5, cd: { q: 0, e: 0, r: 0, dash: 0, parry: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, parry: 0, pOn: false, pT: 9, stam: 1, z: 0, vz: 0, air: false, jumps: 1, squat: 0, land: 0, fast: false, climb: null, ward: 0, wardHp: 0, skim: 0, wave: 0, after: 0, dashNext: false, kicked: -1, tilt: 0, broken: 0, pow: 0, powWho: [], flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, stealth: 0, trip: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, venom: 0, venomBy: -1, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
+    Object.assign(u, { x, y, vx: 0, vy: 0, aim: Math.atan2(H / 2 - y, W / 2 - x), hp: c.hp, sh: SHIELD, res: u.cls === 'warden' ? 30 : 100, calm: 9, alive: true, respawn: 0, safe: 1.5, cd: { q: 0, e: 0, r: 0, dash: 0, parry: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, jab: 0, jabT: 0, want: 0, parry: 0, pOn: false, pT: 9, stam: 1, z: 0, vz: 0, air: false, jumps: 1, squat: 0, land: 0, fast: false, climb: null, ward: 0, wardHp: 0, skim: 0, wave: 0, after: 0, dashNext: false, kicked: -1, tilt: 0, broken: 0, pow: 0, powWho: [], flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, stealth: 0, trip: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, venom: 0, venomBy: -1, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
     this.events.push({ type: 'spawn', id: u.id });
   }
 
@@ -176,9 +178,11 @@ export class Match {
     if (go && u.squat > 0) u.dashNext = u.dashNext || u.squat <= WAVE.early;
     else if (go && up >= WAVE.height) this.deny(u, 'Too high to dash');
     else if (go && !u.rush) { if (u.cd.dash > 0) this.deny(u, 'Dash not ready'); else if (u.root > 0) this.deny(u, 'Rooted'); else if (!u.melee) { const l = Math.hypot(i.mx, i.my), dx = l ? i.mx / l : Math.cos(u.aim), dy = l ? i.my / l : Math.sin(u.aim); const v = FLOW.dash + FLOW.dashFlow * u.flow; u.vx = dx * v; u.vy = dy * v; u.dashT = 0.2; u.flow = 1; u.cd.dash = FLOW.dashCd; u.cast = null; if (u.air) { u.fast = false; u.vz = -Math.max(300, up / 0.06); u.skim = 0.2; } } }
-    // Melee: tap for light, hold for heavy.
+    // Melee: tap for light, hold for heavy. The light key strikes at once, and again for as long as it is held.
+    u.jabT = Math.max(0, u.jabT - DT); u.want = Math.max(0, u.want - DT); if (edge('light') || (u.melee?.kind === 'light' && !i.melee && u.prev.melee)) u.want = MELEE.early;
     if (!u.melee && u.parry <= 0 && !u.rush) {
-      if (i.melee && (u.hold > 0 || edge('melee'))) { u.hold += DT; u.cast = null; if (u.hold >= MELEE.hold) this.swing(u, 'heavy'); }
+      if ((u.want > 0 || i.light) && !u.hold) { u.cast = null; this.swing(u, 'light'); }
+      else if (i.melee && (u.hold > 0 || edge('melee'))) { u.hold += DT; u.cast = null; if (u.hold >= MELEE.hold) this.swing(u, 'heavy'); }
       else if (u.hold > 0) this.swing(u, 'light');
     }
     const busy = !!u.melee || u.parry > 0 || u.rush > 0 || u.hold > 0;
@@ -290,12 +294,12 @@ export class Match {
     if (o.hp <= 0) { o.hp = 0; o.alive = false; o.climb = null; o.respawn = 4.5; o.d++; s.k++; s.ult = Math.min(100, s.ult + 10); const held = this.zones.filter(z => z.owner === s.team).length; this.score[s.team] += held >= 2 ? 2 : 1; this.events.push({ type: 'kill', id: o.id, by }); }
   }
 
-  private swing(u: Unit, kind: 'light' | 'heavy') { u.hold = 0; u.melee = { kind, phase: 'wind', t: 0, hit: [] }; u.melee.tgt = this.foeAhead(u, 90); u.reload = 0; this.events.push({ type: 'swing', id: u.id, heavy: kind === 'heavy' }); }
+  private swing(u: Unit, kind: 'light' | 'heavy') { u.hold = u.want = 0; u.jab = kind === 'light' && u.jabT > 0 && u.jab < MELEE.chain - 1 ? u.jab + 1 : 0; u.jabT = 0; u.melee = { kind, phase: 'wind', t: 0, hit: [] }; u.melee.tgt = this.foeAhead(u, 90); u.reload = 0; this.events.push({ type: 'swing', id: u.id, heavy: kind === 'heavy' }); }
   private stepMelee(u: Unit) {
     const m = u.melee!, d = MELEE[m.kind]; m.t += DT;
     if (m.phase === 'wind' && m.t >= d.wind) this.lunge(u);
     else if (m.phase === 'strike') this.strike(u);
-    else if (m.phase === 'rec' && m.t >= d.rec) u.melee = null;
+    else if (m.phase === 'rec' && m.t >= (m.kind === 'light' && m.hit.length && u.jab < MELEE.chain - 1 ? MELEE.next : d.rec)) { if (m.kind === 'light' && m.hit.length) u.jabT = MELEE.keep; u.melee = null; }
   }
   /** The enemy a swing is meant for. `extra` allows for ground covered during the wind-up. */
   private foeAhead(u: Unit, extra: number, only?: number): number | undefined {

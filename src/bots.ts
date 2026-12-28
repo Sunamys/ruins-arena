@@ -29,7 +29,7 @@ function follow(u: Unit, f: Int16Array): [number, number] {
 
 /** Plays with the same inputs a person has: it aims with error, reacts late and misses parries. */
 export class Brain {
-  private zone = -1; private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private chase: Int16Array | null = null; private out = idle(); private parryRoll = false; private guard = 0; private coverRoll = false; private bait = false; private hop = 0; private wavy = 0; private spring = false; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
+  private zone = -1; private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private combo = false; private chase: Int16Array | null = null; private out = idle(); private parryRoll = false; private guard = 0; private coverRoll = false; private bait = false; private hop = 0; private wavy = 0; private spring = false; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
   constructor(skill = 0.5) { this.skill = skill; }
   decide(m: Match, u: Unit): Input {
     const i = this.out = { ...idle(), aim: u.aim, crouch: !this.cover && this.side > 0 && (u.slide > 0 || u.cd.dash > FLOW.dashCd - 0.35) }; if (!u.alive) { this.zone = -1; this.cover = null; return i; } const dt = 1 / 60; if (this.hop > 0) { this.hop -= dt; i.jump = true; } if (this.wavy > 0) { this.wavy--; if (this.wavy === 5) i.jump = true; if (this.wavy === 1) i.dash = true; }
@@ -63,8 +63,9 @@ export class Brain {
     if (this.guard > 0) { this.guard -= dt; i.parry = u.stam > 0.25; i.aim = to; return i; }
     const guarded = foe.parry > 0;
     this.wait -= dt;
+    if (this.combo && u.melee?.kind === 'light' && u.melee.phase === 'rec' && u.melee.hit.length && u.jab < MELEE.chain - 1) { i.light = true; return i; }
     if (this.melee > 0) { this.melee -= dt; i.melee = true; return i; }
-    if (d < meleeReach(u, 'light') + meleeLunge(u, 'light') * 0.7 && !apart && !u.melee && u.parry <= 0 && this.wait <= (fooled ? 0.35 : 0) && (!guarded || fooled || weakSide(foe, u))) { this.wait = 0.5 + m.rnd() * 0.9; this.melee = m.rnd() < (foe.stun > 0 || foe.root > 0 ? 0.9 : 0.35) ? MELEE.hold + 0.08 : 0.05; i.melee = true; return i; }
+    if (d < meleeReach(u, 'light') + meleeLunge(u, 'light') * 0.7 && !apart && !u.melee && u.parry <= 0 && this.wait <= (fooled ? 0.35 : 0) && (!guarded || fooled || weakSide(foe, u))) { this.wait = 0.5 + m.rnd() * 0.9; this.melee = m.rnd() < (foe.stun > 0 || foe.root > 0 ? 0.9 : 0.35) ? MELEE.hold + 0.08 : 0.05; this.combo = m.rnd() < 0.15 + this.skill * 0.5; i.melee = true; return i; }
     // A Warden dropping low is about to sweep: jump it.
     if (!u.air && this.hop <= 0 && m.rnd() < 0.09 * this.skill && foes.some(o => o.cls === 'warden' && o.cast?.slot === 'e' && o.cast.t > 0.1 && D(o) < SWEEP.r + 50)) this.hop = 0.12;
     // Now and then a hop to spoil someone's aim.

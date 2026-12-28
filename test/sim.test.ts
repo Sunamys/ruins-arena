@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BRIDGE, CLASSES, DECK, RAMPS, UNDER, Match, floorAt, ray, rampAt, WALLS, W, H, ZONES, idle, type Cls, type Input, MANTLE, MELEE, PARRY, SHIELD, SWEEP, TOP, bulk, level, sees } from '../src/sim.ts';
+import { BRIDGE, CLASSES, DECK, RAMPS, UNDER, Match, floorAt, ray, rampAt, WALLS, W, H, ZONES, idle, type Cls, type Input, MANTLE, MELEE, PARRY, SHIELD, SWEEP, TOP, bulk, level, sees, tall, muzzle } from '../src/sim.ts';
 import { Brain, flow } from '../src/bots.ts';
 const mk = (a: Cls, b: Cls, gap = 80) => { const m = new Match(3), p = m.add(0, a, 'a', false), q = m.add(1, b, 'b', false); Object.assign(p, { x: 700 - gap / 2, y: 350, aim: 0, safe: 0 }); Object.assign(q, { x: 700 + gap / 2, y: 350, aim: Math.PI, safe: 0 }); return { m, p, q }; };
 const run = (m: Match, s: number, a: Partial<Input> = {}, b: Partial<Input> = {}) => { for (let i = 0; i < Math.round(s * 60); i++) m.step([{ ...idle(), ...a }, { ...idle(), aim: Math.PI, ...b }]); };
@@ -75,3 +75,13 @@ test('the bridge edge can be climbed from the ground', () => { const { p, go } =
 test('only people on the bridge hold zone B', () => { for (const [z, prog] of [[0, 0], [DECK, 1]] as const) { const { m, go } = lone({ x: W / 2, y: H / 2, z }); go(120, {}); assert.equal(m.zones[1]!.prog !== 0, !!prog); } });
 test('a trap on the bridge ignores people underneath', () => { const { m, p, q, go } = lone({ x: 1250, y: 900, z: DECK, cls: 'stalker' }); go(1, { r: true }); go(60, {}); assert.equal(m.fields[0]?.z, DECK); p.x = 1700; Object.assign(q, { x: 1250, y: 900, z: 0 }); go(20, {}); assert.equal(q.root, 0); q.z = DECK; go(20, {}); assert.ok(q.root > 0); });
 
+test('light melee chains three quick strikes when they land, and never when they miss', () => {
+  for (const [far, want] of [[70, 3], [600, 1]] as const) {
+    const m = new Match(3), p = m.add(0, 'stalker', 'P', false), q = m.add(1, 'warden', 'Q', true); Object.assign(p, { x: 700, y: 350, aim: 0, safe: 0 }); Object.assign(q, { x: 700 + far, y: 350, safe: 0 }); let n = 0; const jabs: number[] = [];
+    for (let t = 0; t < 66; t++) { m.step([{ ...idle(), light: true }, idle()]); for (const e of m.events) if (e.type === 'swing') { n++; assert.equal(e.heavy, false); jabs.push(p.jab); } m.events = []; if (far > 100 && t > 28) break; }
+    assert.ok(n >= want, `${n} swings`); assert.deepEqual(jabs.slice(0, want), [0, 1, 2].slice(0, want));
+  }
+});
+test('the Weaver is shorter, so shots pass over her that would hit the others', () => {
+  const m = new Match(3), w = m.add(0, 'weaver', 'W', false), s = m.add(0, 'stalker', 'S', false); assert.ok(tall(w) < 90 && tall(s) === 100 && muzzle(w) < muzzle(s));
+});

@@ -17,7 +17,8 @@ Needs Node.js 22.18 or newer.
 | --- | --- |
 | WASD | Move |
 | Mouse | Look and shoot |
-| Right mouse or V | Tap for light melee, hold for heavy |
+| V | Light melee: quick, and each one that lands chains into the next, up to three |
+| Right mouse | Tap for light melee, hold for heavy |
 | F (hold) | Shield: soaks up 300 damage (the gold part of the health bar), recharges only while lowered, blocks for teammates, weak in the back. Blocking melee powers you up: per person blocked, you deal 15% more damage and take 15% less. If it breaks you are stunned and take more damage |
 | Shift | Dash, further when already running. Just as your feet leave the ground in a jump: wavedash, and crouch at the end of it to slide on |
 | Space | Jump: tap for a short hop, hold for a full hop, press again in the air. Against a wall: wall jump, or climb up if the top is within reach |
