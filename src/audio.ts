@@ -97,6 +97,8 @@ export const sfx = {
   /** An assist: the same strings, smaller. */
   assist() { drum(98, 0.35); pluck(392, 0.13, 0.35); pluck(587.3, 0.13, 0.6, 0.07); },
   dead() { tone(300, 90, 0.6, 0.4, 'triangle'); },
+  /** A full charge biting into a block: a deep iron bar under the clang. */
+  crush(v: number) { forge(98, 0.4 * v, 0.9, 41.2, 1, 0.5, 0.02); },
   block(v: number) { clang(v); }, cast(v: number) { tone(330, 700, 0.22, 0.25 * v, 'triangle'); }, big(v: number) { tone(80, 30, 0.6, 1 * v); rush(900, 0.5, 0.7 * v); },
   zone(us: boolean) { (us ? [392, 523, 659] : [392, 330, 262]).forEach((f, i) => tone(f, f, 0.18, 0.25, 'triangle', i * 0.1)); }, deny() { tone(190, 150, 0.09, 0.2, 'square'); }, broke() { tone(620, 160, 0.2, 0.3, 'sawtooth'); },
   sweep(v: number) { rush(1100, 0.42, 0.7 * v, 0.12); tone(120, 45, 0.3, 0.5 * v); },

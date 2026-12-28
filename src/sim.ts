@@ -52,8 +52,8 @@ export const CLASSES: Record<Cls, ClassDef> = {
 };
 export const MELEE = { light: { wind: 0.17, rec: 0.3, dmg: 42, reach: 62, arc: 0.9, lunge: 105, speed: 900 }, heavy: { wind: 0.5, rec: 0.55, dmg: 95, reach: 70, arc: 0.75, lunge: 205, speed: 980 }, assist: 0.55, stop: 52, hold: 0.2,
   /** Quick strikes chain: one that lands cuts its recovery to `next`, up to `chain` in a row. A press up to `early` seconds too soon still counts. */ chain: 3, next: 0.09, early: 0.28, keep: 0.8 };
-/** Holding a heavy past its wind-up charges it like a smash attack, for up to `time` seconds more. A full charge adds this much to its lunge, speed, recovery, damage and push. `walk` is how fast people can shuffle while charging. */
-export const SMASH = { time: 1, lunge: 215, speed: 320, rec: 0.55, dmg: 38, push: 330, walk: 0.15 };
+/** Holding a heavy past its wind-up charges it like a smash attack, for up to `time` seconds more. A full charge adds this much to its lunge, speed, recovery, damage and push. `walk` is how fast people can shuffle while charging. A full charge also takes this much more (`crush`, as a share of its damage) out of a block's charge, unless the block is perfect, and slams anyone it hits in the air to the ground, down for `down` seconds. It can pick out people in the air up to `high` above or below, and follows them a little: `track` radians a second sideways and `rise` units a second up or down. */
+export const SMASH = { time: 1, lunge: 215, speed: 320, rec: 0.55, dmg: 38, push: 330, walk: 0.15, crush: 1, down: 1.3, high: 110, track: 1.2, rise: 230 };
 /** How long a swing leaves its owner open, hit or miss. */
 export const recovery = (m: { kind: 'light' | 'heavy'; power?: number }) => MELEE[m.kind].rec + SMASH.rec * (m.power ?? 0);
 /** The Orc's leg sweep: knocks down everyone within `r` whose feet are lower than `over`, so a jump clears it. */
@@ -127,7 +127,7 @@ export interface Unit {
 export interface Shot { x: number; y: number; z: number; sl: number; vx: number; vy: number; left: number; dmg: number; team: 0 | 1; by: number; kind: 'gun' | 'rime' | 'venom' | 'star'; hit: number[] }
 export interface Field { kind: 'trap' | 'tempest'; x: number; y: number; z: number; r: number; t: number; team: 0 | 1; by: number; arm: number }
 export interface Zone { owner: -1 | 0 | 1; prog: number } // prog runs from -1 (team 0) to 1 (team 1)
-export type Ev = { type: 'shot'; id: number; x: number; y: number; aim: number } | { type: 'dmg'; id: number; by: number; n: number; x: number; y: number; melee: boolean; gun: boolean; head: boolean } | { type: 'heal'; id: number; n: number } | { type: 'absorb'; id: number; n: number } | { type: 'kill'; id: number; by: number; head: boolean; /** Teammates who helped. */ with: number[] } | { type: 'swing'; id: number; heavy: boolean } | { type: 'smash'; id: number; power: number } | { type: 'blocked'; id: number; by: number; saved: number; x: number; y: number } | { type: 'deflect'; id: number; x: number; y: number } | { type: 'broken'; id: number } | { type: 'perfect'; id: number } | { type: 'power'; id: number; level: number } | { type: 'jump'; id: number; again: boolean } | { type: 'airdash'; id: number } | { type: 'land'; id: number; v: number } | { type: 'wave'; id: number } | { type: 'mantle'; id: number } | { type: 'wardbroke'; id: number } | { type: 'kick'; id: number; nx: number; ny: number } | { type: 'ride'; id: number; nx: number; ny: number } | { type: 'slide'; id: number } | { type: 'cc'; id: number; kind: string } | { type: 'interrupt'; id: number } | { type: 'cast'; id: number; slot: Slot } | { type: 'sweep'; id: number } | { type: 'slam'; x: number; y: number; z: number; r: number } | { type: 'zone'; i: number; team: 0 | 1 } | { type: 'deny'; id: number; why: string } | { type: 'spawn'; id: number } | { type: 'over' };
+export type Ev = { type: 'shot'; id: number; x: number; y: number; aim: number } | { type: 'dmg'; id: number; by: number; n: number; x: number; y: number; melee: boolean; gun: boolean; head: boolean } | { type: 'heal'; id: number; n: number } | { type: 'absorb'; id: number; n: number } | { type: 'kill'; id: number; by: number; head: boolean; /** Teammates who helped. */ with: number[] } | { type: 'swing'; id: number; heavy: boolean } | { type: 'smash'; id: number; power: number } | { type: 'blocked'; id: number; by: number; /** A full charge that wore the shield down. */ crush: boolean; saved: number; x: number; y: number } | { type: 'deflect'; id: number; x: number; y: number } | { type: 'broken'; id: number } | { type: 'perfect'; id: number } | { type: 'power'; id: number; level: number } | { type: 'jump'; id: number; again: boolean } | { type: 'airdash'; id: number } | { type: 'land'; id: number; v: number } | { type: 'wave'; id: number } | { type: 'mantle'; id: number } | { type: 'wardbroke'; id: number } | { type: 'kick'; id: number; nx: number; ny: number } | { type: 'ride'; id: number; nx: number; ny: number } | { type: 'slide'; id: number } | { type: 'cc'; id: number; kind: string } | { type: 'interrupt'; id: number } | { type: 'cast'; id: number; slot: Slot } | { type: 'sweep'; id: number } | { type: 'slam'; x: number; y: number; z: number; r: number } | { type: 'zone'; i: number; team: 0 | 1 } | { type: 'deny'; id: number; why: string } | { type: 'spawn'; id: number } | { type: 'over' };
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 export const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -250,8 +250,8 @@ export class Match {
   }
   /** What the held shield soaks up comes back as health. */
   private mend(u: Unit, n: number) { const h = Math.max(0, Math.min(n, CLASSES[u.cls].hp - u.hp)); u.hp += h; if (h >= 0.5) this.events.push({ type: 'absorb', id: u.id, n: Math.round(h) }); }
-  /** The shield takes this much damage in place of whoever is behind it. Returns false if that was the end of it. */
-  private soak(u: Unit, n: number) { if (u.ward <= 0) { if (u.pOn && u.pT <= PERFECT.window && u.perf <= 0) { u.perf = PERFECT.time; this.events.push({ type: 'perfect', id: u.id }); } this.mend(u, Math.min(n, u.stam * room(u)) * BLOCK.heal); if (u.perf > 0) return true; u.stam -= n / room(u); return u.stam > 0; } if (u.climb && u.climb.t <= PERFECT.window && u.perf <= 0) { u.perf = PERFECT.time; this.events.push({ type: 'perfect', id: u.id }); } this.mend(u, Math.min(n, u.wardHp) * BLOCK.heal); if (u.perf > 0) return true; u.wardHp -= n; if (u.wardHp > 0) return true; u.ward = u.block = 0; this.events.push({ type: 'wardbroke', id: u.id }); return false; }
+  /** The shield takes this much damage in place of whoever is behind it. `extra` only wears the shield down: it heals nobody, and a perfect block ignores it. Returns false if that was the end of it. */
+  private soak(u: Unit, n: number, extra = 0) { if (u.ward <= 0) { if (u.pOn && u.pT <= PERFECT.window && u.perf <= 0) { u.perf = PERFECT.time; this.events.push({ type: 'perfect', id: u.id }); } this.mend(u, Math.min(n, u.stam * room(u)) * BLOCK.heal); if (u.perf > 0) return true; u.stam -= (n + extra) / room(u); return u.stam > 0; } if (u.climb && u.climb.t <= PERFECT.window && u.perf <= 0) { u.perf = PERFECT.time; this.events.push({ type: 'perfect', id: u.id }); } this.mend(u, Math.min(n, u.wardHp) * BLOCK.heal); if (u.perf > 0) return true; u.wardHp -= n + extra; if (u.wardHp > 0) return true; u.ward = u.block = 0; this.events.push({ type: 'wardbroke', id: u.id }); return false; }
   private lower(u: Unit) { u.pOn = false; u.block = 0; u.pT = 0; u.rest = PERFECT.rest; u.cd.block = BLOCK.again; }
   /** The shield is gone: thrown up, helpless, and easier to hurt until it wears off. */
   private shatter(u: Unit) { this.lower(u); u.ultT = 0; u.stam = BLOCK.back; u.stun = u.broken = BLOCK.stun; u.cast = null; u.melee = null; u.hold = 0; u.slide = 0; u.vx *= 0.2; u.vy *= 0.2; u.vz = BLOCK.pop; u.air = true; u.fast = false; this.events.push({ type: 'broken', id: u.id }); }
@@ -376,20 +376,20 @@ export class Match {
   private stepMelee(u: Unit, i: Input) {
     const m = u.melee!, d = MELEE[m.kind]; m.t += DT;
     if (m.phase === 'wind' && m.t >= d.wind) { if (m.kind === 'heavy' && i.melee && (m.power ?? 0) < 1) { m.t = d.wind; m.power = Math.min(1, (m.power ?? 0) + DT / SMASH.time); } else this.lunge(u); }
-    else if (m.phase === 'strike') this.strike(u);
+    else if (m.phase === 'strike') { if (m.power === 1) this.track(u); this.strike(u); }
     else if (m.phase === 'rec' && m.t >= (m.kind === 'light' && m.hit.length && u.jab < MELEE.chain - 1 ? MELEE.next : recovery(m))) { if (m.kind === 'light' && m.hit.length) u.jabT = MELEE.keep; u.melee = null; }
   }
   /** The enemy a swing is meant for. `extra` allows for ground covered during the wind-up. */
   private foeAhead(u: Unit, extra: number, only?: number): number | undefined {
     const m = u.melee!, far = (u.root > 0 ? 0 : meleeLunge(u, m.kind)) + meleeReach(u, m.kind) + R * 0.5 + extra; let best = Infinity, id: number | undefined;
-    for (const o of this.units) { if (o.team === u.team || !o.alive || o.stealth > 0 || (only !== undefined && o.id !== only)) continue; const q = dist(o, u), off = Math.abs(turn(u.aim, Math.atan2(o.y - u.y, o.x - u.x))); if (q > far || (off > MELEE.assist * Math.min(1, 290 / q) && q > 60) || off > 1.2 || !level2(u, o) || !sees(u, o)) continue; const score = q + off * 120; if (score < best) { best = score; id = o.id; } } return id;
+    for (const o of this.units) { if (o.team === u.team || !o.alive || o.stealth > 0 || (only !== undefined && o.id !== only)) continue; const q = dist(o, u), off = Math.abs(turn(u.aim, Math.atan2(o.y - u.y, o.x - u.x))); if (q > far || (off > MELEE.assist * Math.min(1, 290 / q) && q > 60) || off > 1.2 || !(level2(u, o) || (m.power === 1 && o.air && Math.abs(o.z - u.z) < SMASH.high)) || !sees(u, o)) continue; const score = q + off * 120; if (score < best) { best = score; id = o.id; } } return id;
   }
   /** Commit to a direction: step toward the target, just far enough to connect. The step does not track, so it can be dodged.
    *  The target is chosen when the wind-up starts, so someone who jumps in front is an interceptor and not the new target. */
   private lunge(u: Unit) {
     const m = u.melee!, d = MELEE[m.kind], max = u.root > 0 ? 0 : meleeLunge(u, m.kind); m.phase = 'strike'; m.t = 0; m.dir = u.aim; m.tgt = (m.tgt === undefined ? undefined : this.foeAhead(u, 0, m.tgt)) ?? this.foeAhead(u, 0);
     const o = m.tgt === undefined ? null : this.units[m.tgt]!; if (o) m.dir = Math.atan2(o.y - u.y, o.x - u.x);
-    const p = m.power ?? 0, v = d.speed + SMASH.speed * p, go = o ? Math.max(0, Math.min(max, dist(o, u) - MELEE.stop)) : max * (0.5 + 0.5 * p); m.v = go > 0 ? v : 0; m.len = Math.max(0.08, go / v); if (p > 0.1) this.events.push({ type: 'smash', id: u.id, power: p });
+    const p = m.power ?? 0, v = d.speed + SMASH.speed * p, go = o ? Math.max(0, Math.min(max, dist(o, u) - MELEE.stop)) : max * (0.5 + 0.5 * p); m.v = go > 0 ? v : 0; m.len = Math.max(p === 1 && o?.air ? 0.17 : 0.08, go / v); if (p > 0.1) this.events.push({ type: 'smash', id: u.id, power: p });
   }
   /** The teammate whose raised block this fighter is standing in, the nearest if there are several. */
   private sheltered(o: Unit): Unit | null {
@@ -408,14 +408,22 @@ export class Match {
     const tgt = m.tgt === undefined ? null : this.units[m.tgt]!, aimed = tgt?.alive && !m.hit.includes(tgt.id) && !near.includes(tgt) ? this.blocker(u, tgt) : null;
     const by = (aimed && aimed !== tgt && dist(aimed, u) <= reach ? aimed : null) ?? near.map(o => this.blocker(u, o)).find(p => p); if (by) { this.blocked(u, by); return; }
     for (const o of near) {
-      m.hit.push(o.id); const back = m.kind === 'heavy' ? 420 + SMASH.push * (m.power ?? 0) : 150, a = Math.atan2(o.y - u.y, o.x - u.x), hid = u.stealth > 0; o.vx += Math.cos(a) * back; o.vy += Math.sin(a) * back; this.hurt(o, u.id, (d.dmg + SMASH.dmg * (m.power ?? 0)) * (hid ? 1.6 : 1), true);
+      m.hit.push(o.id); const back = m.kind === 'heavy' ? 420 + SMASH.push * (m.power ?? 0) : 150, a = Math.atan2(o.y - u.y, o.x - u.x), hid = u.stealth > 0; o.vx += Math.cos(a) * back; o.vy += Math.sin(a) * back; this.hurt(o, u.id, (d.dmg + SMASH.dmg * (m.power ?? 0)) * (hid ? 1.6 : 1), true); if (m.power === 1 && o.air && o.alive && o.safe <= 0) this.slam(o);
     }
     if (tgt && dist(tgt, u) <= MELEE.stop) m.v = 0;
     if (m.t >= (m.len ?? 0.08)) { m.phase = 'rec'; m.t = 0; m.v = 0; u.vx *= 0.35; u.vy *= 0.35; u.stealth = 0; }
   }
+  /** A full charge bends a little toward a target in the air. Everyone else can still step out of its way. */
+  private track(u: Unit) {
+    const m = u.melee!, o = m.tgt === undefined ? null : this.units[m.tgt]!; if (!o?.alive || !o.air || o.stealth > 0 || u.root > 0 || m.hit.includes(o.id) || m.dir === undefined) return; const most = SMASH.track * DT, up = o.z - u.z;
+    if (dist(o, u) <= MELEE.stop + 12) { m.v = 0; u.vx *= 0.3; u.vy *= 0.3; } // rise from right below, not past them
+    m.dir += Math.max(-most, Math.min(most, turn(m.dir, Math.atan2(o.y - u.y, o.x - u.x)))); if (up > 12) { u.vz = Math.max(u.vz, SMASH.rise); u.air = true; u.fast = false; } else if (up < -12 && u.air) u.vz = Math.min(u.vz, -SMASH.rise);
+  }
+  /** Struck out of the air by a full charge: straight down, and knocked down. */
+  private slam(o: Unit) { const was = o.stun; o.vz = -JUMP.fast; o.fast = true; o.skim = o.airT = o.ride = 0; o.vx *= 0.4; o.vy *= 0.4; this.cc(o, 'stun', SMASH.down, 'Knocked down'); if (o.stun > was) o.trip = o.stun; }
   /** A swing that meets a shield bounces off. It costs the shield charge, and powers up whoever held it. */
   private blocked(u: Unit, o: Unit) {
-    const m = u.melee!, t = m.tgt, a = Math.atan2(u.y - o.y, u.x - o.x); const held = this.soak(o, (MELEE[m.kind].dmg + SMASH.dmg * (m.power ?? 0)) * (u.stealth > 0 ? 1.6 : 1) * (1 + POWER.dmg * level(u))); this.events.push({ type: 'blocked', id: u.id, by: o.id, saved: t === undefined || t === o.id ? -1 : t, x: (u.x + o.x) / 2, y: (u.y + o.y) / 2 });
+    const m = u.melee!, t = m.tgt, a = Math.atan2(u.y - o.y, u.x - o.x); const hit = (MELEE[m.kind].dmg + SMASH.dmg * (m.power ?? 0)) * (u.stealth > 0 ? 1.6 : 1) * (1 + POWER.dmg * level(u)), full = m.power === 1, held = this.soak(o, hit, full ? hit * SMASH.crush : 0); this.events.push({ type: 'blocked', id: u.id, by: o.id, crush: full && o.perf <= 0, saved: t === undefined || t === o.id ? -1 : t, x: (u.x + o.x) / 2, y: (u.y + o.y) / 2 });
     m.phase = 'rec'; m.t = 0; m.v = 0; u.stealth = 0; u.vx = Math.cos(a) * 300; u.vy = Math.sin(a) * 300; o.vx -= Math.cos(a) * 110; o.vy -= Math.sin(a) * 110; if (!held) return;
     o.ult = Math.min(100, o.ult + 5); if (!o.powWho.includes(u.id) && o.powWho.length < POWER.max) o.powWho.push(u.id); o.pow = POWER.time; this.events.push({ type: 'power', id: o.id, level: o.powWho.length });
   }

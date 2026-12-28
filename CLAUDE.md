@@ -9,7 +9,7 @@ A third-person 5v5 PvP arena game against bots or online with friends, for the b
 - Bullets on a raised block make a small ting of the block's steel (`ting`), well under the clang.
 - The Orc's ultimate is for protecting allies, not for damage: a wide block with double charge (`GREAT`), no damage bonus.
 - Weighty, intentional movement. Animation should be subtle and grounded, not cartoonish or exaggerated.
-- The heavy melee is a smash attack from Smash Bros. Melee (`SMASH`): the longer it is held, the further it carries and the longer the recovery.
+- The heavy melee is a smash attack from Smash Bros. Melee (`SMASH`): the longer it is held, the further it carries and the longer the recovery. A full charge costs a block double (`crush`), unless the block is perfect; the extra never heals the blocker. It also slams people in the air to the ground (`slam`), and follows them just a little (`track`); people on the ground are never tracked.
 - Dashes stay short and not too fast. The air dash is small: one per jump (`aired`), about 1.6 m, and it works even while the dash is on cooldown. The wavedash is separate, costs no cooldown, and only works right as the feet leave the ground, or along a wall (`wallWave`) just after a wall jump or while pressing into it in the air. A wall jump goes where the keys point; into the wall goes up it and climbs on by itself.
 - Using any ability restores a little health and a bit more block charge (`RESTORE` in `src/sim.ts`).
 - Everything works in the air: guns, melee, blocking and every ability. Keep it that way for anything new.
