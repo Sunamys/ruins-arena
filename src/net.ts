@@ -6,11 +6,11 @@ import { Brain } from './bots.ts';
 import { Demon, FIERCE } from './raid.ts';
 
 /** Raise this whenever messages or rules change, so an old page cannot join a new one. */
-export const PROTO = 40;
+export const PROTO = 41;
 /** Steps between snapshots (20 a second), and how many recent inputs each packet repeats in case earlier ones were lost. */
 export const EVERY = 3, REPEAT = 5;
 const CLS: Cls[] = ['orc', 'elf', 'human'], SLOT: Slot[] = ['q', 'e', 'r', 'c'], SHOT: Shot['kind'][] = ['gun', 'rime', 'venom', 'star', 'axe'], PHASE = ['wind', 'strike', 'rec'] as const;
-const KEYS = ['fire', 'melee', 'light', 'block', 'dash', 'crouch', 'jump', 'reload', 'q', 'e', 'r', 'c'] as const;
+const KEYS = ['fire', 'melee', 'light', 'block', 'dash', 'crouch', 'jump', 'reload', 'q', 'e', 'r', 'c', 'alt'] as const;
 
 // ---- Packing. Positions keep full precision; timers and the like are rounded into two bytes.
 class Out {
@@ -54,7 +54,7 @@ const FIELD: Field['kind'][] = ['fire', 'dawn', 'doom', 'slab'];
 export function pack(m: Match, tick: number, ack: number): ArrayBuffer {
   const o = new Out(); o.u32(tick); o.u32(ack); o.u32(m.seed); o.f64(m.time); o.u8((m.over ? 1 : 0) | (m.pulled ? 2 : 0) | (m.rage ? 4 : 0)); o.u16(m.score[0]); o.u16(m.score[1]); for (const z of m.zones) { o.i8(z.owner); o.f32(z.prog); }
   o.u8(m.units.length); for (const u of m.units) putUnit(o, u);
-  const shots = m.shots.slice(-150); o.u8(shots.length); for (const s of shots) { o.f32(s.x); o.f32(s.y); o.f32(s.z); o.f32(s.sl); o.fix(s.vx, 10); o.fix(s.vy, 10); o.fix(s.left, 10); o.fix(s.dmg, 50); o.u8(s.team | SHOT.indexOf(s.kind) << 1); o.u8(s.by); o.ids(s.hit); }
+  const shots = m.shots.slice(-150); o.u8(shots.length); for (const s of shots) { o.f32(s.x); o.f32(s.y); o.f32(s.z); o.f32(s.sl); o.fix(s.vx, 10); o.fix(s.vy, 10); o.fix(s.left, 10); o.fix(s.dmg, 50); o.u8(s.team | SHOT.indexOf(s.kind) << 1 | (s.alt ? 128 : 0)); o.u8(s.by); o.ids(s.hit); }
   const fields = m.fields.slice(-100); o.u8(fields.length); for (const f of fields) { o.u8(f.team | FIELD.indexOf(f.kind) << 1); o.u8(f.by); o.f32(f.x); o.f32(f.y); o.f32(f.z); o.fix(f.r, 10); o.fix(f.t, 1000); o.fix(f.arm, 1000); o.fix(f.a ?? 0, 1000); o.u16(f.hit ?? 0); }
   return o.done();
 }
@@ -63,7 +63,7 @@ export const stamp = (b: ArrayBuffer) => { const v = new DataView(b); return { t
 export function unpack(b: ArrayBuffer, m: Match) {
   const d = new In(b); d.u32(); d.u32(); m.seed = d.u32(); m.time = d.f64(); { const q = d.u8(); m.over = !!(q & 1); m.pulled = !!(q & 2); m.rage = !!(q & 4); } m.score = [d.u16(), d.u16()]; for (const z of m.zones) { z.owner = d.i8() as -1 | 0 | 1; z.prog = d.f32(); }
   const n = d.u8(); if (n !== m.units.length) throw Error('Different line-up'); for (const u of m.units) getUnit(d, u);
-  m.shots = Array.from({ length: d.u8() }, () => { const s = { x: d.f32(), y: d.f32(), z: d.f32(), sl: d.f32(), vx: d.fix(10), vy: d.fix(10), left: d.fix(10), dmg: d.fix(50) }, q = d.u8(); return { ...s, team: (q & 1) as 0 | 1, kind: SHOT[q >> 1]!, by: d.u8(), hit: d.ids() }; });
+  m.shots = Array.from({ length: d.u8() }, () => { const s = { x: d.f32(), y: d.f32(), z: d.f32(), sl: d.f32(), vx: d.fix(10), vy: d.fix(10), left: d.fix(10), dmg: d.fix(50) }, q = d.u8(); return { ...s, team: (q & 1) as 0 | 1, kind: SHOT[q >> 1 & 63]!, by: d.u8(), hit: d.ids(), ...(q & 128 ? { alt: true } : {}) }; });
   m.fields = Array.from({ length: d.u8() }, (): Field => { const q = d.u8(); return { team: (q & 1) as 0 | 1, kind: FIELD[q >> 1] ?? 'fire', by: d.u8(), x: d.f32(), y: d.f32(), z: d.f32(), r: d.fix(10), t: d.fix(1000), arm: d.fix(1000), a: d.fix(1000), hit: d.u16() }; });
 }
 /** The newest inputs, oldest first. `seq` numbers the last one. */

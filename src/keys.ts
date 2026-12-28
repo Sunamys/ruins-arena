@@ -2,7 +2,7 @@
 export const ACTIONS = {
   up: ['Move forward', 'KeyW', 'ArrowUp'], down: ['Move back', 'KeyS', 'ArrowDown'], left: ['Move left', 'KeyA', 'ArrowLeft'], right: ['Move right', 'KeyD', 'ArrowRight'],
   jump: ['Jump', 'Space', ''], dash: ['Dash', 'ShiftLeft', ''], crouch: ['Crouch', 'ControlLeft', 'KeyZ'], scores: ['Scores', 'Tab', ''], info: ['Read abilities', 'F1', ''],
-  fire: ['Shoot', 'M0', ''], melee: ['Melee', 'KeyQ', 'M2'], block: ['Block', 'KeyF', ''], reload: ['Reload', 'KeyR', ''],
+  fire: ['Shoot', 'M0', ''], alt: ['Other fire', 'M2', ''], melee: ['Melee', 'KeyQ', ''], block: ['Block', 'KeyF', ''], reload: ['Reload', 'KeyR', ''],
   q: ['Ability 1', 'Digit1', ''], e: ['Ability 2', 'Digit2', ''], r: ['Ability 3', 'Digit3', ''], c: ['Ultimate', 'Digit4', ''],
 } as const;
 export type Action = keyof typeof ACTIONS; type Pair = [string, string];
@@ -15,7 +15,7 @@ export const same = (code: string) => code.replace(/^(Shift|Control|Alt)Right$/,
 /** Escape always opens the menu, and the Windows or Command key belongs to the computer. */
 export const allowed = (code: string) => code !== '' && code !== 'Escape' && !/^(Meta|OS)/.test(code) && isCode(code);
 export function load() {
-  bound = fresh(); try { const s = JSON.parse(localStorage.getItem(SPOT) ?? 'null') as Record<string, unknown> | null; if (s) for (const a of NAMES_OF) { const p = s[a] ?? (a === 'block' ? s.parry : undefined); /* its name in older saves */ if (Array.isArray(p) && p.length === 2 && p.every(isCode)) bound[a] = [p[0] as string, p[1] as string]; } } catch { /* storage blocked or damaged: the usual keys */ }
+  bound = fresh(); try { const s = JSON.parse(localStorage.getItem(SPOT) ?? 'null') as Record<string, unknown> | null; if (s) for (const a of NAMES_OF) { const p = s[a] ?? (a === 'block' ? s.parry : undefined); /* its name in older saves */ if (Array.isArray(p) && p.length === 2 && p.every(isCode)) bound[a] = [p[0] as string, p[1] as string]; } if (s && !s.alt) for (const a of NAMES_OF) if (a !== 'alt') bound[a] = bound[a].map(c => c === 'M2' ? '' : c) as Pair; /* saved before right mouse was the other fire */ } catch { /* storage blocked or damaged: the usual keys */ }
 }
 const save = () => { try { localStorage.setItem(SPOT, JSON.stringify(bound)); } catch { /* storage blocked: they last until the page closes */ } };
 export function reset() { bound = fresh(); try { localStorage.removeItem(SPOT); } catch { /* nothing saved */ } }

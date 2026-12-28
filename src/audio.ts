@@ -85,8 +85,10 @@ export const sfx = {
     if (t - ended > 1.3) run = 0; ended = t; const top = SCALE.length, n = run < top ? run : top - 3 + [1, 0, 2, 1, 2, 0][(run - top) % 6]!; run++; slot = Math.max(t, slot + 0.032); if (slot - t > 0.25) { slot -= 0.032; return; } tink(SCALE[n]!, 0.3 + 0.16 * w, w, slot, gun);
   },
   /** The Orc's gun is a heap of struck iron. The other two throw something light: mostly the snap that sends it and the air it cuts, with a touch of their own metal in the hits' key. */
-  shot(c: string, v: number) {
+  shot(c: string, v: number, alt = false) {
     if (!ctx || v < 0.02) return; const t = ctx.currentTime;
+    // The other fire. Orc: one great anvil blow. Elf: three strings let go almost together. Human: a long ray with a bell chord in it.
+    if (alt) { if (c === 'orc') { forge(98, 0.72 * v, 1.2, 49, 0.9, 0.7); forge(293.7, 0.24 * v, 0.6, 0, 0.4, 0.4, 0.02); tone(98, 41, 0.42, 0.5 * v, 'sine', 0.006); tink(587.3, 0.4 * v, 0.9, t + 0.02, c); } else if (c === 'elf') for (const [i, f] of [784, 880, 1174.7].entries()) { zip(5600 + i * 500, 1200, 0.22, 0.75 * v, 3); tone(f, f / 2, 0.05, 0.2 * v, 'triangle', i * 0.022); tink(f, 0.1 * v, 0.25, t + 0.006 + i * 0.022, c); } else { zip(3400, 7200, 0.3, 0.9 * v, 2.4); for (const [i, f] of [523.3, 784, 1318.5].entries()) tink(f, 0.2 * v, 0.6, t + i * 0.018, c); tone(523.3, 1046.5, 0.18, 0.2 * v, 'triangle'); } return; }
     // Orc: a great iron bell with a slab dropped under it. Elf: a taut string and a long whistle through the air. Human: quick little flicks that still play a tune.
     if (c === 'orc') { forge(130.8, 0.66 * v, 1, 49, 0.8, 0.7); forge(196, 0.26 * v, 0.5, 0, 0.4, 0.4, 0.018); tone(110, 49, 0.36, 0.55 * v, 'sine', 0.006); rush(900, 0.15, 0.3 * v, 0.008); tink(784, 0.34 * v, 0.7, t + 0.012, c); tink(523.3, 0.36 * v, 0.6, t + 0.045, c); }
     else if (c === 'elf') { zip(6200, 1300, 0.26, 1.5 * v, 3); zip(2600, 900, 0.05, 1 * v, 1.2); tone(784, 392, 0.055, 0.42 * v, 'triangle'); tone(196, 130.8, 0.07, 0.26 * v); tink(1174.7, 0.13 * v, 0.25, t + 0.006, c); }

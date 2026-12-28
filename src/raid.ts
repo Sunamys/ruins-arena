@@ -28,7 +28,7 @@ export class Demon {
       if (u.foe === 'warlock' && ready('r') && lit && this.casts <= 0) { i.r = true; this.casts = 5 + m.rnd() * 4; return i; }
       if (close) { const q = Math.atan2(u.y - close.y, u.x - close.x) + this.side * 0.6; go(Math.cos(q) * 0.8 + (1300 - u.x) / 900, Math.sin(q) * 0.8 + (1200 - u.y) / 900); if (D(close) < 95 && this.wait <= 0 && !u.melee) { this.wait = 1.3 + m.rnd(); i.light = true; i.aim = Math.atan2(close.y - u.y, close.x - u.x); return i; } }
       else if (!lit || d > 640) chase(); else go(-ay * this.side, ax * this.side);
-      const v = def(u).gun.speed, lead = d / v * 0.8; i.aim = lit ? Math.atan2(foe.y + foe.vy * lead - u.y, foe.x + foe.vx * lead - u.x) : i.aim; i.slope = (foe.z + 50 - muzzle(u)) / Math.max(12, d); if (lit && this.seen > 0.4 && d < def(u).gun.range * 0.9) i.fire = true; return i;
+      const v = def(u).gun.speed, lead = d / v * 0.8; i.aim = lit ? Math.atan2(foe.y + foe.vy * lead - u.y, foe.x + foe.vx * lead - u.x) : i.aim; i.slope = (foe.z + 35 - muzzle(u)) / Math.max(12, d); if (lit && this.seen > 0.4 && d < def(u).gun.range * 0.9) i.fire = true; return i;
     }
     // The ones who fight hand to hand.
     if (u.cast) { return i; } const near = party.filter(o => D(o) < (u.foe === 'boss' ? RAID.quake.r : SWEEP.r) - 20 && Math.abs(o.z - u.z) < 60).length;
