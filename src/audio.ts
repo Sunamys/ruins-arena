@@ -79,6 +79,10 @@ export const sfx = {
   swing(h: boolean, c: string, n: number, v: number) { const f = PITCH[c]!; if (h) { rush(700, 0.5, 0.26 * v, 0.4); draw(261.6 * f, 0.3 * v, 0.46); } else { rush(1900 + n * 400, 0.17, 0.26 * v, 0.1); draw([523.3, 659.3, 784][n]! * f, 0.13 * v, 0.14); } },
   /** A heavy has started: three quick bars rising G, D, G over a short strike of the block's steel. This is the cue to raise a shield, so nothing else rises this way. */
   cue(v: number) { if (!ctx) return; const t = ctx.currentTime; forge(392, 0.5 * v, 0.4, 0, 0.8, 0.35); [784, 1174.7, 1568].forEach((f, i) => tink(f, (0.42 + i * 0.06) * v, 0.5, t + i * 0.065, 'elf')); },
+  /** A heavy being charged: one low bar struck again and again, a little harder each time. */
+  charge(n: number, c: string, v: number) { if (!ctx) return; tink(261.6 * PITCH[c]!, (0.16 + n * 0.05) * v, 0.35 + n * 0.1, ctx.currentTime, c); },
+  /** A charged heavy let go: a long sweep of air with iron under it, bigger with the charge. */
+  smash(p: number, c: string, v: number) { rush(820, 0.24 + 0.2 * p, (0.24 + 0.2 * p) * v, 0.02); forge(196 * PITCH[c]!, (0.2 + 0.3 * p) * v, 0.4 + 0.3 * p, 49, 0.8, 0.35); },
   /** A blow landing. Light: a short bright strike that climbs C, E, G along the chain. Heavy: deep steel with a chord struck over it. */
   strike(h: boolean, c: string, n: number, v: number) {
     if (!ctx) return; const t = ctx.currentTime, f = PITCH[c]!; if (t - struck < 0.03) return; struck = t;

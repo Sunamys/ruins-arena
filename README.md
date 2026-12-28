@@ -25,10 +25,10 @@ The web version is built from `main` by `.github/workflows/pages.yml`. It needs 
 | --- | --- |
 | WASD | Move |
 | Mouse | Look and shoot. Hits to the head do 1.5 times the damage, and the crosshair turns gold on a head |
-| Q or right mouse | Melee: tap for light, which chains up to three when it lands, or hold for heavy. A rising three-note chime means a heavy is coming |
+| Q or right mouse | Melee: tap for light, which chains up to three when it lands, or hold for heavy. Keep holding, up to a second more, to charge it like a smash attack: it goes further (more than twice as far at full charge) and hits harder, and takes longer to recover from. A rising three-note chime means a heavy is coming |
 | F (hold) | Block, on the ground or in the air: soaks up 300 damage (the gold part of the health bar) and heals you for what it soaks. It stops melee completely but only 75% of bullet damage. It recharges only while lowered, takes all the damage for a teammate standing inside it, and is weak in the back. Blocking melee powers you up: per person blocked, you deal 15% more damage and take 15% less. If it breaks you are stunned and take more damage |
 | Shift | Dash, further when already running. Just as your feet leave the ground in a jump: wavedash, which costs no cooldown, and crouch at the end of it to slide on. Just after a wall jump, or pressing into a wall in the air: the same along the wall. Higher in the air: a small air dash, once per jump, even while the dash is on cooldown |
-| F, just as a hit lands | Perfect block: costs no charge, and the block stays up for 0.8 seconds even if you let go, leaving your hands free |
+| F, just as a hit lands | Perfect block: costs no charge, and the block stays up for 0.8 seconds even if you let go, leaving your hands free. A hit just as you start climbing onto a stone counts too |
 | Space | Jump: tap for a short hop, hold for a full hop, press again in the air. Against a wall: wall jump the way you hold, or hold into the wall to go up it and climb on top, behind a brief shield that also heals you for what it soaks |
 | Ctrl or Z (hold) | Crouch: slower, steadier aim. During a dash: slide. While falling: drop fast |
 | 1, 2, 3 | Abilities. Using any ability or the ultimate restores 12 health and 24 block charge |
