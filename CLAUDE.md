@@ -106,8 +106,9 @@ Build first. The browser scripts write to `dist/checks/`.
 
 ## Known gaps and ideas
 
-- Since Final Dawn, the Human leads in bot matches (about 1.28 kills per death; she had 0.48), over the Elf (about 0.99) and the Orc (about 0.89). If she is too strong, look at how fast it charges and at its `toll` first.
+- Since Final Dawn, the Human leads in bot matches (about 1.3 kills per death; she had 0.48), over the Orc (about 0.97) and the Elf (about 0.87). If she is too strong, look at how fast it charges and at its `toll` first.
 - Bots climb stones and lintels to chase people or to shoot from (`heights` in `src/bots.ts`), and spend about 9% of a match up there. They hold a spot for five seconds about four times a match, nearly always on top of a stone.
+- `tools/online.cjs` and `tools/raid-play.cjs` use the same port, so never run them side by side. On a slow machine `online.cjs` can run out of time before the lobby fills; an older build then does the same.
 - Speed on a real graphics card is untested with 10 fighters.
 - Online play is tested between browsers on one machine and over simulated lag, not yet between real homes. If the host leaves, the match ends.
 - Not built: matchmaking, gamepad and touch controls, the Steam version.
