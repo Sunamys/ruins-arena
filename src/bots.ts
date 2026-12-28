@@ -34,7 +34,7 @@ export class Brain {
     if (!inZone) [mx, my] = follow(u, zoneWay(u.team, Math.max(0, this.zone)));
     if (!foe) { this.react = 0; const l = Math.hypot(mx, my); if (l > 5) i.aim = Math.atan2(my, mx); else i.aim = u.aim + 0.02 * this.side; i.reload = u.ammo < CLASSES[u.cls].gun.mag * 0.5; const n = l || 1; i.mx = mx / n; i.my = my / n; this.heal(m, u, i); return i; }
     this.react += dt; const d = D(foe), lead = d / CLASSES[u.cls].gun.speed, to = Math.atan2(foe.y + foe.vy * lead - u.y, foe.x + foe.vx * lead - u.x); i.aim = to + this.err; i.slope = (foe.z + (foe.slide > 0 ? 25 : foe.low ? 34 : 50) + foe.vz * lead * 0.5 - muzzle(u)) / Math.max(50, d) + this.err * 0.25; i.tx = foe.x; i.ty = foe.y;
-    const weak = u.hp + u.sh < 75, want = u.ultT > 0 ? 40 : { warden: 70, stalker: 480, weaver: 360 }[u.cls] + (weak ? 200 : 0), ax = (foe.x - u.x) / d, ay = (foe.y - u.y) / d;
+    const weak = u.hp + u.sh < 140, want = u.ultT > 0 ? 40 : { warden: 70, stalker: 480, weaver: 360 }[u.cls] + (weak ? 200 : 0), ax = (foe.x - u.x) / d, ay = (foe.y - u.y) / d;
     if (d > want + 60 && this.chase && (u.cls === 'warden' || !inZone)) { const [a, b] = u.cls === 'warden' ? follow(u, this.chase) : [mx, my]; const l = Math.hypot(a, b) || 1; mx = a / l - ay * this.side * 0.5; my = b / l + ax * this.side * 0.5; }
     else { const p = d < want - 50 ? -1 : 0; mx = ax * p - ay * this.side; my = ay * p + ax * this.side; }
     // Peel for a teammate with an enemy on top of them: close in enough to step between, people before bots.
@@ -50,7 +50,7 @@ export class Brain {
     if (threat && !this.parryRoll && this.spring && !u.air && !u.melee && this.hop <= 0 && threat.melee!.t > MELEE[threat.melee!.kind].wind - 0.13) { this.hop = 0.12; this.spring = false; }
     if (threat && this.parryRoll && u.stam * PARRY.hp > MELEE[threat.melee!.kind].dmg + 8 && threat.melee!.t > (threat.melee!.kind === 'heavy' ? 0.28 : 0.13)) this.guard = 0.35 + m.rnd() * 0.3;
     // Under fire with shields down, sometimes turn bullets back instead of trading.
-    if (this.guard <= 0 && u.stam > 0.7 && !u.cast && !u.melee && u.calm < 0.3 && u.sh < 45 && foe.fireCd > 0 && m.rnd() < 0.012 * this.skill) this.guard = 0.7 + m.rnd() * 0.8;
+    if (this.guard <= 0 && u.stam > 0.7 && !u.cast && !u.melee && u.calm < 0.3 && u.sh < 90 && foe.fireCd > 0 && m.rnd() < 0.012 * this.skill) this.guard = 0.7 + m.rnd() * 0.8;
     if (this.guard > 0) { this.guard -= dt; i.parry = u.stam > 0.25; i.aim = to; return i; }
     const guarded = foe.parry > 0;
     this.wait -= dt;
@@ -74,7 +74,7 @@ export class Brain {
   private protect(m: Match, u: Unit, i: Input, foes: Unit[], dt: number): boolean {
     const spot = (o: Unit, a: Unit) => { const l = Math.hypot(a.x - o.x, a.y - o.y) || 1, dx = (a.x - o.x) / l, dy = (a.y - o.y) / l, t = Math.max(Math.min(46, l * 0.5), Math.min(l - Math.min(40, l * 0.4), (u.x - o.x) * dx + (u.y - o.y) * dy)), x = o.x + dx * t, y = o.y + dy * t; return { x, y, d: Math.hypot(x - u.x, y - u.y) }; };
     if (!this.cover) {
-      if (!this.coverRoll || u.air || u.stam * PARRY.hp < MELEE.light.dmg + 8 || u.melee || u.rush > 0 || u.root > 0 || u.hp + u.sh < 40) return false;
+      if (!this.coverRoll || u.air || u.stam * PARRY.hp < MELEE.light.dmg + 8 || u.melee || u.rush > 0 || u.root > 0 || u.hp + u.sh < 80) return false;
       const reach = u.cd.dash <= 0 ? (FLOW.dash + FLOW.dashFlow * u.flow) * 0.2 + PARRY.cover * 0.6 : PARRY.cover * 1.3;
       for (const o of foes) {
         const w = o.melee; if (w?.phase !== 'wind' || w.tgt === undefined || w.tgt === u.id || w.t < 0.24 - this.skill * 0.14) continue; const a = m.units[w.tgt]!; if (!a.alive || a.parry > 0) continue;

@@ -51,10 +51,11 @@ export const muzzle = (u: Unit) => u.z + (u.slide > 0 ? 32 : u.low ? 42 : 57) * 
 /** Held parry, run like a Melee shield: it soaks up `hp` points of damage, one for one, and then breaks. Holding it also leaks slowly (`leak` seconds from full to empty). It recharges only while lowered (`refill` seconds from empty).
  *  Breaking means `stun` seconds helpless, taking `hurt` times the damage, and starting again from the `back` share of the charge. `stam` on a unit is the share left, 0 to 1.
  *  It is a full circle that turns bullets and covers teammates within `cover` of a swing's path. `weak` is the half-angle of the weak spot in the back, which only counts for melee aimed at the parrier. */
-export const PARRY = { hp: 150, leak: 12, min: 0.16, refill: 9, back: 0.5, stun: 3, hurt: 1.5, pop: 430, weak: 40 * Math.PI / 180, cover: 58, again: 0.12, bounce: 0.2, brake: 4500 };
+export const PARRY = { hp: 300, leak: 12, min: 0.16, refill: 9, back: 0.5, stun: 3, hurt: 1.5, pop: 430, weak: 40 * Math.PI / 180, cover: 58, again: 0.12, bounce: 0.2, brake: 4500 };
 /** Momentum: builds while running, fills at once on a dash, and lengthens the next dash. */
 export const FLOW = { build: 1.7, fade: 1.1, speed: 0.32, dash: 640, dashFlow: 300, dashCd: 4 };
-const SHIELD = 100, GCD = 0.7;
+export const SHIELD = 200, MEND = 200;
+const GCD = 0.7;
 
 export interface Unit {
   id: number; team: 0 | 1; cls: Cls; bot: boolean; name: string; x: number; y: number; vx: number; vy: number; aim: number;
@@ -119,7 +120,7 @@ export class Match {
     for (const k of ['q', 'e', 'r', 'dash', 'parry'] as const) u.cd[k] = down(u.cd[k]);
     for (const k of ['gcd', 'lock', 'stun', 'root', 'slow', 'hex', 'stealth', 'trip', 'ultT', 'fireCd', 'dashT', 'parry', 'safe', 'broken', 'pow', 'land'] as const) u[k] = down(u[k]);
     if ((u.drT = down(u.drT)) === 0) u.drN = 0; if (u.pow <= 0 && u.powWho.length) u.powWho = [];
-    u.calm += DT; if (u.calm > 4.5) { u.sh = Math.min(SHIELD, u.sh + 42 * DT); if (u.calm > 8) u.hp = Math.min(c.hp, u.hp + 12 * DT); }
+    u.calm += DT; if (u.calm > 4.5) { u.sh = Math.min(SHIELD, u.sh + 84 * DT); if (u.calm > 8) u.hp = Math.min(c.hp, u.hp + 12 * DT); }
     u.res = Math.max(0, Math.min(100, u.res + (u.cls === 'warden' ? (u.calm > 5 ? -1.5 : 2) : u.cls === 'stalker' ? 12 : 4.5) * DT)); u.ult = Math.min(100, u.ult + 0.85 * DT);
     if (u.venom > 0) { const was = Math.floor(u.venom); u.venom = down(u.venom); if (Math.floor(u.venom) < was) { this.hurt(u, u.venomBy, 7, false, true); if (!u.alive) return; } }
     const free = this.free(u), edge = (k: keyof Input) => !!i[k] && !u.prev[k];
@@ -204,7 +205,7 @@ export class Match {
       else if (s === 'r') this.fields.push({ kind: 'trap', x: u.x, y: u.y, r: 46, t: 30, team: u.team, by: u.id, arm: 0.8 });
       else for (let n = -4; n <= 4; n++) this.shoot(u, 'star', u.aim + n * 0.075, 1150, 1100, 58);
     } else if (s === 'q') this.shoot(u, 'rime', u.aim, 900, 760, 48);
-    else if (s === 'e') { const o = this.units.filter(q => q.team === u.team && q.alive && q !== u && dist(q, { x: tx, y: ty }) < 130 && dist(q, u) < 620 && sees(u, q)).sort((p, q) => dist(p, { x: tx, y: ty }) - dist(q, { x: tx, y: ty }))[0] ?? u, c = CLASSES[o.cls]; let n = 80; const h = Math.min(n, c.hp - o.hp); o.hp += h; n -= h; o.sh = Math.min(SHIELD, o.sh + n); this.events.push({ type: 'heal', id: o.id, n: 80 }); }
+    else if (s === 'e') { const o = this.units.filter(q => q.team === u.team && q.alive && q !== u && dist(q, { x: tx, y: ty }) < 130 && dist(q, u) < 620 && sees(u, q)).sort((p, q) => dist(p, { x: tx, y: ty }) - dist(q, { x: tx, y: ty }))[0] ?? u, c = CLASSES[o.cls]; let n = MEND; const h = Math.min(n, c.hp - o.hp); o.hp += h; n -= h; o.sh = Math.min(SHIELD, o.sh + n); this.events.push({ type: 'heal', id: o.id, n: MEND }); }
     else if (s === 'r') this.cc(hexed!, 'hex', 3);
     else { const d = Math.min(620, Math.hypot(tx - u.x, ty - u.y)), a2 = Math.atan2(ty - u.y, tx - u.x), l = Math.max(0, ray(u.x, u.y, Math.cos(a2), Math.sin(a2), d) - 5); this.fields.push({ kind: 'tempest', x: u.x + Math.cos(a2) * l, y: u.y + Math.sin(a2) * l, r: 190, t: 6, team: u.team, by: u.id, arm: 0 }); }
   }

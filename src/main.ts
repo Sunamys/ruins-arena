@@ -3,7 +3,7 @@ import '@fontsource/alegreya-sans/latin-700.css';
 import '@fontsource/alegreya-sans/latin-800.css';
 import '@fontsource/alegreya-sans-sc/latin-800.css';
 import './style.css';
-import { CLASSES, DT, FLOW, MATCH, Match, PARRY, POWER, idle, level, type Cls, type Input, type Slot, type Unit } from './sim';
+import { CLASSES, DT, FLOW, MATCH, Match, PARRY, POWER, SHIELD, idle, level, type Cls, type Input, type Slot, type Unit } from './sim';
 import { Brain } from './bots';
 import { View, type Look } from './view';
 import { setMuted, sfx, unlock } from './audio';
@@ -54,8 +54,8 @@ function dock() {
 const q1 = (s: string) => document.querySelector<HTMLElement>(s)!, sx = (s: string, v: number) => { q1(s).style.transform = `scaleX(${Math.max(0, Math.min(1, v))})`; }, text = (e: HTMLElement, s: string) => { if (e.textContent !== s) e.textContent = s; };
 /** One bar for everything that keeps you alive: health, then shield, then the parry charge as a gold overshield. They sit end to end, so its length is how much you can take. */
 function life(max: number) {
-  const all = max + 100 + PARRY.hp, gold = me.alive ? me.stam * PARRY.hp : 0, box = $('life'), put = (s: string, from: number, n: number) => { const e = q1('#life ' + s); e.style.left = `${from / all * 100}%`; e.style.width = `${n / all * 100}%`; };
-  put('.h', 0, me.hp); put('.s', me.hp, me.sh); put('.g', me.hp + me.sh, gold); put('u', 0, me.hp + me.sh + gold); q1('#life em').style.backgroundSize = `${25 / all * 100}% 100%`;
+  const all = max + SHIELD + PARRY.hp, gold = me.alive ? me.stam * PARRY.hp : 0, box = $('life'), put = (s: string, from: number, n: number) => { const e = q1('#life ' + s); e.style.left = `${from / all * 100}%`; e.style.width = `${n / all * 100}%`; };
+  put('.h', 0, me.hp); put('.s', me.hp, me.sh); put('.g', me.hp + me.sh, gold); put('u', 0, me.hp + me.sh + gold); q1('#life em').style.backgroundSize = `${50 / all * 100}% 100%`;
   text(q1('#life b'), String(Math.ceil(me.hp + me.sh))); text(q1('#life span'), me.broken > 0 ? 'Broken' : String(Math.ceil(gold))); box.classList.toggle('held', me.parry > 0); box.classList.toggle('broke', me.broken > 0); box.classList.toggle('hurt', me.alive && me.hp < max * 0.35);
 }
 function hud(dt: number) {
