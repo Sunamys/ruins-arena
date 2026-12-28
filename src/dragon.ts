@@ -6,9 +6,9 @@ import { tex, toon } from './world';
 import { H, W } from './sim';
 export interface Dragon { g: T.Group; fly: (t: number) => void }
 const RINGS = 58, SEG = 14, hex = (c: string) => new T.Color(c), V = (x: number, y: number, z: number) => new T.Vector3(x, y, z), clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-const LONG = 1950, FAT = 52, SPEED = 170, WAVE = 46, SIZE = 1.75, ROUND = 1700, HIDE = ['#1d5a5c', '#3d8f86', '#7cc0a6', '#c6e6c8', '#f6f7e0'], BELLY = ['#a99a72', '#d8c998', '#f1e6c2', '#fbf6e2', '#ffffff'], WING = ['#7fae9f', '#bcd8c4', '#e8efdb', '#fbf8ea', '#ffffff'], MANE = ['#c9b27a', '#eadcae', '#fbf4d8', '#ffffff', '#ffffff'];
-/** Where it is after flying `a` round the circle. */
-const course = (a: number) => { const r = ROUND + 260 * Math.sin(a * 0.71 + 1) + 120 * Math.sin(a * 2.3); return V(W / 2 + Math.cos(a) * r, 860 + 140 * Math.sin(a * 1.37) + 60 * Math.sin(a * 3.1 + 2), H / 2 + Math.sin(a) * r); };
+const LONG = 1950, FAT = 52, SPEED = 230, WAVE = 46, SIZE = 1.75, ROUND = 3050, HIDE = ['#1d5a5c', '#3d8f86', '#7cc0a6', '#c6e6c8', '#f6f7e0'], BELLY = ['#a99a72', '#d8c998', '#f1e6c2', '#fbf6e2', '#ffffff'], WING = ['#7fae9f', '#bcd8c4', '#e8efdb', '#fbf8ea', '#ffffff'], MANE = ['#c9b27a', '#eadcae', '#fbf4d8', '#ffffff', '#ffffff'];
+/** Where it is after flying `a` round the circle. The circle is wide enough that even a wingtip never comes over the arena or near anyone's camera: `tools/dragon.cjs` measures it. */
+const course = (a: number) => { const r = ROUND + 90 * Math.sin(a * 0.71 + 1) + 50 * Math.sin(a * 2.3); return V(W / 2 + Math.cos(a) * r, 1330 + 110 * Math.sin(a * 1.37) + 50 * Math.sin(a * 3.1 + 2), H / 2 + Math.sin(a) * r); };
 /** A curved, tapering horn, claw or whisker. */
 const spike = (pts: number[][], r0: number, r1: number, n = 14) => { const c = new T.CatmullRomCurve3(pts.map(p => V(p[0]!, p[1]!, p[2]!))), g = new T.TubeGeometry(c, n, 1, 7), p = g.attributes.position!, q = V(0, 0, 0); for (let i = 0; i < p.count; i++) { const t = (i / 8 | 0) / n, o = c.getPointAt(t); q.fromBufferAttribute(p, i).sub(o).multiplyScalar(r0 + (r1 - r0) * t).add(o); p.setXYZ(i, q.x, q.y, q.z); } g.computeVertexNormals(); return g; };
 /** Collects shapes and hands back one mesh per material. */

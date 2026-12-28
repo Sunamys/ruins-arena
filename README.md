@@ -28,6 +28,7 @@ Choose **Demon raid** at the top of the lobby, alone or with friends: up to five
 - A melee hit interrupts the priest's healing. Block Gorrath's blows to keep his attention.
 - His quake fills a red ring: jump it, block it or get out. Leave the fire. At half health he is enraged, calls two imps and takes to the air: he rains fire, then dives into a red ring. Leave it, jump, block or get behind a rock. He does it again about every 28 seconds, and shots can reach him up there.
 - The fallen come back after 20 seconds, unless everyone is down at once.
+- Nothing can hurt anyone for 3 seconds after they come back, here or in the arena. Shooting, swinging or using an ability ends it.
 
 ## Controls
 
@@ -62,7 +63,6 @@ These are the usual keys. **Key bindings**, on the start screen and in the Esc m
 - `src/world.ts`, `src/art.ts`, `src/paint.ts`: 3D arena, characters and painted textures.
 - `src/body.ts`: the skeletons: how fighters walk, swing, and carry cloaks and hair.
 - `src/dragon.ts`: the dragon in the arena's sky.
-- `src/ouroboros.ts`: the reload ring.
 - `src/clip.ts`: measures what goes through what, for `tools/clip.cjs`.
 - `src/view.ts`: effects, aiming and radar.
 - `src/camera.ts`: the follow camera.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DAWN, FAITH, HURL, RAM, SLAB, FIXED, R, BLEED, BOUNCE, VENOM, CLASSES, Match, floorAt, ray, RIM, STONES, edgeOf, roofAt, W, H, ZONES, idle, type Cls, type Unit, type Input, MANTLE, MELEE, AERIAL, BLOCK, GREAT, HEAD, SMASH, PERFECT, STAR, RESTORE, STEEP, SWEEP, bulk, level, sees, tall, muzzle } from '../src/sim.ts';
+import { SAFE, DAWN, FAITH, HURL, RAM, SLAB, FIXED, R, BLEED, BOUNCE, VENOM, CLASSES, Match, floorAt, ray, RIM, STONES, edgeOf, roofAt, W, H, ZONES, idle, type Cls, type Unit, type Input, MANTLE, MELEE, AERIAL, BLOCK, GREAT, HEAD, SMASH, PERFECT, STAR, RESTORE, STEEP, SWEEP, bulk, level, sees, tall, muzzle } from '../src/sim.ts';
 import { CELL, Brain, flow } from '../src/bots.ts';
 const mk = (a: Cls, b: Cls, gap = 80) => { const m = new Match(3), p = m.add(0, a, 'a', false), q = m.add(1, b, 'b', false); Object.assign(p, { x: 700 - gap / 2, y: 350, aim: 0, safe: 0 }); Object.assign(q, { x: 700 + gap / 2, y: 350, aim: Math.PI, safe: 0 }); return { m, p, q }; };
 const full = (u: { cls: Cls }) => CLASSES[u.cls].hp;
@@ -279,3 +279,8 @@ test('Double-edged Faith cuts everyone in its line at any height, through stones
 test('Double-edged Faith cuts friends too, but does not slow them, and killing one earns nothing and gives the other side the point', () => {
   const go = (hp: number, block = false) => { const m = new Match(5), p = m.add(0, 'human', '', false), o = m.add(0, 'orc', '', false); Object.assign(p, { x: 900, y: 2330, aim: 0, safe: 0, res: 100 }); Object.assign(o, { x: 1200, y: 2330, aim: Math.PI, safe: 0, hp }); let slow = false; for (let i = 0; i < 110; i++) { o.calm = 0; m.step([{ ...idle(), q: i < 5 }, { ...idle(), aim: Math.PI, block }]); slow ||= o.slow > 0; } return { m, p, o, slow }; };
   const a = go(200); assert.equal(Math.round(200 - a.o.hp), FAITH.dmg); assert.ok(!a.slow); const b = go(20); assert.ok(!b.o.alive); assert.equal(b.p.k, 0); assert.deepEqual([...b.m.score], [0, 1]); const c = go(200, true); assert.ok(c.o.hp >= 200, 'a block stops it'); assert.equal(a.p.hp, full(a.p)); });
+
+test('someone who has just come back cannot be hurt for three seconds, unless they attack', () => {
+  const go = (wait: number, act: Partial<Input> = {}) => { const m = new Match(5), p = m.add(0, 'elf', '', false), q = m.add(1, 'orc', '', false); Object.assign(q, { x: 2300, y: 1600, safe: 0 }); assert.equal(p.safe, SAFE); for (let i = 0; i < wait * 60; i++) m.step([{ ...idle(), ...(i < 3 ? act : {}) }, idle()]); const hp = p.hp; (m as unknown as { hurt(o: Unit, by: number, n: number, melee: boolean): void }).hurt(p, 1, 50, false); return hp - p.hp; };
+  assert.equal(go(0.5), 0); assert.equal(go(2.9), 0); assert.ok(go(3.1) > 0); assert.ok(go(0.5, { fire: true }) > 0, 'shooting ends it'); assert.ok(go(0.5, { light: true }) > 0, 'swinging ends it');
+});
