@@ -38,15 +38,15 @@ export const ZONE_R = 120;
 export const ZONES = [{ name: 'A', x: 660, y: 2040, z: 0 }, { name: 'B', x: W / 2, y: H / 2, z: 0 }, { name: 'C', x: W - 660, y: 2040, z: 0 }];
 
 export interface Ability { name: string; text: string; cost: number; cd: number; cast: number }
-export interface ClassDef { name: string; role: string; hp: number; speed: number; resource: 'Rage' | 'Energy' | 'Mana'; gun: { name: string; dmg: number; n: number; cd: number; range: number; speed: number; spread: number; mag: number; reload: number }; kit: Record<Slot, Ability> }
+export interface ClassDef { name: string; role: string; hp: number; speed: number; resource: 'Rage' | 'Energy' | 'Mana'; gun: { name: string; dmg: number; n: number; cd: number; range: number; speed: number; spread: number; mag: number; reload: number; /** Full damage up to `near`, then down to the share `least` at the end of its range. */ fade?: { near: number; least: number } }; kit: Record<Slot, Ability> }
 export const CLASSES: Record<Cls, ClassDef> = {
-  orc: { name: 'Orc', role: 'Bruiser who closes in and holds ground', hp: 560, speed: 270, resource: 'Rage',
-    gun: { name: 'Scrap cannon', dmg: 9.4, n: 7, cd: 0.85, range: 330, speed: 1150, spread: 0.14, mag: 6, reload: 1.6 },
-    kit: { q: { name: 'Charge', text: 'Rush forward. Roots the first enemy you hit.', cost: 0, cd: 11, cast: 0 }, e: { name: 'War cry', text: 'Rally nearby teammates: each gets back health and block charge.', cost: 25, cd: 14, cast: 0.35 }, r: { name: 'Ground slam', text: 'Hit and slow everyone around you.', cost: 30, cd: 8, cast: 0.35 }, c: { name: 'Earthbreaker', text: 'Ultimate. For 8 seconds your block is a great barrier: double the charge, and wide enough to cover allies. Your melee hits all around you.', cost: 0, cd: 0, cast: 0.5 } } },
-  elf: { name: 'Elf', role: 'Hunter who picks when to fight', hp: 380, speed: 305, resource: 'Energy',
+  orc: { name: 'Orc', role: 'Bruiser who closes in and holds ground', hp: 560, speed: 280, resource: 'Rage',
+    gun: { name: 'Scrap cannon', dmg: 10.6, n: 7, cd: 0.85, range: 440, speed: 1150, spread: 0.14, mag: 6, reload: 1.6, fade: { near: 240, least: 0.45 } },
+    kit: { q: { name: 'Charge', text: 'Rush forward. Roots the first enemy you hit.', cost: 0, cd: 11, cast: 0 }, e: { name: 'War cry', text: 'Rally nearby teammates: each gets back health and block charge.', cost: 25, cd: 14, cast: 0.35 }, r: { name: 'Ground stomp', text: 'Stamp the ground and knock down everyone around you. Jump or block to avoid it.', cost: 25, cd: 14, cast: 0.35 }, c: { name: 'Earthbreaker', text: 'Ultimate. For 8 seconds your block is a great barrier: double the charge, and wide enough to cover allies. Your melee hits all around you.', cost: 0, cd: 0, cast: 0.5 } } },
+  elf: { name: 'Elf', role: 'Hunter who picks when to fight', hp: 380, speed: 324, resource: 'Energy',
     gun: { name: 'Moonwood rifle', dmg: 47, n: 1, cd: 0.7, range: 980, speed: 2500, spread: 0.012, mag: 8, reload: 1.7 },
     kit: { q: { name: 'Vanish', text: 'Go unseen for 4 seconds. Melee from hiding hits 60% harder.', cost: 40, cd: 16, cast: 0 }, e: { name: 'Venom shot', text: 'Poisons the target for 8 seconds and steals some of their speed. No block can stop it. It also puts them to sleep for a moment, unless they are blocking; any other damage wakes them.', cost: 30, cd: 9, cast: 0 }, r: { name: 'Leg sweep', text: 'Spin low and knock down everyone around you. Jump or block to avoid it.', cost: 25, cd: 14, cast: 0.35 }, c: { name: 'Starfall', text: 'Ultimate. Loose a second of rapid bolts that pierce everyone in line and are easier to land than bullets. No block can stop them. Nothing else hurts one target so much so fast. Raising your block ends it early.', cost: 0, cd: 0, cast: 0.4 } } },
-  goblin: { name: 'Goblin', role: 'Healer who slows and disables enemies', hp: 380, speed: 285, resource: 'Mana',
+  goblin: { name: 'Goblin', role: 'Healer who slows and disables enemies', hp: 380, speed: 303, resource: 'Mana',
     gun: { name: 'Spark rattler', dmg: 12.35, n: 1, cd: 0.115, range: 620, speed: 1350, spread: 0.055, mag: 32, reload: 1.8 },
     kit: { q: { name: 'Rime bolt', text: 'Heavy bolt that slows by half.', cost: 18, cd: 2.5, cast: 1.1 }, e: { name: 'Mend', text: 'Heal the ally nearest your cursor, or yourself.', cost: 26, cd: 3, cast: 1.4 }, r: { name: 'Hex', text: 'Disable an enemy for 3 seconds. Any damage breaks it, and a block prevents it.', cost: 24, cd: 15, cast: 1.2 }, c: { name: 'Tempest', text: 'Ultimate. Call a storm that burns and slows an area.', cost: 0, cd: 0, cast: 0.9 } } },
 };
@@ -62,7 +62,7 @@ export const VENOM = { time: 8, steal: 0.15, sleep: 1.5 };
 export const STAR = { n: 12, gap: 0.09, dmg: 45, speed: 2200, range: 1100, size: 11, walk: 0.7 };
 /** The Orc's war cry: every teammate within `r` gets this much health and block charge. Nothing for the Orc, and no harm to anyone, so it wins fights only through others. */
 export const RALLY = { r: 320, hp: 60, block: 90 };
-/** The Elf's leg sweep: knocks down everyone within `r` whose feet are lower than `over`, so a jump clears it. */
+/** The Elf's leg sweep and the Orc's ground stomp, which work the same way: each knocks down everyone within `r` whose feet are lower than `over`, so a jump clears it. */
 export const SWEEP = { r: 135, dmg: 24, stun: 1.3, over: 16, push: 170 };
 /** How far a melee swing lands right now, with every bonus counted. */
 export const meleeLunge = (u: Unit, kind: 'light' | 'heavy') => MELEE[kind].lunge + (kind === 'heavy' ? SMASH.lunge * (u.melee?.power ?? 0) : 0);
@@ -139,7 +139,7 @@ export interface Unit {
 export interface Shot { x: number; y: number; z: number; sl: number; vx: number; vy: number; left: number; dmg: number; team: 0 | 1; by: number; kind: 'gun' | 'rime' | 'venom' | 'star'; hit: number[] }
 export interface Field { kind: 'tempest'; x: number; y: number; z: number; r: number; t: number; team: 0 | 1; by: number; arm: number }
 export interface Zone { owner: -1 | 0 | 1; prog: number } // prog runs from -1 (team 0) to 1 (team 1)
-export type Ev = { type: 'shot'; id: number; x: number; y: number; aim: number } | { type: 'dmg'; id: number; by: number; n: number; x: number; y: number; melee: boolean; gun: boolean; head: boolean } | { type: 'heal'; id: number; n: number } | { type: 'absorb'; id: number; n: number } | { type: 'kill'; id: number; by: number; head: boolean; /** Teammates who helped. */ with: number[] } | { type: 'swing'; id: number; heavy: boolean } | { type: 'smash'; id: number; power: number } | { type: 'blocked'; id: number; by: number; /** A full charge that wore the shield down. */ crush: boolean; saved: number; x: number; y: number } | { type: 'deflect'; id: number; x: number; y: number } | { type: 'broken'; id: number } | { type: 'perfect'; id: number } | { type: 'power'; id: number; level: number } | { type: 'jump'; id: number; again: boolean } | { type: 'airdash'; id: number } | { type: 'star'; id: number; /** Which bolt of the volley, from 0. */ n: number } | { type: 'land'; id: number; v: number } | { type: 'wave'; id: number } | { type: 'mantle'; id: number } | { type: 'wardbroke'; id: number } | { type: 'kick'; id: number; nx: number; ny: number } | { type: 'ride'; id: number; nx: number; ny: number } | { type: 'slide'; id: number } | { type: 'cc'; id: number; kind: string } | { type: 'interrupt'; id: number } | { type: 'cast'; id: number; slot: Slot } | { type: 'sweep'; id: number } | { type: 'rally'; id: number } | { type: 'slam'; x: number; y: number; z: number; r: number } | { type: 'zone'; i: number; team: 0 | 1 } | { type: 'deny'; id: number; why: string } | { type: 'spawn'; id: number } | { type: 'over' };
+export type Ev = { type: 'shot'; id: number; x: number; y: number; aim: number } | { type: 'dmg'; id: number; by: number; n: number; x: number; y: number; melee: boolean; gun: boolean; head: boolean } | { type: 'heal'; id: number; n: number } | { type: 'absorb'; id: number; n: number } | { type: 'kill'; id: number; by: number; head: boolean; /** Teammates who helped. */ with: number[] } | { type: 'swing'; id: number; heavy: boolean } | { type: 'smash'; id: number; power: number } | { type: 'blocked'; id: number; by: number; /** A full charge that wore the shield down. */ crush: boolean; saved: number; x: number; y: number } | { type: 'deflect'; id: number; x: number; y: number } | { type: 'broken'; id: number } | { type: 'perfect'; id: number } | { type: 'power'; id: number; level: number } | { type: 'jump'; id: number; again: boolean } | { type: 'airdash'; id: number } | { type: 'star'; id: number; /** Which bolt of the volley, from 0. */ n: number } | { type: 'land'; id: number; v: number } | { type: 'wave'; id: number } | { type: 'mantle'; id: number } | { type: 'wardbroke'; id: number } | { type: 'kick'; id: number; nx: number; ny: number } | { type: 'ride'; id: number; nx: number; ny: number } | { type: 'slide'; id: number } | { type: 'cc'; id: number; kind: string } | { type: 'interrupt'; id: number } | { type: 'cast'; id: number; slot: Slot } | { type: 'sweep'; id: number } | { type: 'rally'; id: number } | { type: 'zone'; i: number; team: 0 | 1 } | { type: 'deny'; id: number; why: string } | { type: 'spawn'; id: number } | { type: 'over' };
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 export const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -269,8 +269,11 @@ export class Match {
     if (u.reload > 0) { u.reload -= DT; if (u.reload <= 0) { u.reload = 0; u.ammo = c.gun.mag; } }
     else if ((edge('reload') && u.ammo < c.gun.mag) || u.ammo <= 0) u.reload = c.gun.reload;
     if (i.fire && !busy && !u.cast && !u.melee && u.reload <= 0 && u.fireCd <= 0 && u.ammo > 0) {
-      const g = c.gun, wide = bloom(u); u.ammo--; u.fireCd = g.cd; u.stealth = 0; u.safe = 0;
-      for (let n = 0; n < g.n; n++) { const a = (this.rnd() + this.rnd() - 1) * g.spread * wide + (g.n > 1 ? (n / (g.n - 1) - 0.5) * g.spread * 1.3 : 0); this.shoot(u, 'gun', a, g.speed * (0.96 + this.rnd() * 0.08), g.range, g.dmg); }
+      const g = c.gun, wide = bloom(u), roll = g.n > 1 ? this.rnd() * g.n : 0; u.ammo--; u.fireCd = g.cd; u.stealth = 0; u.safe = 0;
+      for (let n = 0; n < g.n; n++) {
+        // One bullet strays a little to every side. A shotgun fills a round cone: one pellet near the middle and the rest spaced around it, `spread` being the edge.
+        let a = (this.rnd() + this.rnd() - 1) * g.spread * wide, up = (this.rnd() + this.rnd() - 1) * g.spread * 0.6; if (g.n > 1) { const q = (n + this.rnd() * 0.7 + roll) / (g.n - 1) * Math.PI * 2, out = g.spread * wide * (n ? 0.5 + 0.5 * this.rnd() : 0.2 * this.rnd()); a = Math.cos(q) * out; up = Math.sin(q) * out; }
+        this.shoot(u, 'gun', a, g.speed * (0.96 + this.rnd() * 0.08), g.range, g.dmg, up); }
       if (u.cls === 'orc') { u.vx -= Math.cos(u.aim) * 110; u.vy -= Math.sin(u.aim) * 110; } else if (u.cls === 'elf') { u.vx -= Math.cos(u.aim) * 60; u.vy -= Math.sin(u.aim) * 60; }
       this.events.push({ type: 'shot', id: u.id, x: u.x + Math.cos(u.aim) * 46, y: u.y + Math.sin(u.aim) * 46, aim: u.aim });
     }
@@ -336,9 +339,9 @@ export class Match {
     u.vz = Math.max(u.fast ? -JUMP.fast : -JUMP.fall, u.vz - (u.airT > 0 ? 0 : JUMP.gravity * (u.ride > 0 ? WALLWAVE.gravity : 1)) * DT); const roof = roofAt(u.x, u.y, u.z) - tall(u); u.z += u.vz * DT; if (u.vz > 0 && u.z > roof) { u.z = Math.max(f, roof); u.vz = 0; } const g = floorAt(u.x, u.y, Math.max(u.z, u.z - u.vz * DT)); if (u.vz <= 0 && u.z <= g) { this.events.push({ type: 'land', id: u.id, v: -u.vz }); u.z = g; u.vz = 0; u.air = u.fast = false; u.jumps = 1; u.kicked = -1; u.rode = u.aired = false; u.ride = 0; u.land = 0.12; if (u.skim > 0 && this.free(u)) { u.skim = 0; u.wave = 1; u.dashT = 0; u.cd.dash = 0; this.events.push({ type: 'wave', id: u.id }); } }
   }
   private deny(u: Unit, why: string) { if (!u.bot) this.events.push({ type: 'deny', id: u.id, why }); }
-  /** Fire where the fighter aims, `side` radians off to one side. Speed and range are along the shot, so they are the same at every angle. */
-  private shoot(u: Unit, kind: Shot['kind'], side: number, speed: number, range: number, dmg: number) {
-    const up = kind === 'gun' ? (this.rnd() + this.rnd() - 1) * CLASSES[u.cls].gun.spread * 0.6 : 0, e = Math.atan(u.tilt), c = Math.cos(e), n = Math.sin(e), f = c - n * up, w = Math.tan(side), flat = Math.max(1 / STEEP, Math.hypot(f, w)), l = Math.hypot(flat, n + c * up), a = u.aim + Math.atan2(w, f), k = flat / l;
+  /** Fire where the fighter aims, `side` radians off to one side and `up` radians above. Speed and range are along the shot, so they are the same at every angle. */
+  private shoot(u: Unit, kind: Shot['kind'], side: number, speed: number, range: number, dmg: number, up = 0) {
+    const e = Math.atan(u.tilt), c = Math.cos(e), n = Math.sin(e), f = c - n * up, w = Math.tan(side), flat = Math.max(1 / STEEP, Math.hypot(f, w)), l = Math.hypot(flat, n + c * up), a = u.aim + Math.atan2(w, f), k = flat / l;
     // Start inside the body so a muzzle poking through a wall cannot shoot past it.
     this.shots.push({ x: u.x, y: u.y, z: muzzle(u), sl: (n + c * up) / flat, vx: Math.cos(a) * speed * k, vy: Math.sin(a) * speed * k, left: range * k, dmg, team: u.team, by: u.id, kind, hit: [] });
   }
@@ -359,10 +362,9 @@ export class Match {
     const a = CLASSES[u.cls].kit[s]; let hexed: Unit | undefined;
     if (u.cls === 'goblin' && s === 'r' && !(hexed = this.pick(u, tx, ty))) return this.deny(u, 'Target lost');
     if (s === 'c') u.ult = 0; else { u.cd[s] = a.cd; u.res -= a.cost; } u.safe = 0; this.events.push({ type: 'cast', id: u.id, slot: s }); this.mend(u, RESTORE.hp); u.stam = Math.min(1, u.stam + RESTORE.block / room(u));
-    const foes = (r: number) => this.units.filter(o => o.team !== u.team && o.alive && dist(o, u) < r + R && o.z - u.z < 45 && u.z - o.z < this.under(u, 45) && sees(u, o));
     if (u.cls === 'orc') {
       if (s === 'q') { u.rush = 0.5; u.rushDir = u.aim; } else if (s === 'e') this.rally(u); else if (s === 'c') { u.ultT = GREAT.time; u.stam = 1; }
-      else { this.events.push({ type: 'slam', x: u.x, y: u.y, z: u.air ? floorAt(u.x, u.y, u.z) : u.z, r: 170 }); for (const o of foes(170)) { if (this.stops(o, u, 32)) continue; this.hurt(o, u.id, 32, false); this.cc(o, 'slow', 3); } }
+      else this.sweep(u);
     } else if (u.cls === 'elf') {
       if (s === 'q') { u.stealth = 4; u.venom = 0; } else if (s === 'e') this.shoot(u, 'venom', 0, 1300, 800, 18);
       else if (s === 'r') this.sweep(u);
@@ -525,6 +527,8 @@ export class Match {
       let stop = wall < go - 0.001;
       for (const { o: struck, t } of hits) { const mate = s.kind === 'gun' && struck.block <= 0 && struck.safe <= 0 ? this.sheltered(struck) : null, o = mate ?? struck;
         // Bullets that meet a block fly back at the shooter, or where the defender is looking if that is elsewhere. The Goblin's bolt stops there, and the Elf's go through.
+        // Fading guns lose force on the way. A bullet turned back keeps what it had, and has a name in `hit` already.
+        if (s.kind === 'gun' && !s.hit.length) { const g = CLASSES[this.units[s.by]!.cls].gun; if (g.fade) s.dmg *= 1 - (1 - g.fade.least) * Math.min(1, Math.max(0, (g.range - (s.left - t) * Math.hypot(1, s.sl) - g.fade.near) / (g.range - g.fade.near))); }
         if (s.kind === 'gun' && o.block > 0 && o.safe <= 0) { const hx = s.x + dx * t, hy = s.y + dy * t, from = this.units[s.by]!, back = Math.atan2(from.y - o.y, from.x - o.x), home = from.alive && from.stealth <= 0 && Math.abs(turn(o.aim, back)) < 0.5 && sees(o, from), a = (home ? back : o.aim) + (this.rnd() - 0.5) * 0.06; const works = o.ward > 0 || mate ? 1 : BLOCK.bullets, dmg = s.dmg, by = s.by; this.soak(o, dmg * works * (1 + POWER.dmg * level(from))); const back2 = !home ? o.tilt : Math.max(-STEEP, Math.min(STEEP, (from.z + 50 - o.z - 55) / (dist(from, o) || 1))), k = 1 / Math.hypot(1, back2), v3 = v * Math.hypot(1, s.sl); Object.assign(s, { z: o.z + 55, sl: back2, x: o.x + Math.cos(a) * 20, y: o.y + Math.sin(a) * 20, vx: Math.cos(a) * v3 * k, vy: Math.sin(a) * v3 * k, left: 760 * k, dmg: s.dmg * BLOCK.bounce, team: o.team, by: o.id, hit: [o.id] }); if (ray(o.x, o.y, Math.cos(a), Math.sin(a), 21, 0, o.z + 55) < 20.9) s.left = 0; o.ult = Math.min(100, o.ult + 0.3 * works); this.events.push({ type: 'deflect', id: o.id, x: mate || great(o) ? hx : o.x - dx * 54, y: mate || great(o) ? hy : o.y - dy * 54 }); if (works < 1) this.hurt(o, by, dmg * (1 - works), false, false, true); continue next; }
         if (s.kind === 'rime' && this.stops(o, this.units[s.by]!, s.dmg)) { s.x += dx * t; s.y += dy * t; s.z += s.sl * t; stop = true; s.left = 0; break; }
         s.hit.push(o.id); /* A little past this step, so a hit just inside the body still finds the head behind it. */ const head = s.kind === 'gun' && heads(s.x, s.y, s.z, dx, dy, s.sl, t + R * 2 * bulk(o), o); this.hurt(o, s.by, s.dmg * (head ? HEAD.times : 1), false, false, s.kind === 'gun', head, s.kind === 'venom', s.kind === 'venom' || s.kind === 'star'); if (o.alive && s.kind === 'rime') this.cc(o, 'slow', 2.5); if (o.alive && s.kind === 'venom' && o.safe <= 0) { o.venom = VENOM.time; o.venomBy = s.by; if (o.block <= 0 && !this.sheltered(o)) this.cc(o, 'sleep', VENOM.sleep); } if (s.kind !== 'star') { s.x += dx * t; s.y += dy * t; s.z += s.sl * t; stop = true; s.left = 0; break; } }
