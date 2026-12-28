@@ -1,5 +1,5 @@
 import { dirge } from './dirge';
-import { anthem, RATE } from './music';
+import { anthem, RATE, WIDE } from './music';
 let ctx: AudioContext | undefined, out: GainNode, bells: GainNode, noise: AudioBuffer, hall: ConvolverNode, muted = false;
 export function unlock() { try { if (!ctx) { ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = gain(); bells = ctx.createGain(); bells.gain.value = gain(); bells.connect(ctx.destination); { const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; c.attack.value = 0.004; c.release.value = 0.16; out.connect(c).connect(ctx.destination); } noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   // A stone hall: three seconds of fading noise that darkens as it dies away.
@@ -65,7 +65,7 @@ export type Tune = 'anthem' | 'raid' | 'fury';
 type Song = 'anthem' | 'raid'; const scores: Partial<Record<Song, Promise<AudioBuffer[]>>> = {};
 let playing: { song: Song; s: AudioBufferSourceNode[]; g: GainNode[] } | null = null, wanted: Tune | null = null, near = true, loud = 0.36;
 /** Mixed once, a bar at a time between frames, then looped. */
-async function compose(c: BaseAudioContext, song: Song) { let last = performance.now(); const rest = async () => { if (performance.now() - last < 9) return; await new Promise(f => setTimeout(f)); last = performance.now(); }, all = song === 'anthem' ? [await anthem(rest)] : Object.values(await dirge(rest)); return all.map(([l, r]) => { const b = c.createBuffer(2, l.length, RATE); b.copyToChannel(l as Float32Array<ArrayBuffer>, 0); b.copyToChannel(r as Float32Array<ArrayBuffer>, 1); return b; }); }
+async function compose(c: BaseAudioContext, song: Song) { let last = performance.now(), turn = 9; /* Works in short turns between frames, longer ones where a frame takes long anyway, or a slow computer would wait minutes for its music. */ const rest = async () => { const now = performance.now(); if (now - last < turn) return; await new Promise(f => setTimeout(f)); last = performance.now(); turn = Math.max(9, Math.min(80, (last - now) * 0.4)); }, all = song === 'anthem' ? [await anthem(rest)] : Object.values(await dirge(rest)); return all.map(([l, r]) => { const b = c.createBuffer(2, l.length, song === 'anthem' ? WIDE : RATE); b.copyToChannel(l as Float32Array<ArrayBuffer>, 0); b.copyToChannel(r as Float32Array<ArrayBuffer>, 1); return b; }); }
 const level = () => { if (ctx && playing) for (const [n, g] of playing.g.entries()) g.gain.setTargetAtTime(playing.g.length > 1 && n !== +(wanted === 'fury') ? 0 : gain() * 2 * loud * (near ? 1 : 0.45), ctx.currentTime, 0.25); };
 /** How loud the music is next to everything else, 0 to 1. The main volume applies on top. */
 export function setMusic(v: number) { loud = v * v; level(); }
@@ -77,7 +77,7 @@ export function music(tune: Tune | null, close: boolean) {
 }
 /** Rhongomyniad: the lance lets its light go. A hard strike on a long bar of steel, a fan of bright rays tearing the air, and a chord that rings along the shaft; the weight is a deep bell, never powder. */
 function lance(v: number, t: number) {
-  const n = Math.floor(Math.random() * 3); forge(130.8, 0.62 * v, 0.7, 49, 0.95, 0.55); zip(5200, 420, 0.2, 1.15 * v, 0.9); zip(2400, 7200, 0.16, 0.5 * v, 2.2); tone(196, 65.4, 0.13, 0.75 * v, 'triangle');
+  v *= 0.82; const n = Math.floor(Math.random() * 3); forge(130.8, 0.62 * v, 0.7, 49, 0.95, 0.55); zip(5200, 420, 0.2, 1.15 * v, 0.9); zip(2400, 7200, 0.16, 0.5 * v, 2.2); tone(196, 65.4, 0.13, 0.75 * v, 'triangle');
   for (const [i, f] of ([[523.3, 784, 1046.5], [587.3, 880, 1174.7], [659.3, 784, 1318.5]][n]!).entries()) tink(f, (0.32 - 0.06 * i) * v, 0.7, t + 0.012 + i * 0.03, 'orc'); forge(392, 0.2 * v, 0.1, 0, 0.6, 0.2, 0.42);
 }
 /** The Spear of light: a great bell struck once, with the whole length of the spear humming after it as it goes. */
