@@ -23,12 +23,12 @@ The web version is built from `main` by `.github/workflows/pages.yml`. It needs 
 
 ## Demon raid
 
-Choose **Demon raid** at the top of the lobby, alone or with friends: up to five of you, with bots in the empty places, against Gorrath the pit lord and his council. The Demons menu sets how hard they hit.
+Choose **Demon raid** at the top of the lobby, alone or with friends: up to five of you, with bots in the empty places, against Ozrimar, the struck-out king, and his court. The Demons menu sets how hard they hit.
 
-- The fight starts when someone comes near. Each living member of the council (the Hellbrute, the Warlock and the Dark priest) takes 20% off the damage Gorrath suffers.
-- The council can be controlled, and it never wears off: Lilith's Venom shot puts one to sleep for 10 seconds and Mary's Dark Night takes one out for 12 (6 and 7.5 on the Hellbrute). Hitting a held demon shortens the hold. Nothing controls Gorrath.
-- A melee hit interrupts the priest's healing. Block Gorrath's blows to keep his attention.
-- His quake fills a red ring: jump it, block it or get out. Leave the fire. At half health he is enraged, calls two imps and takes to the air: he rains fire, then dives into a red ring. Leave it, jump, block or get behind a rock. He does it again about every 28 seconds, and shots can reach him up there.
+- The fight starts when someone comes near. Each living member of the court (the Headsman, the Chancellor and the False Bishop) takes 20% off the damage Ozrimar suffers.
+- The council can be controlled, and it never wears off: Lilith's Venom shot puts one to sleep for 10 seconds and Mary's Dark Night takes one out for 12 (6 and 7.5 on the Headsman). Hitting a held demon shortens the hold. Nothing controls Ozrimar.
+- A melee hit interrupts the Bishop's healing. Block Ozrimar's blows to keep his attention.
+- His quake fills a red ring: jump it, block it or get out. Leave the fire. At half health he is enraged, calls two black hares and takes to the air: he rains fire, then dives into a red ring. Leave it, jump, block or get behind a rock. He does it again about every 28 seconds, and shots can reach him up there.
 - The tops of the rocks are no haven. The demons break the pillar under anyone they cannot reach: it cracks, and then it falls.
 - The fallen come back after 20 seconds, unless everyone is down at once.
 - Nothing can hurt anyone for 3 seconds after they come back, here or in the arena. Shooting, swinging or using an ability ends it.
@@ -75,7 +75,10 @@ These are the usual keys. **Key bindings**, on the start screen and in the Esc m
 - `src/audio.ts`: sounds, all generated in code.
 - `src/music.ts`, `src/dirge.ts`: the match tune and the raid's music, mixed in code.
 - `src/keys.ts`: which key does what, saved in the browser.
-- `src/icons.ts`: the ability symbols.
+- `src/icons.ts`: the ability miniatures.
+- `src/easel.ts`, `src/book.css`: the painted pages, gold leaf and lettering of the interface.
+- `src/wet.ts`: the watercolor paint of every spell and effect.
+- `src/court.ts`: the bodies of Ozrimar and his court.
 - `src/main.ts`: menus, lobby, HUD and controls.
 - `test/`: rules tests, online tests over a pretend bad connection, and full bot matches.
 - `tools/`: checks that need a browser (pictures, sounds, keys, online) and a balance report.

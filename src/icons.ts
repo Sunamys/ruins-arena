@@ -1,15 +1,61 @@
 import type { Cls, Slot } from './sim';
-/** Line drawings on a 24 by 24 grid, for the small ability boxes. */
-const LINES = {
-  orc: { q: 'M3 12h11M9 6l6 6-6 6M15 6l6 6-6 6', e: 'M2.500 5.500a2.500 1.800 0 1 0 5 0 2.500 1.800 0 1 0-5 0zM7 7.500l3 2.500M10 11a2.500 1.800 40 1 0 4 3.200 2.500 1.800 40 1 0-4-3.200zM14 14l2 1.500M16 12v4.500a3.500 3.500 0 1 0 5.500-3M21.500 13.500l-3 .5', r: 'M7 18V6l3-3h5l2 3v12M3 18h18M5 21h2M11 21h2M17 21h2M10 8v4M14 10v5', c: 'M12 2l2.600 6L21 6.400l-3.800 5.400L21 17l-6.300-.6L12 22l-2.700-5.600L3 17l3.800-5.200L3 6.400 9.400 8z' },
-  elf: { q: 'M2.500 12S6 6 12 6s9.500 6 9.500 6-3.500 6-9.500 6-9.500-6-9.500-6zM12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM4 20L20 4', e: 'M12 3s6.500 7 6.500 11.500a6.500 6.500 0 0 1-13 0C5.500 10 12 3 12 3zM9 15a3 3 0 0 0 3 3', r: 'M12 21v-9M12 12L4 6M12 12l8-6M9 21h6M3 12a9 3.500 0 0 0 18 0M21 12v3.500M21 12h-3.500', c: 'M21 3L11 13M14 3L8 9M21 10l-6 6M7.500 12.500l1.500 3 3.200.5-2.300 2.300.5 3.200-2.900-1.500-2.900 1.500.5-3.200L2.800 16l3.200-.5z' },
-  human: { q: 'M12 1.500l2.500 4V15h-5V5.500zM6.500 15h11M12 15v6.500M12 6v6.500M10 21.500h4', e: 'M12 20.500S3 15 3 9.300A4.700 4.700 0 0 1 12 7.500a4.700 4.700 0 0 1 9 1.800c0 5.700-9 11.200-9 11.200zM12 9.500v6M9 12.500h6', r: 'M12 5.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15 7.500a5.500 5.500 0 0 0 0 9M12 1v2.500M12 20.500V23M1 12h2.500M20.500 12H23M4.200 4.200l1.800 1.800M18 18l1.800 1.800M4.200 19.800L6 18M18 6l1.800-1.800', c: 'M2 15.500a10 4 0 1 0 20 0 10 4 0 1 0-20 0zM8 15a4 4 0 0 1 8 0M12 3v4.500M5.500 5.500l2.700 3.600M18.500 5.500l-2.700 3.600' },
-} satisfies Record<Cls, Record<Slot, string>>, SHIELD = 'M12 3l8 3v5.500c0 5-3.500 8-8 9.500-4.500-1.500-8-4.500-8-9.500V6z', DASH = 'M4 7h8M2 12h11M4 17h8M14 5l7 7-7 7';
-const AIR: Record<Cls, string> = { orc: 'M3 19C6 9 12 5 21 5M21 5l-6-1.500M21 5l-3 5.500M8 21c1-5 4-9 9-11', elf: 'M3 5l11 6M3 11l8 4M12 5l9 13M21 12v6h-6', human: 'M4 8c4-4 12-4 16 0M20 8v-4M20 8h-4M20 16c-4 4-12 4-16 0M4 16v4M4 16h4M12 10v4M10 12h4' };
-/** The guns' other fire: an iron ball, three arrows, and a ray through two rings. */
-const SHOT: Record<Cls, string> = { orc: 'M10 12a5.500 5.500 0 1 0 11 0 5.500 5.500 0 0 0-11 0zM2 8h5M1 12h6M2 16h5M13.500 9.500l1.500 1.500M18 9.500L16.500 11', elf: 'M3 12h18M17 8.500l4 3.500-4 3.500M3 6l15-3M15 1.500l3.500 1.500-2.500 3M3 18l15 3M16 18l2.500 3-3.500 1.500', human: 'M1 12h22M19 9l4 3-4 3M7 7.500c-2 2-2 7 0 9M13 7.500c-2 2-2 7 0 9' };
-/** Melee over the edge of a stone: a low cut, a spin that tosses, and a staff with rings of light. */
-const VAULT: Record<Cls, string> = { orc: 'M2 20h12v-7M4 9C10 4 17 5 21 11M21 11l.500-4.500M21 11l-4.500-1', elf: 'M2 21h20M4 16c0 3 16 3 16 0M12 13V3M8.500 6.500L12 3l3.500 3.500', human: 'M2 21h20M12 2v15M9.500 5h5M8 17c-2-2-2-5 0-7M16 17c2-2 2-5 0-7M4.500 18c-3-3.500-3-7.500 0-11M19.500 18c3-3.500 3-7.500 0-11' };
-export function icon(cls: Cls, what: Slot | 'block' | 'dash' | 'air' | 'shot' | 'vault') {
-  const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', what === 'block' ? SHIELD : what === 'dash' ? DASH : what === 'air' ? AIR[cls] : what === 'shot' ? SHOT[cls] : what === 'vault' ? VAULT[cls] : LINES[cls][what]); s.append(p); return s;
+import { mix, hex, css, reseed, rnd, settle, sheet, smooth, wash, type Pt } from './paint';
+
+/** The abilities as little painted miniatures on a 24 by 24 grid. Each is a ground color and then shapes from back to front: `f` is a filled wash, a number is a brush line that wide. */
+type Part = [kind: 'f' | number, color: string, path: string];
+type What = Slot | 'block' | 'dash' | 'air' | 'shot' | 'vault';
+const round = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
+const INK = '#2c2430', IRON = '#454050', GOLD = '#eab036', CREAM = '#fff3cf', BLOOD = '#c4281f', STONE = '#a8977c', SHADE = '#786a5c', WOOD = '#7d4c28';
+const SLAB: Part[] = [['f', STONE, 'M-1 17.5h26V25H-1z'], ['f', SHADE, 'M-1 21.500h26V25H-1z']];
+const ART: Record<Cls, Record<Exclude<What, 'block' | 'dash'>, [string, ...Part[]]>> = {
+  orc: {
+    q: ['#dd7434', ['f', '#f3b25a', round(15, 12, 9)], [1.7, CREAM, 'M1 7.500h5M0 12.500h5M1 17.500h4.500'], ['f', '#f4e6c0', 'M10 9L8 1.500l6.500 5zM16 8l4.500-6 .5 8z'], ['f', INK, 'M7 19.500C5.500 11 10 6 15 6c5 0 7 5 7 9l-1 4.500z'], [2.3, GOLD, 'M6.500 19.500h15.500'], [1, GOLD, 'M10 15c1-3.500 3-5.500 6-5.500']],
+    e: ['#d8b45c', [1.4, CREAM, 'M2.500 12a10 10 0 0 1 4-7.500M21.500 14a10 10 0 0 1-3 5.500'], [2.8, WOOD, 'M5 21L14.500 7'], ['f', IRON, 'M11 3.500c5-2.500 11 .5 11.500 7-3.500-1.500-6-.5-8 1.500L9.500 8z'], [1.3, '#f2ecd8', 'M12.500 3c4.500-1 9 2 9.500 7'], ['f', BLOOD, 'M17 13.500c1.700 2.300 2.400 3.600 2.400 4.900a2.400 2.400 0 0 1-4.800 0c0-1.300.7-2.600 2.400-4.900z']],
+    r: ['#79b4c4', ['f', '#f1dfb0', round(18.5, 5.5, 3)], ['f', '#7d9c46', 'M-1 18c8-2 17-2 26 0v7H-1z'], ['f', STONE, 'M7 20.500L7.500 5c1.200-2.500 6-3.500 8-.8L17.500 20.500z'], ['f', SHADE, 'M13 3c1.200 0 2.200.6 2.700 1.500L17.500 20.500H13.500z'], [1.8, '#f0deb4', 'M4 20.500l-2.500-4M7 18.500L5 14.500M20 20.500l2.500-4M18 18l1.500-3.500']],
+    c: ['#6d3f86', [1.6, '#ffd97a', 'M12 0v2M2.500 3.500L4 5M21.500 3.500L20 5M1 12h1.500M22.500 12H24'], ['f', GOLD, 'M12 2.500l8.500 3v6.500c0 5-3.500 8.500-8.500 10.500C7 20.500 3.500 17 3.500 12V5.500z'], ['f', '#b83426', 'M12 5.500l5.700 2v4.700c0 3.500-2.400 5.800-5.700 7.300-3.300-1.500-5.700-3.800-5.700-7.300V7.500z'], [1.5, CREAM, 'M12.500 6l-2.300 4.200 3.600 2-2.600 5']],
+    air: ['#e0843f', ['f', CREAM, 'M2 21C1.500 9 10 2 22 3 13 6 8.500 11.500 7 21z'], ['f', '#f7c860', 'M5 21C5 12 11 6 18 4.500 12 8 8.500 13 7 21z'], [2.2, INK, 'M9 20.500L18.500 9'], ['f', BLOOD, round(15.5, 18, 1.9)], ['f', BLOOD, round(20.5, 14.5, 1.6)], ['f', BLOOD, round(20, 20, 1.2)]],
+    shot: ['#5e6f8e', ['f', '#d8432a', 'M12 5C7 5 5 8 0 6c2 2.500 2 3 1 5.500 2 .5 2 1.500-1 4 5-.5 7 3.500 12 3.500z'], ['f', '#f8b93c', 'M12 8c-4 0-5 1.700-8 1.500 1.500 1.500 1.500 3 0 4.500 3 0 4 2 8 2z'], ['f', INK, round(15.5, 12, 6.5)], ['f', '#8b8798', round(17.2, 9.4, 1.9)]],
+    vault: ['#8cc3c2', ...SLAB, ['f', CREAM, 'M1 14.500C5 7.500 17 5.500 23 10.500 16 9.500 7 10.500 1 14.500z'], [2.2, WOOD, 'M9 15.500L17 8'], ['f', IRON, 'M15 3.500c4.500-1 8 2.500 8 7.500l-6.500-1.500z'], ['f', BLOOD, round(6, 15.5, 1.4)]],
+  },
+  elf: {
+    q: ['#4d63a0', ['f', '#8ea2d6', 'M-1 16c8-4 17-1 26-5v14H-1z'], ['f', '#f7efdb', 'M1.500 12S6 5.500 12 5.500 22.500 12 22.500 12 18 18.500 12 18.500 1.500 12 1.500 12z'], ['f', '#37968c', round(12, 12, 4)], ['f', INK, round(12, 12, 1.8)], [2.6, '#cdb6ec', 'M3 21C9 18 16 9 21.500 3']],
+    e: ['#e2d074', ['f', '#8a4aa0', round(5, 6, 2.2)], ['f', '#8a4aa0', round(20, 9, 1.7)], ['f', '#4c9c3c', 'M12 2s7.500 8 7.500 13a7.500 7.500 0 0 1-15 0C4.500 10 12 2 12 2z'], ['f', '#9ad45c', 'M12 6s4 5 4 8.500a4 4 0 0 1-8 0C8 11 12 6 12 6z'], [1.3, '#f4ffd0', 'M8.500 15.500a3.600 3.600 0 0 0 3.500 3.400']],
+    r: ['#2f4a86', ['f', '#f8e7a4', 'M14 1.500a10.500 10.500 0 1 0 8.500 15A9 9 0 0 1 14 1.500z'], [2.6, '#e58f38', 'M12 21v-7.500M12 14L5.500 9.500M12 14l8.500-3'], ['f', '#fff8e0', round(20, 4, 1.1)], ['f', '#e58f38', round(12, 20, 2)]],
+    c: ['#40357f', [2.4, '#fff0b8', 'M22.500 1.500L11.500 12.500'], [1.8, '#8fd4ec', 'M15 1.500L8.500 8'], [1.8, '#f49ab4', 'M22.500 9.500L16 16'], ['f', '#ffcf46', 'M8.500 9.500l2.300 4.900 5.400.6-4 3.700 1.100 5.300-4.800-2.700L3.700 24l1.100-5.300-4-3.700 5.400-.6z']],
+    air: ['#88c6cd', [1.6, '#3a8494', 'M4.500 2.500v9M20 2.500v5M2 6v4'], ['f', GOLD, 'M8.500 0h7.500v11l5 3.500V19H8.500z'], ['f', '#b97a1e', 'M8.500 9.500h7.500l5 5h-12.500z'], [2, CREAM, 'M4 22h17M4.500 19l-3-2.500M22 21.500l1.500-3']],
+    shot: ['#5fa08c', [1.7, WOOD, 'M2 12h15M3 6.500l13-3M3 17.500l13 3'], ['f', GOLD, 'M16 8l7 4-7 4zM14.500.5l7.500 1.700-5.500 5zM16.500 17l5.500 5-7.500 1.500z'], [1.5, '#d8492f', 'M1 10l3 2-3 2M2 5l3 1-2 2.200M2 16l3 1-2 2.200']],
+    vault: ['#a6d19a', ...SLAB, [2.2, '#2f8890', 'M2 13c0 5 20 5 20 0'], [1.6, CREAM, 'M5 10.500c0 3 14 3 14 0'], ['f', '#ef9d34', 'M12 0l6.500 7H14.500v7.500h-5V7H5.500z']],
+  },
+  human: {
+    q: ['#6a86c4', [1.6, '#ffe48a', 'M3 3l3 3M21 3l-3 3M1.500 11h4M22.500 11h-4'], ['f', CREAM, 'M12-1L8 5v12h4z'], ['f', '#b8364a', 'M12-1l4 6v12h-4z'], [2.6, GOLD, 'M5.500 17.500h13'], [2.4, WOOD, 'M12 18.500V23']],
+    e: ['#f2c55e', ['f', '#fff0b0', round(12, 12, 10)], ['f', '#d8425a', 'M12 21.500S2.500 16 2.500 10.200A5 5 0 0 1 12 8a5 5 0 0 1 9.500 2.200C21.500 16 12 21.500 12 21.500z'], [2.4, CREAM, 'M12 10v7.500M8.700 13h6.600'], [1.5, '#fffbe6', 'M6.500 3.500a5.500 1.700 0 1 0 11 0a5.500 1.700 0 1 0-11 0z']],
+    r: ['#5b3a86', [2, '#ee6e38', 'M12 0v4M12 20v4M0 12h4M20 12h4M3.500 3.500L6 6M18 18l2.500 2.500M3.500 20.500L6 18M18 6l2.500-2.500'], ['f', '#f6a548', round(12, 12, 8)], ['f', '#17111f', round(12, 12, 6.3)]],
+    c: ['#ee9850', ['f', '#5a86b0', 'M-1 16.500h26V25H-1z'], ['f', '#ffe06a', 'M4.500 16.500a7.500 7.500 0 0 1 15 0z'], [2, '#d64a36', 'M12 1.500v4.500M3.500 5l2.700 3.500M20.500 5l-2.700 3.500'], [2, '#fffbe6', 'M1.500 17a10.500 4.500 0 1 0 21 0a10.500 4.500 0 1 0-21 0z']],
+    air: ['#b7dcc0', [2.4, '#2f8f8a', 'M3 8c4.500-5 13.500-5 18 0M21 16c-4.500 5-13.500 5-18 0'], [2, GOLD, 'M21 8.500V3M21 8.500h-5M3 15.500V21M3 15.500h5'], [2.8, '#d8425a', 'M12 8v8M8 12h8']],
+    shot: ['#43598f', ['f', '#eeb23c', 'M-1 7h26v10H-1z'], ['f', '#fff6d0', 'M-1 10h26v4H-1z'], [1.8, '#f08ea4', 'M7 5.500a2.600 6.500 0 1 0 .1 0zM16 5.500a2.600 6.500 0 1 0 .1 0z']],
+    vault: ['#97bce2', ...SLAB, [1.8, CREAM, 'M3 15.500a9 4 0 0 1 18 0'], [1.6, '#ffe48a', 'M6.500 15.500a5.500 2.600 0 0 1 11 0'], [2.4, '#dc9524', 'M12 1v16M8.500 5h7']],
+  },
+};
+const BLOCK: [string, ...Part[]] = ['#7fb0bc', ['f', GOLD, 'M12 1.500l9 3.500v7c0 5.500-4 9-9 11-5-2-9-5.500-9-11V5z'], ['f', '#c04a2c', 'M12 4.500l6.300 2.400v5.300c0 4-2.700 6.500-6.300 8.200z'], ['f', '#2f6f96', 'M12 4.500L5.700 6.900v5.300c0 4 2.700 6.500 6.300 8.200z'], [1.4, CREAM, 'M12 5v15M6 11.500h12']];
+const DASH: [string, ...Part[]] = ['#b9d17e', [2, CREAM, 'M1 6.500h8M0 12h7M1 17.500h8'], [1.3, '#d8582c', 'M3 9.200h6M3 14.800h6'], ['f', '#2b7499', 'M12.500 3l10.500 9-10.500 9v-5.500H9.500v-7h3z']];
+
+const done: Record<string, HTMLCanvasElement> = {};
+/** Paints one miniature: a mottled ground, soft layered shapes with darker rims where the pigment dries, a gold leaf frame and paper grain. Each is painted once. */
+function paintIcon(key: string, [ground, ...parts]: [string, ...Part[]]) {
+  const S = 4.5, s = sheet(24, 24, 0, 0, S), g = s.g, dark = (c: string, k = 0.45) => mix(hex(c), hex('#2a1a26'), k); reseed([...key].reduce((a, c) => a * 31 + c.charCodeAt(0) & 0xfffff, 7) + 3);
+  g.fillStyle = css(mix(hex(ground), [255, 246, 220], 0.12)); g.fillRect(0, 0, 24, 24); for (let i = 0; i < 9; i++) wash(g, Array.from({ length: 9 }, (_, k) => [rnd() * 6 - 3 + 12 + (i % 3 - 1) * 9 + Math.cos(k * 0.7) * 6, 12 + ((i / 3 | 0) - 1) * 9 + Math.sin(k * 0.7) * 6] as Pt), i % 2 ? dark(ground, 0.22) : mix(hex(ground), [255, 250, 225], 0.4), 0.3, 6, 0.4);
+  for (const [kind, color, d] of parts) { const p = new Path2D(d), rgb = hex(color); g.save();
+    if (kind === 'f') { for (let i = 0; i < 6; i++) { g.save(); g.translate((rnd() - 0.5) * 0.7, (rnd() - 0.5) * 0.7); g.globalAlpha = 0.5; g.fillStyle = css(mix(rgb, dark(color, 0.2), rnd() * 0.6)); g.fill(p); g.restore(); } g.clip(p); for (let i = 0; i < 4; i++) wash(g, smooth(Array.from({ length: 6 }, (_, k) => [rnd() * 24 + Math.cos(k) * 4, rnd() * 4 + i * 6 + Math.sin(k) * 4] as Pt), 3), i % 2 ? dark(color, 0.25) : mix(rgb, [255, 250, 230], 0.4), 0.34, 5, 0.3); g.strokeStyle = css(dark(color), 0.6); g.lineWidth = 1.1; g.stroke(p); }
+    else { for (const [w, c, a] of [[kind + 0.9, css(dark(color, 0.6)), 0.4], [kind, css(rgb), 0.6], [kind * 0.85, css(rgb), 0.8], [kind * 0.35, css(mix(rgb, [255, 252, 235], 0.5)), 0.6]] as const) { g.save(); g.translate((rnd() - 0.5) * 0.4, (rnd() - 0.5) * 0.4); g.globalAlpha = a; g.lineWidth = w; g.strokeStyle = c; g.stroke(p); g.restore(); } } g.restore(); }
+  settle(s, 0.5); return wobble(s.c, 1.5);
+}
+/** Lets every edge wander a little, as a hand would. */
+export function wobble(c: HTMLCanvasElement, amount: number) {
+  const g = c.getContext('2d')!, w = c.width, h = c.height, a = g.getImageData(0, 0, w, h), b = g.createImageData(w, h), from = new Uint32Array(a.data.buffer), to = new Uint32Array(b.data.buffer);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = Math.max(0, Math.min(w - 1, Math.round(x + (Math.sin(y * 0.21 + Math.sin(x * 0.07) * 2) + Math.sin(y * 0.53 + x * 0.11) * 0.6) * amount))), v = Math.max(0, Math.min(h - 1, Math.round(y + (Math.sin(x * 0.19 + Math.sin(y * 0.09) * 2) + Math.sin(x * 0.47 - y * 0.13) * 0.6) * amount))); to[y * w + x] = from[v * w + u]!; }
+  g.putImageData(b, 0, 0); return c;
+}
+export function icon(cls: Cls, what: What) {
+  const shared = what === 'block' || what === 'dash', key = shared ? what : cls + what, src = done[key] ??= paintIcon(key, what === 'block' ? BLOCK : what === 'dash' ? DASH : ART[cls][what]);
+  const c = document.createElement('canvas'); c.className = 'icon'; c.width = src.width; c.height = src.height; c.getContext('2d')!.drawImage(src, 0, 0); c.setAttribute('aria-hidden', 'true'); return c;
 }
