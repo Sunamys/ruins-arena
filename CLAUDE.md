@@ -19,8 +19,9 @@ A third-person 5v5 PvP arena game against bots or online with friends, for the b
 1. `npx tsc --noEmit`, `npm test` and `npm run build`.
 2. Look at it and measure it with the scripts below. You cannot hear sounds, so say so and ask the owner to listen.
 3. Commit and push to `main`. The owner asked for no pull requests.
-4. Update the play link (a private Claude artifact made of the single file `dist/index.html`). It does not follow GitHub by itself.
-5. Update the game note without being asked, and tell the owner what changed.
+4. The web version, https://sunamys.github.io/ruins-arena/, deploys itself from `main`. Check that the page is about 1 MB; about 5 KB means the raw source was published, because the Pages source was set to a branch instead of GitHub Actions.
+5. Update the play link (a private Claude artifact made of the single file `dist/index.html`). It does not follow GitHub by itself.
+6. Update the game note without being asked, and tell the owner what changed.
 
 ## Checks
 
