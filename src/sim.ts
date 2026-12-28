@@ -39,7 +39,7 @@ export const JUMP = { squat: 0.067, full: 560, short: 350, again: 500, gravity: 
 /** Tops of the ruins can be stood on. The outer wall cannot be crossed. */
 export const TOP = 150, LEDGE = 26;
 /** Landing a melee parry powers the parrier up: one level for each different person parried while it lasts. */
-export const POWER = { time: 8, max: 3, dmg: 0.15, speed: 0.06, size: 0.07 };
+export const POWER = { time: 8, max: 3, dmg: 0.15, guard: 0.15, speed: 0.06, size: 0.07 };
 export const level = (u: Unit) => u.pow > 0 ? u.powWho.length : 0;
 export const bulk = (u: Unit) => 1 + POWER.size * level(u);
 /** How tall a fighter stands right now, which is what bullets have to meet. */
@@ -217,7 +217,7 @@ export class Match {
 
   private hurt(o: Unit, by: number, n: number, melee: boolean, tick = false) {
     if (!o.alive || o.safe > 0) return; const s = this.units[by]!;
-    if (s.team !== o.team) n *= 1 + POWER.dmg * level(s); if (o.broken > 0) n *= PARRY.hurt; if (o.ultT > 0) n *= 0.65; if (s.ultT > 0 && !melee) n *= 1.1;
+    if (s.team !== o.team) n *= 1 + POWER.dmg * level(s); n *= 1 - POWER.guard * level(o); if (o.broken > 0) n *= PARRY.hurt; if (o.ultT > 0) n *= 0.65; if (s.ultT > 0 && !melee) n *= 1.1;
     o.calm = 0; o.stealth = 0; o.hex = 0; const a = Math.min(o.sh, n); o.sh -= a; o.hp -= n - a;
     if (s.team !== o.team) { s.ult = Math.min(100, s.ult + n * 0.045); if (s.cls === 'warden') s.res = Math.min(100, s.res + n * 0.22); } if (o.cls === 'warden') o.res = Math.min(100, o.res + n * 0.16);
     if (melee && o.cast) { o.cast = null; o.lock = 2; this.events.push({ type: 'interrupt', id: o.id }); }

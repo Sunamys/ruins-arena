@@ -9,10 +9,13 @@ export function flow(x: number, y: number): Int16Array {
   return d;
 }
 const zoneFlow = ZONES.map(z => flow(z.x, z.y));
+/** Team 1 plans on the map turned half way round, so both teams take the same routes from their own side. */
+const seen = (team: 0 | 1, o: { x: number; y: number }) => team ? { x: W - o.x, y: H - o.y } : o;
+const zoneWay = (team: 0 | 1, k: number) => zoneFlow[team ? ZONES.length - 1 - k : k]!;
 function follow(u: Unit, f: Int16Array): [number, number] {
-  const cx = u.x / C | 0, cy = u.y / C | 0; let best = 1e9, bx = 0, by = 0;
-  for (let ay = -1; ay <= 1; ay++) for (let ax = -1; ax <= 1; ax++) { const x = cx + ax, y = cy + ay, k = x + y * GW; if (x < 0 || y < 0 || x >= GW || y >= GH || !open[k] || f[k]! < 0 || (ax && ay && (!open[cx + ax + cy * GW] || !open[cx + y * GW]))) continue; const v = f[k]! + (ax && ay ? 0.4 : 0); if (v < best) { best = v; bx = (x + 0.5) * C - u.x; by = (y + 0.5) * C - u.y; } }
-  return [bx, by];
+  const at = seen(u.team, u), cx = at.x / C | 0, cy = at.y / C | 0; let best = 1e9, bx = 0, by = 0;
+  for (let ay = -1; ay <= 1; ay++) for (let ax = -1; ax <= 1; ax++) { const x = cx + ax, y = cy + ay, k = x + y * GW; if (x < 0 || y < 0 || x >= GW || y >= GH || !open[k] || f[k]! < 0 || (ax && ay && (!open[cx + ax + cy * GW] || !open[cx + y * GW]))) continue; const v = f[k]! + (ax && ay ? 0.4 : 0); if (v < best) { best = v; bx = (x + 0.5) * C - at.x; by = (y + 0.5) * C - at.y; } }
+  return u.team ? [-bx, -by] : [bx, by];
 }
 
 /** Plays with the same inputs a person has: it aims with error, reacts late and misses parries. */
@@ -25,10 +28,10 @@ export class Brain {
     const foe = foes.sort((a, b) => D(a) + (a.hp + a.sh) * 1.2 - D(b) - (b.hp + b.sh) * 1.2)[0];
     if ((this.think -= dt) <= 0) {
       this.think = 0.5 + m.rnd() * 0.5; this.side = m.rnd() < 0.3 ? -this.side : this.side; this.err = (m.rnd() + m.rnd() - 1) * (0.26 - this.skill * 0.2); this.parryRoll = m.rnd() < 0.15 + this.skill * 0.45; this.coverRoll = m.rnd() < 0.2 + this.skill * 0.6; this.spring = m.rnd() < 0.15 + this.skill * 0.4; this.bait = this.skill < 0.45 && m.rnd() < 0.8;
-      const need = ZONES.map((z, k) => ({ k, v: D(z) + (m.zones[k]!.owner === u.team ? 1300 : 0) + m.units.filter(o => o !== u && o.team === u.team && o.alive && Math.hypot(o.x - z.x, o.y - z.y) < 200).length * 420 + (this.zone === k ? -250 : 0) })).sort((a, b) => a.v - b.v)[0]!; this.zone = need.k; this.chase = foe ? flow(foe.x, foe.y) : null;
+      const need = ZONES.map((z, k) => ({ k, v: D(z) + (m.zones[k]!.owner === u.team ? 1300 : 0) + m.units.filter(o => o !== u && o.team === u.team && o.alive && Math.hypot(o.x - z.x, o.y - z.y) < 200).length * 420 + (this.zone === k ? -250 : 0) })).sort((a, b) => a.v - b.v)[0]!; this.zone = need.k; this.chase = foe ? flow(seen(u.team, foe).x, seen(u.team, foe).y) : null;
     }
     const z = ZONES[Math.max(0, this.zone)]!, inZone = D(z) < ZONE_R * 0.7; let mx = 0, my = 0;
-    if (!inZone) [mx, my] = follow(u, zoneFlow[Math.max(0, this.zone)]!);
+    if (!inZone) [mx, my] = follow(u, zoneWay(u.team, Math.max(0, this.zone)));
     if (!foe) { this.react = 0; const l = Math.hypot(mx, my); if (l > 5) i.aim = Math.atan2(my, mx); else i.aim = u.aim + 0.02 * this.side; i.reload = u.ammo < CLASSES[u.cls].gun.mag * 0.5; const n = l || 1; i.mx = mx / n; i.my = my / n; this.heal(m, u, i); return i; }
     this.react += dt; const d = D(foe), lead = d / CLASSES[u.cls].gun.speed, to = Math.atan2(foe.y + foe.vy * lead - u.y, foe.x + foe.vx * lead - u.x); i.aim = to + this.err; i.slope = (foe.z + (foe.slide > 0 ? 25 : foe.low ? 34 : 50) + foe.vz * lead * 0.5 - muzzle(u)) / Math.max(50, d) + this.err * 0.25; i.tx = foe.x; i.ty = foe.y;
     const weak = u.hp + u.sh < 75, want = u.ultT > 0 ? 40 : { warden: 70, stalker: 480, weaver: 360 }[u.cls] + (weak ? 200 : 0), ax = (foe.x - u.x) / d, ay = (foe.y - u.y) / d;
