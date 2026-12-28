@@ -1,7 +1,6 @@
 import '@fontsource/alegreya/latin-500.css';
 import '@fontsource/alegreya/latin-700.css';
 import '@fontsource/alegreya/latin-800.css';
-import '@fontsource/uncial-antiqua/latin-400.css';
 import './style.css';
 import './book.css';
 

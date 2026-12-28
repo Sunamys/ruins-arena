@@ -1,3 +1,5 @@
+/* The book's hand. Its capital H reads as a D, so that one letter comes from the font of the text. */
+@font-face { font-family: 'Uncial Antiqua'; font-display: block; src: url('@fontsource/uncial-antiqua/files/uncial-antiqua-latin-400-normal.woff2') format('woff2'); unicode-range: U+0000-0047, U+0049-00FF, U+0131, U+0152-0153, U+2018-201A, U+201C-201E, U+2013-2014, U+2026; }
 /* The interface as an illuminated book: the pictures come from src/easel.ts, which paints them when the game opens. */
 :root { --hand: 'Uncial Antiqua', 'Alegreya', serif; --body: 'Alegreya', Georgia, serif; --rubric: #a32a1c; --lapis: #234a8c; }
 body, button, select, #online input, .bar span, #foes span, #meter div { font-family: var(--body); } body { font-variant-numeric: lining-nums; }
@@ -55,5 +57,5 @@ th { font: 400 16px/1.2 var(--hand); color: var(--lapis); } th, td { border-bott
 #lobby { width: min(1240px, calc(100% - 16px)); padding-bottom: 0; } #lobby .cls ul { font-size: 14.5px; line-height: 1.22; } #lobby #row { position: sticky; bottom: 0; z-index: 2; background: var(--vellum) center / 700px 700px; padding: 8px 0 10px; border-top: 2px solid #b98f45; }
 #pause { gap: 8px; } #pause button { min-height: 0; padding: 7px 12px; } #pause label, #pause .row { margin: 2px 0; }
 
-/* In this old hand a small capital H reads as a D, so the short names under the king are in the plain one. */
-#foes .add b { font-family: var(--body) !important; font-weight: 700 !important; }
+/* Names of people and demons are written in the book's hand, like the headings. */
+#foes .add b, #meter span, #feed span, #teams li, td:first-child, #pops span, #online #name { font-family: var(--hand) !important; font-weight: 400 !important; }
