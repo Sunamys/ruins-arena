@@ -1,4 +1,4 @@
-import { CLASSES, FLOW, H, MELEE, PARRY, R, WALLS, W, ZONES, ZONE_R, idle, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
+import { CLASSES, FLOW, H, MELEE, PARRY, R, SWEEP, WALLS, W, ZONES, ZONE_R, idle, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
 const C = 40, GW = W / C, GH = Math.ceil(H / C);
 const open = Array.from({ length: GW * GH }, (_, i) => { const x = (i % GW + 0.5) * C, y = ((i / GW | 0) + 0.5) * C; return !WALLS.some(w => x > w.x - R + 2 && x < w.x + w.w + R - 2 && y > w.y - R + 2 && y < w.y + w.h + R - 2); });
 const cell = (x: number, y: number) => Math.min(GW - 1, Math.max(0, x / C | 0)) + Math.min(GH - 1, Math.max(0, y / C | 0)) * GW;
@@ -56,13 +56,15 @@ export class Brain {
     this.wait -= dt;
     if (this.melee > 0) { this.melee -= dt; i.melee = true; return i; }
     if (d < meleeReach(u, 'light') + meleeLunge(u, 'light') * 0.7 && !u.melee && u.parry <= 0 && this.wait <= (fooled ? 0.35 : 0) && (!guarded || fooled || weakSide(foe, u))) { this.wait = 0.5 + m.rnd() * 0.9; this.melee = m.rnd() < (foe.stun > 0 || foe.root > 0 ? 0.9 : 0.35) ? MELEE.hold + 0.08 : 0.05; i.melee = true; return i; }
+    // A Warden dropping low is about to sweep: jump it.
+    if (!u.air && this.hop <= 0 && m.rnd() < 0.09 * this.skill && foes.some(o => o.cls === 'warden' && o.cast?.slot === 'e' && o.cast.t > 0.1 && D(o) < SWEEP.r + 50)) this.hop = 0.12;
     // Now and then a hop to spoil someone's aim.
     if (!u.air && this.hop <= 0 && !u.cast && u.calm < 1 && m.rnd() < 0.006 * this.skill) this.hop = m.rnd() < 0.5 ? 0.02 : 0.12;
     if (foe.hex > 0 && foes.length > 1) return i;
     if (weak && u.cd.dash <= 0 && d < 300 && m.rnd() < 0.03) { i.dash = true; i.mx = -ax; i.my = -ay; }
     const ok = (s: 'q' | 'e' | 'r') => u.cd[s] <= 0 && u.res >= kit[s].cost && u.gcd <= 0 && !u.cast && u.lock <= 0; const p = m.rnd() < 0.05;
     if (p && u.ult >= 100 && !u.cast && (u.cls === 'warden' ? d < 260 : d < 560)) i.c = true;
-    else if (p && u.cls === 'warden') { if (ok('q') && d > 130 && d < 400) i.q = true; else if (ok('r') && d < 160) i.r = true; else if (ok('e') && d < 230) i.e = true; }
+    else if (p && u.cls === 'warden') { if (ok('q') && d > 130 && d < 400) i.q = true; else if (ok('r') && d < 160) i.r = true; else if (ok('e') && d < SWEEP.r - 15 && !u.air && foe.z - u.z < SWEEP.over && foe.stun <= 0) i.e = true; }
     else if (p && u.cls === 'stalker') { if (ok('e') && foe.venom <= 0) i.e = true; else if (ok('q') && weak) i.q = true; else if (ok('r') && (d < 260 || inZone)) i.r = true; }
     else if (p && u.cls === 'weaver') { if (weak && ok('e')) { i.e = true; i.tx = u.x; i.ty = u.y; } else if (ok('r') && d < 540 && d > 130 && foe.drN === 0) i.r = true; else if (ok('q') && d > 130) i.q = true; }
     if (!u.cast && !i.q && !i.e && !i.r && !i.c && !(guarded && foe.stam > 0.4 && m.rnd() < 0.4 + this.skill * 0.6) && Math.abs(turn(u.aim, to)) < 0.3 && d < CLASSES[u.cls].gun.range * 0.95) i.fire = true;

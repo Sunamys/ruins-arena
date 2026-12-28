@@ -17,7 +17,7 @@ export interface ClassDef { name: string; role: string; hp: number; speed: numbe
 export const CLASSES: Record<Cls, ClassDef> = {
   warden: { name: 'Warden', role: 'Armoured bruiser who closes in and holds ground', hp: 140, speed: 270, resource: 'Rage',
     gun: { name: 'Scattergun', dmg: 9, n: 7, cd: 0.85, range: 330, speed: 1150, spread: 0.17, mag: 6, reload: 1.6 },
-    kit: { q: { name: 'Charge', text: 'Rush forward. Roots the first enemy you hit.', cost: 0, cd: 11, cast: 0 }, e: { name: 'Long reach', text: 'Your melee reaches 70% further for 5 seconds.', cost: 25, cd: 14, cast: 0 }, r: { name: 'Ground slam', text: 'Hit and slow everyone around you.', cost: 30, cd: 8, cast: 0.35 }, c: { name: 'Earthbreaker', text: 'Ultimate. For 8 seconds your melee hits all around you, much harder.', cost: 0, cd: 0, cast: 0.5 } } },
+    kit: { q: { name: 'Charge', text: 'Rush forward. Roots the first enemy you hit.', cost: 0, cd: 11, cast: 0 }, e: { name: 'Leg sweep', text: 'Spin low and knock down everyone around you. Jump to avoid it.', cost: 25, cd: 14, cast: 0.35 }, r: { name: 'Ground slam', text: 'Hit and slow everyone around you.', cost: 30, cd: 8, cast: 0.35 }, c: { name: 'Earthbreaker', text: 'Ultimate. For 8 seconds your melee hits all around you, much harder.', cost: 0, cd: 0, cast: 0.5 } } },
   stalker: { name: 'Stalker', role: 'Long-range hunter who picks when to fight', hp: 95, speed: 305, resource: 'Energy',
     gun: { name: 'Long rifle', dmg: 41, n: 1, cd: 0.7, range: 980, speed: 2100, spread: 0.012, mag: 8, reload: 1.7 },
     kit: { q: { name: 'Vanish', text: 'Go unseen for 4 seconds. Melee from hiding hits 60% harder.', cost: 40, cd: 16, cast: 0 }, e: { name: 'Venom shot', text: 'Poisons the target for 8 seconds.', cost: 30, cd: 7, cast: 0 }, r: { name: 'Snare trap', text: 'Place a hidden trap that roots.', cost: 30, cd: 12, cast: 0.4 }, c: { name: 'Starfall', text: 'Ultimate. Loose a fan of piercing bolts.', cost: 0, cd: 0, cast: 0.6 } } },
@@ -26,10 +26,11 @@ export const CLASSES: Record<Cls, ClassDef> = {
     kit: { q: { name: 'Rime bolt', text: 'Heavy bolt that slows by half.', cost: 18, cd: 2.5, cast: 1.1 }, e: { name: 'Mend', text: 'Heal the ally nearest your cursor, or yourself.', cost: 26, cd: 3, cast: 1.4 }, r: { name: 'Hex', text: 'Disable an enemy for 3 seconds. Any damage breaks it.', cost: 24, cd: 15, cast: 1.2 }, c: { name: 'Tempest', text: 'Ultimate. Call a storm that burns and slows an area.', cost: 0, cd: 0, cast: 0.9 } } },
 };
 export const MELEE = { light: { wind: 0.17, rec: 0.3, dmg: 42, reach: 62, arc: 0.9, lunge: 105, speed: 900 }, heavy: { wind: 0.5, rec: 0.55, dmg: 95, reach: 70, arc: 0.75, lunge: 205, speed: 980 }, assist: 0.55, stop: 52, hold: 0.2 };
-export const REACH = { time: 5, mult: 1.7 };
+/** The Warden's leg sweep: knocks down everyone within `r` whose feet are lower than `over`, so a jump clears it. */
+export const SWEEP = { r: 135, dmg: 24, stun: 1.3, over: 16, push: 170 };
 /** How far a melee swing lands right now, with every bonus counted. */
-export const meleeLunge = (u: Unit, kind: 'light' | 'heavy') => MELEE[kind].lunge * (u.reach > 0 ? REACH.mult : 1);
-export const meleeReach = (u: Unit, kind: 'light' | 'heavy') => MELEE[kind].reach * (u.reach > 0 ? REACH.mult : 1) * bulk(u) + (u.ultT > 0 ? 55 : 0);
+export const meleeLunge = (_u: Unit, kind: 'light' | 'heavy') => MELEE[kind].lunge;
+export const meleeReach = (u: Unit, kind: 'light' | 'heavy') => MELEE[kind].reach * bulk(u) + (u.ultT > 0 ? 55 : 0);
 /** Crouch halves speed and steadies aim. Crouching out of a dash above `from` slides: it keeps the speed, sheds `drag` a second, steers a little, and ends below `to`. */
 export const SLIDE = { from: 480, to: 230, drag: 750, steer: 1.7, walk: 0.5, late: 0.7 };
 /** How wide shots spread right now: worse on the move, tighter when low. */
@@ -62,13 +63,13 @@ export interface Unit {
   cd: Record<'q' | 'e' | 'r' | 'dash' | 'parry', number>; gcd: number; lock: number;
   cast: { slot: Slot; t: number; dur: number; tx: number; ty: number } | null;
   melee: { kind: 'light' | 'heavy'; phase: 'wind' | 'strike' | 'rec'; t: number; hit: number[]; tgt?: number; dir?: number; v?: number; len?: number } | null; hold: number;
-  parry: number; pOn: boolean; pT: number; stam: number; flow: number; low: boolean; slide: number; stun: number; root: number; slow: number; hex: number; stealth: number; reach: number; ultT: number; rush: number; rushDir: number; dashT: number;
+  parry: number; pOn: boolean; pT: number; stam: number; flow: number; low: boolean; slide: number; stun: number; root: number; slow: number; hex: number; stealth: number; trip: number; ultT: number; rush: number; rushDir: number; dashT: number;
   venom: number; venomBy: number; drN: number; drT: number; ammo: number; reload: number; fireCd: number; k: number; d: number; prev: Input;
 }
 export interface Shot { x: number; y: number; z: number; sl: number; vx: number; vy: number; left: number; dmg: number; team: 0 | 1; by: number; kind: 'gun' | 'rime' | 'venom' | 'star'; hit: number[] }
 export interface Field { kind: 'trap' | 'tempest'; x: number; y: number; r: number; t: number; team: 0 | 1; by: number; arm: number }
 export interface Zone { owner: -1 | 0 | 1; prog: number } // prog runs from -1 (team 0) to 1 (team 1)
-export type Ev = { type: 'shot'; id: number; x: number; y: number; aim: number } | { type: 'dmg'; id: number; by: number; n: number; x: number; y: number; melee: boolean } | { type: 'heal'; id: number; n: number } | { type: 'kill'; id: number; by: number } | { type: 'swing'; id: number; heavy: boolean } | { type: 'parried'; id: number; by: number; saved: number; x: number; y: number } | { type: 'deflect'; id: number; x: number; y: number } | { type: 'broken'; id: number } | { type: 'power'; id: number; level: number } | { type: 'jump'; id: number; again: boolean } | { type: 'land'; id: number; v: number } | { type: 'slide'; id: number } | { type: 'cc'; id: number; kind: string } | { type: 'interrupt'; id: number } | { type: 'cast'; id: number; slot: Slot } | { type: 'slam'; x: number; y: number; z: number; r: number } | { type: 'zone'; i: number; team: 0 | 1 } | { type: 'deny'; id: number; why: string } | { type: 'spawn'; id: number } | { type: 'over' };
+export type Ev = { type: 'shot'; id: number; x: number; y: number; aim: number } | { type: 'dmg'; id: number; by: number; n: number; x: number; y: number; melee: boolean } | { type: 'heal'; id: number; n: number } | { type: 'kill'; id: number; by: number } | { type: 'swing'; id: number; heavy: boolean } | { type: 'parried'; id: number; by: number; saved: number; x: number; y: number } | { type: 'deflect'; id: number; x: number; y: number } | { type: 'broken'; id: number } | { type: 'power'; id: number; level: number } | { type: 'jump'; id: number; again: boolean } | { type: 'land'; id: number; v: number } | { type: 'slide'; id: number } | { type: 'cc'; id: number; kind: string } | { type: 'interrupt'; id: number } | { type: 'cast'; id: number; slot: Slot } | { type: 'sweep'; id: number } | { type: 'slam'; x: number; y: number; z: number; r: number } | { type: 'zone'; i: number; team: 0 | 1 } | { type: 'deny'; id: number; why: string } | { type: 'spawn'; id: number } | { type: 'over' };
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 export const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -99,7 +100,7 @@ export class Match {
   }
   spawn(u: Unit) {
     const c = CLASSES[u.cls], i = this.units.filter(o => o.team === u.team).indexOf(u), y = H / 2 + (i - 1) * 90 * (u.team ? -1 : 1); // the map is turned half way round for team 1, so its line-up is too
-    Object.assign(u, { x: u.team ? W - 170 : 170, y, vx: 0, vy: 0, aim: u.team ? Math.PI : 0, hp: c.hp, sh: SHIELD, res: u.cls === 'warden' ? 30 : 100, calm: 9, alive: true, respawn: 0, safe: 1.5, cd: { q: 0, e: 0, r: 0, dash: 0, parry: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, parry: 0, pOn: false, pT: 9, stam: 1, z: 0, vz: 0, air: false, jumps: 1, squat: 0, land: 0, fast: false, tilt: 0, broken: 0, pow: 0, powWho: [], flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, stealth: 0, reach: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, venom: 0, venomBy: -1, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
+    Object.assign(u, { x: u.team ? W - 170 : 170, y, vx: 0, vy: 0, aim: u.team ? Math.PI : 0, hp: c.hp, sh: SHIELD, res: u.cls === 'warden' ? 30 : 100, calm: 9, alive: true, respawn: 0, safe: 1.5, cd: { q: 0, e: 0, r: 0, dash: 0, parry: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, parry: 0, pOn: false, pT: 9, stam: 1, z: 0, vz: 0, air: false, jumps: 1, squat: 0, land: 0, fast: false, tilt: 0, broken: 0, pow: 0, powWho: [], flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, stealth: 0, trip: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, venom: 0, venomBy: -1, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
     this.events.push({ type: 'spawn', id: u.id });
   }
 
@@ -116,7 +117,7 @@ export class Match {
   private tick(u: Unit, i: Input) {
     const c = CLASSES[u.cls], down = (v: number) => Math.max(0, v - DT);
     for (const k of ['q', 'e', 'r', 'dash', 'parry'] as const) u.cd[k] = down(u.cd[k]);
-    for (const k of ['gcd', 'lock', 'stun', 'root', 'slow', 'hex', 'stealth', 'reach', 'ultT', 'fireCd', 'dashT', 'parry', 'safe', 'broken', 'pow', 'land'] as const) u[k] = down(u[k]);
+    for (const k of ['gcd', 'lock', 'stun', 'root', 'slow', 'hex', 'stealth', 'trip', 'ultT', 'fireCd', 'dashT', 'parry', 'safe', 'broken', 'pow', 'land'] as const) u[k] = down(u[k]);
     if ((u.drT = down(u.drT)) === 0) u.drN = 0; if (u.pow <= 0 && u.powWho.length) u.powWho = [];
     u.calm += DT; if (u.calm > 4.5) { u.sh = Math.min(SHIELD, u.sh + 42 * DT); if (u.calm > 8) u.hp = Math.min(c.hp, u.hp + 12 * DT); }
     u.res = Math.max(0, Math.min(100, u.res + (u.cls === 'warden' ? (u.calm > 5 ? -1.5 : 2) : u.cls === 'stalker' ? 12 : 4.5) * DT)); u.ult = Math.min(100, u.ult + 0.85 * DT);
@@ -182,6 +183,7 @@ export class Match {
     if (u.lock > 0) return this.deny(u, 'Interrupted'); if (u.cast || u.gcd > 0) return;
     if (s === 'c') { if (u.ult < 100) return this.deny(u, 'Ultimate not ready'); } else if (u.cd[s] > 0) return this.deny(u, `${a.name} not ready`);
     if (u.res < a.cost) return this.deny(u, `Not enough ${CLASSES[u.cls].resource.toLowerCase()}`);
+    if (s === 'e' && u.cls === 'warden' && u.air) return this.deny(u, 'Land first');
     if (s === 'q' && u.cls === 'warden' && u.root > 0) return this.deny(u, 'Rooted');
     if (s === 'r' && u.cls === 'weaver' && !this.pick(u, i.tx, i.ty)) return this.deny(u, 'Aim at an enemy');
     u.gcd = GCD; if (a.cast) { u.cast = { slot: s, t: 0, dur: a.cast, tx: i.tx, ty: i.ty }; u.stealth = 0; } else this.resolve(u, s, i.tx, i.ty);
@@ -195,7 +197,7 @@ export class Match {
     if (s === 'c') u.ult = 0; else { u.cd[s] = a.cd; u.res -= a.cost; } u.safe = 0; this.events.push({ type: 'cast', id: u.id, slot: s });
     const foes = (r: number) => this.units.filter(o => o.team !== u.team && o.alive && dist(o, u) < r + R && Math.abs(o.z - u.z) < 45 && sees(u, o));
     if (u.cls === 'warden') {
-      if (s === 'q') { u.rush = 0.5; u.rushDir = u.aim; } else if (s === 'e') u.reach = REACH.time; else if (s === 'c') { u.ultT = 8; u.sh = SHIELD; }
+      if (s === 'q') { u.rush = 0.5; u.rushDir = u.aim; } else if (s === 'e') this.sweep(u); else if (s === 'c') { u.ultT = 8; u.sh = SHIELD; }
       else { this.events.push({ type: 'slam', x: u.x, y: u.y, z: u.z, r: 170 }); for (const o of foes(170)) { this.hurt(o, u.id, 38, false); this.cc(o, 'slow', 3); } }
     } else if (u.cls === 'stalker') {
       if (s === 'q') { u.stealth = 4; u.venom = 0; } else if (s === 'e') this.shoot(u, 'venom', u.aim, 1300, 800, 18);
@@ -207,12 +209,17 @@ export class Match {
     else { const d = Math.min(620, Math.hypot(tx - u.x, ty - u.y)), a2 = Math.atan2(ty - u.y, tx - u.x), l = Math.max(0, ray(u.x, u.y, Math.cos(a2), Math.sin(a2), d) - 5); this.fields.push({ kind: 'tempest', x: u.x + Math.cos(a2) * l, y: u.y + Math.sin(a2) * l, r: 190, t: 6, team: u.team, by: u.id, arm: 0 }); }
   }
 
+  private sweep(u: Unit) {
+    this.events.push({ type: 'sweep', id: u.id });
+    for (const o of this.units) { if (o.team === u.team || !o.alive || o.safe > 0 || dist(o, u) >= SWEEP.r + R || o.z - u.z > SWEEP.over || o.z - u.z < -40 || !sees(u, o)) continue; const a = Math.atan2(o.y - u.y, o.x - u.x); this.hurt(o, u.id, SWEEP.dmg, false); if (!o.alive) continue; const was = o.stun; this.cc(o, 'stun', SWEEP.stun, 'Knocked down'); if (o.stun > was) { o.trip = o.stun; o.vx = Math.cos(a) * SWEEP.push; o.vy = Math.sin(a) * SWEEP.push; } }
+  }
+
   /** Crowd control wears off faster each time it lands within 12 seconds, so nobody is locked down forever. */
-  private cc(u: Unit, kind: 'stun' | 'root' | 'slow' | 'hex', dur: number) {
+  private cc(u: Unit, kind: 'stun' | 'root' | 'slow' | 'hex', dur: number, label?: string) {
     if (u.safe > 0) return;
     if (kind !== 'slow') { const m = [1, 0.5, 0.25, 0][Math.min(3, u.drN)]!; u.drN++; u.drT = 12; dur *= m; if (!dur) { this.events.push({ type: 'cc', id: u.id, kind: 'Immune' }); return; } }
     u[kind] = Math.max(u[kind], dur); if (kind === 'stun' || kind === 'hex') { u.cast = null; u.melee = null; u.hold = 0; u.rush = 0; } u.stealth = 0;
-    this.events.push({ type: 'cc', id: u.id, kind: { stun: 'Stunned', root: 'Rooted', slow: 'Slowed', hex: 'Hexed' }[kind] });
+    this.events.push({ type: 'cc', id: u.id, kind: label ?? { stun: 'Stunned', root: 'Rooted', slow: 'Slowed', hex: 'Hexed' }[kind] });
   }
 
   private hurt(o: Unit, by: number, n: number, melee: boolean, tick = false) {

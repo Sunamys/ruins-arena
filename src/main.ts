@@ -65,7 +65,7 @@ function hud(dt: number) {
   const n = level(me); $('pow').hidden = !n; if (n) { sx('#pow i', me.pow / POWER.time); text(q1('#pow span'), `Power ${n}: deal ${Math.round(n * POWER.dmg * 100)}% more, take ${Math.round(n * POWER.guard * 100)}% less`); }
   text(q1('#ammo b'), me.reload > 0 ? '…' : String(me.ammo)); text(q1('#ammo span'), me.reload > 0 ? 'reloading' : `of ${c.gun.mag}`);
   $('cast').hidden = !me.cast; if (me.cast) { sx('#cast i', me.cast.t / me.cast.dur); text(q1('#cast span'), c.kit[me.cast.slot].name); }
-  if (!me.alive) say(`Back in ${Math.max(1, Math.ceil(me.respawn))}`, 0.1); else if (me.broken > 0) say('Shield broken', 0.1); else if (me.stun > 0) say('Stunned', 0.1); else if (me.hex > 0) say('Hexed', 0.1); else if ((msgT -= dt) <= 0) text($('msg'), '');
+  if (!me.alive) say(`Back in ${Math.max(1, Math.ceil(me.respawn))}`, 0.1); else if (me.broken > 0) say('Shield broken', 0.1); else if (me.trip > 0) say('Knocked down', 0.1); else if (me.stun > 0) say('Stunned', 0.1); else if (me.hex > 0) say('Hexed', 0.1); else if ((msgT -= dt) <= 0) text($('msg'), '');
 }
 function events(m: Match) {
   for (const e of m.events) {

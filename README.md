@@ -40,4 +40,6 @@ Needs Node.js 22.18 or newer.
 
 Ctrl+W closes a browser tab, and a page cannot block that. Play in full screen (Chrome and Edge hand those keys to the game there), or crouch with Z.
 
+The Warden's melee is a headbutt, and its E is a leg sweep that knocks down everyone nearby unless they jump.
+
 Not built yet: online play, gamepad and touch controls.
