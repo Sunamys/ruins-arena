@@ -47,9 +47,10 @@ export const tall = (u: Unit) => (u.slide > 0 ? 50 : u.low ? 68 : 100) * bulk(u)
 /** The shield shrinks as its charge runs down, and covers less for teammates. */
 export const guard = (u: Unit) => 0.6 + 0.4 * u.stam;
 export const muzzle = (u: Unit) => u.z + (u.slide > 0 ? 32 : u.low ? 42 : 57) * bulk(u);
-/** Held parry, run like a Melee shield: a charge that drains while up (`time` seconds), drops with each hit, and refills once lowered. Losing all of it breaks the shield: `stun` seconds helpless, taking `hurt` times the damage.
+/** Held parry, run like a Melee shield: it soaks up `hp` points of damage, one for one, and then breaks. Holding it also leaks slowly (`leak` seconds from full to empty). It recharges only while lowered (`refill` seconds from empty).
+ *  Breaking means `stun` seconds helpless, taking `hurt` times the damage, and starting again from the `back` share of the charge. `stam` on a unit is the share left, 0 to 1.
  *  It is a full circle that turns bullets and covers teammates within `cover` of a swing's path. `weak` is the half-angle of the weak spot in the back, which only counts for melee aimed at the parrier. */
-export const PARRY = { time: 3.5, min: 0.16, refill: 7, wait: 0.5, back: 0.5, stun: 3, hurt: 1.5, pop: 430, weak: 40 * Math.PI / 180, cover: 58, again: 0.12, perDmg: 0.0024, light: 0.14, heavy: 0.3, bounce: 0.2, brake: 4500 };
+export const PARRY = { hp: 150, leak: 12, min: 0.16, refill: 9, back: 0.5, stun: 3, hurt: 1.5, pop: 430, weak: 40 * Math.PI / 180, cover: 58, again: 0.12, bounce: 0.2, brake: 4500 };
 /** Momentum: builds while running, fills at once on a dash, and lengthens the next dash. */
 export const FLOW = { build: 1.7, fade: 1.1, speed: 0.32, dash: 640, dashFlow: 300, dashCd: 4 };
 const SHIELD = 100, GCD = 0.7;
@@ -132,8 +133,8 @@ export class Match {
     const c = CLASSES[u.cls];
     // Parry: up for as long as the key is held and the charge lasts, with both feet on the ground.
     if (i.parry && !u.pOn && !u.melee && !u.rush && !u.air && !u.squat && u.cd.parry <= 0 && u.stam > 0.08) { u.pOn = true; u.pT = 0; u.cast = null; u.hold = 0; }
-    if (u.pOn) { u.pT += DT; u.stam -= DT / PARRY.time; if (u.stam <= 0) { this.shatter(u); return; } if (u.air || (!i.parry && u.pT >= PARRY.min)) this.lower(u); else { u.parry = 0.05; u.stealth = 0; } }
-    else { u.pT += DT; if (u.pT > PARRY.wait) u.stam = Math.min(1, u.stam + DT / PARRY.refill); }
+    if (u.pOn) { u.pT += DT; u.stam -= DT / PARRY.leak; if (u.stam <= 0) { this.shatter(u); return; } if (u.air || (!i.parry && u.pT >= PARRY.min)) this.lower(u); else { u.parry = 0.05; u.stealth = 0; } }
+    else u.stam = Math.min(1, u.stam + DT / PARRY.refill);
     if (edge('dash') && !u.rush) { if (u.cd.dash > 0) this.deny(u, 'Dash not ready'); else if (u.root > 0) this.deny(u, 'Rooted'); else if (!u.melee) { const l = Math.hypot(i.mx, i.my), dx = l ? i.mx / l : Math.cos(u.aim), dy = l ? i.my / l : Math.sin(u.aim); const v = FLOW.dash + FLOW.dashFlow * u.flow; u.vx = dx * v; u.vy = dy * v; u.dashT = 0.2; u.flow = 1; u.cd.dash = FLOW.dashCd; u.cast = null; if (u.air) { u.vz = -150; u.fast = false; } } }
     // Melee: tap for light, hold for heavy.
     if (!u.melee && u.parry <= 0 && !u.rush) {
@@ -153,6 +154,8 @@ export class Match {
       this.events.push({ type: 'shot', id: u.id, x: u.x + Math.cos(u.aim) * 46, y: u.y + Math.sin(u.aim) * 46, aim: u.aim });
     }
   }
+  /** The shield takes this much damage in place of whoever is behind it. */
+  private soak(u: Unit, n: number) { u.stam -= n / PARRY.hp; }
   private lower(u: Unit) { u.pOn = false; u.parry = 0; u.pT = 0; u.cd.parry = PARRY.again; }
   /** The shield is gone: thrown up, helpless, and easier to hurt until it wears off. */
   private shatter(u: Unit) { this.lower(u); u.stam = PARRY.back; u.stun = u.broken = PARRY.stun; u.cast = null; u.melee = null; u.hold = 0; u.slide = 0; u.vx *= 0.2; u.vy *= 0.2; u.vz = PARRY.pop; u.air = true; u.fast = false; this.events.push({ type: 'broken', id: u.id }); }
@@ -261,7 +264,7 @@ export class Match {
   }
   /** A swing that meets a shield bounces off. It costs the shield charge, and powers up whoever held it. */
   private parried(u: Unit, o: Unit) {
-    const m = u.melee!, t = m.tgt, a = Math.atan2(u.y - o.y, u.x - o.x); o.stam -= PARRY[m.kind]; this.events.push({ type: 'parried', id: u.id, by: o.id, saved: t === undefined || t === o.id ? -1 : t, x: (u.x + o.x) / 2, y: (u.y + o.y) / 2 });
+    const m = u.melee!, t = m.tgt, a = Math.atan2(u.y - o.y, u.x - o.x); this.soak(o, MELEE[m.kind].dmg * (u.stealth > 0 ? 1.6 : 1) * (u.ultT > 0 ? 1.5 : 1) * (1 + POWER.dmg * level(u))); this.events.push({ type: 'parried', id: u.id, by: o.id, saved: t === undefined || t === o.id ? -1 : t, x: (u.x + o.x) / 2, y: (u.y + o.y) / 2 });
     m.phase = 'rec'; m.t = 0; m.v = 0; u.stealth = 0; u.vx = Math.cos(a) * 300; u.vy = Math.sin(a) * 300; o.vx -= Math.cos(a) * 110; o.vy -= Math.sin(a) * 110; if (o.stam <= 0) return;
     o.ult = Math.min(100, o.ult + 5); if (!o.powWho.includes(u.id) && o.powWho.length < POWER.max) o.powWho.push(u.id); o.pow = POWER.time; this.events.push({ type: 'power', id: o.id, level: o.powWho.length });
   }
@@ -301,7 +304,7 @@ export class Match {
       let stop = wall < go - 0.001;
       for (const { o, t } of hits) {
         // Bullets that meet a parry fly back at the shooter, or where the defender is looking if that is elsewhere. Spells pass through.
-        if (s.kind === 'gun' && o.parry > 0 && o.safe <= 0) { const from = this.units[s.by]!, back = Math.atan2(from.y - o.y, from.x - o.x), home = from.alive && from.stealth <= 0 && Math.abs(turn(o.aim, back)) < 0.5 && sees(o, from), a = (home ? back : o.aim) + (this.rnd() - 0.5) * 0.06; o.stam -= s.dmg * PARRY.perDmg; const far = dist(from, o) || 1; Object.assign(s, { z: o.z + 55, sl: !home ? o.tilt : (from.z + 50 - o.z - 55) / far, x: o.x + Math.cos(a) * 20, y: o.y + Math.sin(a) * 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v, left: 760, dmg: s.dmg * PARRY.bounce, team: o.team, by: o.id, hit: [o.id] }); if (ray(o.x, o.y, Math.cos(a), Math.sin(a), 21) < 20.9) s.left = 0; o.ult = Math.min(100, o.ult + 0.3); this.events.push({ type: 'deflect', id: o.id, x: o.x - dx * 54, y: o.y - dy * 54 }); continue next; }
+        if (s.kind === 'gun' && o.parry > 0 && o.safe <= 0) { const from = this.units[s.by]!, back = Math.atan2(from.y - o.y, from.x - o.x), home = from.alive && from.stealth <= 0 && Math.abs(turn(o.aim, back)) < 0.5 && sees(o, from), a = (home ? back : o.aim) + (this.rnd() - 0.5) * 0.06; this.soak(o, s.dmg * (1 + POWER.dmg * level(from)) * (from.ultT > 0 ? 1.1 : 1)); const far = dist(from, o) || 1; Object.assign(s, { z: o.z + 55, sl: !home ? o.tilt : (from.z + 50 - o.z - 55) / far, x: o.x + Math.cos(a) * 20, y: o.y + Math.sin(a) * 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v, left: 760, dmg: s.dmg * PARRY.bounce, team: o.team, by: o.id, hit: [o.id] }); if (ray(o.x, o.y, Math.cos(a), Math.sin(a), 21) < 20.9) s.left = 0; o.ult = Math.min(100, o.ult + 0.3); this.events.push({ type: 'deflect', id: o.id, x: o.x - dx * 54, y: o.y - dy * 54 }); continue next; }
         s.hit.push(o.id); this.hurt(o, s.by, s.dmg, false); if (o.alive && s.kind === 'rime') this.cc(o, 'slow', 2.5); if (o.alive && s.kind === 'venom' && o.safe <= 0) { o.venom = 8; o.venomBy = s.by; } if (s.kind !== 'star') { s.x += dx * t; s.y += dy * t; s.z += s.sl * t; stop = true; s.left = 0; break; } }
       if (s.left > 0) { s.x += dx * wall; s.y += dy * wall; s.z += s.sl * wall; s.left -= go; } if (stop) s.left = 0;
     }
