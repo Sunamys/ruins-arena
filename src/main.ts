@@ -10,7 +10,7 @@ import { canPlay, host, inviteCode, inviteLink, join, newCode, type Wire } from 
 import * as binds from './keys';
 import { icon } from './icons';
 import { View, type Look } from './view';
-import { setMuted, setVolume, sfx, unlock } from './audio';
+import { music, setMusic, setMuted, setVolume, sfx, unlock } from './audio';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T, ALL: Cls[] = ['orc', 'elf', 'goblin'];
 let match: Match | null = null, me: Unit, brains: (Brain | null)[] = [], view: View, pick: Cls = 'orc', live = false, muted = false, attract = true, msgT = 0;
@@ -132,6 +132,7 @@ function frame(now: number) {
   if (attract) { look.yaw += Math.atan2(Math.sin(me.aim - look.yaw), Math.cos(me.aim - look.yaw)) * (1 - Math.exp(-2 * dt)); look.pitch = -0.16; } else if (live) edges(dt);
   m = match!; const off = net?.kind === 'guest' && net.game ? net.game.off : null, shift = (k: number) => off?.forEach((o, i) => { const u = m.units[i]!; u.x += o.x * k; u.y += o.y * k; u.z += o.z * k; });
   shift(1); view.draw(m, me, look, live || attract || net?.game ? dt : 0, acc / DT, prev, attract); shift(-1); if (!attract) hud(dt);
+  music(!attract && !m.over, live);
   if (net?.kind === 'guest' && net.game && now - net.heard > 2500 && !m.over) say('Waiting for the host', 0.1);
 }
 // ---- Online: one browser hosts the match, the others connect to it with an invite link.
@@ -220,7 +221,7 @@ async function boot() {
   await Promise.all(['500 17px "Alegreya Sans"', '700 17px "Alegreya Sans"', '800 17px "Alegreya Sans"', '800 17px "Alegreya Sans SC"'].map(f => document.fonts.load(f).catch(() => null))); await new Promise(r => setTimeout(r, 30));
   view = new View($<HTMLCanvasElement>('view'), $<HTMLCanvasElement>('over')); view.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; cards(); relabel(); setup(false);
   const p = $<HTMLButtonElement>('play'); p.disabled = false; p.onclick = $('again').onclick = begin; $('swap').onclick = $('back').onclick = lobby; $('resume').onclick = resume; $('mute').onclick = () => { muted = !muted; setMuted(muted); $('mute').textContent = muted ? 'Sound off' : 'Sound on'; }; if (matchMedia('(pointer: coarse) and (hover: none)').matches) $('lead').textContent = 'This prototype needs a mouse and keyboard. You can watch the bots play behind this panel.';
-  for (const b of document.querySelectorAll<HTMLButtonElement>('.full')) { b.hidden = !document.fullscreenEnabled; b.onclick = () => void full(); } document.addEventListener('fullscreenchange', () => document.querySelectorAll('.full').forEach(b => { b.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; })); const sp = $<HTMLInputElement>('speed'); sp.value = String(speed); sp.oninput = () => { speed = +sp.value; store.set('speed', speed); }; const vols = [...document.querySelectorAll<HTMLInputElement>('.vol')], setVol = (v: number) => { setVolume(v); vols.forEach(o => { o.value = String(v); }); }; /* stored as 1 to 2, since the store treats 0 as missing */ setVol(store.get('volume', 2) - 1); for (const o of vols) { o.oninput = () => { unlock(); if (muted) $('mute').click(); setVol(+o.value); store.set('volume', 1 + +o.value); }; o.onchange = () => sfx.sample(); } const ef = $('effect'), show = () => { ef.textContent = view.paint ? 'Brush effect on' : 'Brush effect off'; }; view.paint = store.get('paint', 1) === 1; ef.onclick = () => { view.paint = !view.paint; store.set('paint', view.paint ? 1 : 2); show(); }; show();
+  for (const b of document.querySelectorAll<HTMLButtonElement>('.full')) { b.hidden = !document.fullscreenEnabled; b.onclick = () => void full(); } document.addEventListener('fullscreenchange', () => document.querySelectorAll('.full').forEach(b => { b.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; })); const sp = $<HTMLInputElement>('speed'); sp.value = String(speed); sp.oninput = () => { speed = +sp.value; store.set('speed', speed); }; { const o = $<HTMLInputElement>('tune'), v = store.get('music', 1.6) - 1; o.value = String(v); setMusic(v); o.oninput = () => { setMusic(+o.value); store.set('music', 1 + +o.value); }; } const vols = [...document.querySelectorAll<HTMLInputElement>('.vol')], setVol = (v: number) => { setVolume(v); vols.forEach(o => { o.value = String(v); }); }; /* stored as 1 to 2, since the store treats 0 as missing */ setVol(store.get('volume', 2) - 1); for (const o of vols) { o.oninput = () => { unlock(); if (muted) $('mute').click(); setVol(+o.value); store.set('volume', 1 + +o.value); }; o.onchange = () => sfx.sample(); } const ef = $('effect'), show = () => { ef.textContent = view.paint ? 'Brush effect on' : 'Brush effect off'; }; view.paint = store.get('paint', 1) === 1; ef.onclick = () => { view.paint = !view.paint; store.set('paint', view.paint ? 1 : 2); show(); }; show();
   online(); requestAnimationFrame(frame); Object.assign(window, { game: () => ({ match, me, view, look }) });
 }
 boot().catch(e => { console.error(e); $('lead').textContent = 'The arena could not start in this browser. Try a recent version of Chrome, Edge, Firefox or Safari.'; });

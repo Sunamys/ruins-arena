@@ -413,7 +413,7 @@ export class Match {
   private swing(u: Unit, kind: 'light' | 'heavy') { u.hold = u.want = 0; u.jab = kind === 'light' && u.jabT > 0 && u.jab < MELEE.chain - 1 ? u.jab + 1 : 0; u.jabT = 0; u.melee = { kind, phase: 'wind', t: 0, hit: [] }; u.melee.tgt = this.foeAhead(u, 90); u.reload = 0; this.events.push({ type: 'swing', id: u.id, heavy: kind === 'heavy' }); }
   private stepMelee(u: Unit, i: Input) {
     const m = u.melee!, d = MELEE[m.kind]; m.t += DT;
-    if (m.phase === 'wind') m.tgt = m.kind === 'heavy' ? this.meant(u)?.id : this.meant(u)?.id ?? m.tgt; // a light stays on whoever the marker shows, unless they get away
+    if (m.phase === 'wind') m.tgt = m.kind === 'heavy' ? this.meant(u)?.id : this.meant(u)?.id ?? m.tgt; // a light stays on whoever it picked, unless they get away
     if (m.phase === 'wind' && m.t >= d.wind) { if (m.kind === 'heavy' && i.melee && (m.power ?? 0) < 1) { m.t = d.wind; m.power = Math.min(1, (m.power ?? 0) + DT / SMASH.time); } else this.lunge(u); }
     else if (m.phase === 'strike') { if (m.kind === 'heavy') this.steer(u, i); this.strike(u); }
     else if (m.phase === 'rec' && m.t >= (m.kind === 'light' && m.hit.length && u.jab < MELEE.chain - 1 ? MELEE.next : recovery(m))) { if (m.kind === 'light' && m.hit.length) u.jabT = MELEE.keep; u.melee = null; }
@@ -434,7 +434,7 @@ export class Match {
   thief(u: Unit) { return u.cls === 'elf' && this.units.some(o => o.alive && o.venom > 0 && o.venomBy === u.id); }
   /** Who a swing would go for if it were let go now. A heavy goes for nobody: there this is only a guess at who is in the way, for the warning sound, the bots and the word on a block. */
   meant(u: Unit): Unit | null { const m = u.melee!, id = (m.tgt === undefined ? undefined : this.foeAhead(u, 0, m.tgt)) ?? this.foeAhead(u, 0); return id === undefined ? null : this.units[id]!; }
-  /** The ground a swing let go now would cover: it carries `go` along `dir`, and hits every body it touches within `r` and `arc` to each side on the way. The picture draws exactly this. */
+  /** The ground a swing let go now would cover: it carries `go` along `dir`, and hits every body it touches within `r` and `arc` to each side on the way. */
   swath(u: Unit, o: Unit | null) {
     const m = u.melee!, max = u.root > 0 ? 0 : meleeLunge(u, m.kind); if (m.kind === 'heavy') return { dir: u.aim, go: max * (0.8 + 0.2 * (m.power ?? 0)), r: meleeReach(u, m.kind), arc: meleeArc(u, m.kind) }; return { dir: o ? Math.atan2(o.y - u.y, o.x - u.x) : u.aim, go: o ? Math.max(0, Math.min(max, dist(o, u) - MELEE.stop)) : max * 0.5, r: meleeReach(u, m.kind), arc: meleeArc(u, m.kind) };
   }

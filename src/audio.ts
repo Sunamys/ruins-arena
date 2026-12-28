@@ -1,11 +1,12 @@
+import { jig, RATE } from './music';
 let ctx: AudioContext | undefined, out: GainNode, bells: GainNode, noise: AudioBuffer, hall: ConvolverNode, muted = false;
 export function unlock() { try { if (!ctx) { ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = gain(); bells = ctx.createGain(); bells.gain.value = gain(); bells.connect(ctx.destination); { const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; c.attack.value = 0.004; c.release.value = 0.16; out.connect(c).connect(ctx.destination); } noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   // A stone hall: three seconds of fading noise that darkens as it dies away.
   const ir = ctx.createBuffer(2, ctx.sampleRate * 3, ctx.sampleRate); for (let c = 0; c < 2; c++) { const h = ir.getChannelData(c); let low = 0; for (let i = 0; i < h.length; i++) { const q = i / h.length; low += (Math.random() * 2 - 1 - low) * (0.6 - 0.5 * q); h[i] = low * (1 - q) ** 3.2; } } hall = ctx.createConvolver(); hall.buffer = ir; hall.connect(out); } if (ctx.state === 'suspended') void ctx.resume().catch(() => {}); } catch { ctx = undefined; } }
 let volume = 1; const gain = () => muted ? 0 : 0.5 * volume;
-export function setMuted(m: boolean) { muted = m; if (ctx) out.gain.value = bells.gain.value = gain(); }
+export function setMuted(m: boolean) { muted = m; if (ctx) out.gain.value = bells.gain.value = gain(); level(); }
 /** Overall loudness, 0 to 1. Squared, so the slider sounds even along its length. */
-export function setVolume(v: number) { volume = v * v; if (ctx) out.gain.value = bells.gain.value = gain(); }
+export function setVolume(v: number) { volume = v * v; if (ctx) out.gain.value = bells.gain.value = gain(); level(); }
 function tone(a: number, b: number, len: number, vol: number, type: OscillatorType = 'sine', wait = 0) { if (!ctx || vol < 0.01) return; const t = ctx.currentTime + wait, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len); }
 function rush(f0: number, len: number, vol: number, rise = 0.004) { if (!ctx || vol < 0.01) return; const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; f.type = 'lowpass'; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(100, t + len); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(vol, t + rise); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(f).connect(g).connect(out); s.start(t, Math.random() * 0.4, len); }
 /** Steel caught on a shield: a hard crack, a hollow boom under it, and a bell-like ring that hangs in the hall. */
@@ -52,6 +53,19 @@ function pluck(f: number, vol: number, len: number, wait = 0) {
 /** A soft, deep drum. */
 function drum(f: number, vol: number, wait = 0) { if (!ctx) return; const t = ctx.currentTime + wait, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(f * 2.4, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.07); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.34); o.connect(g).connect(bells); o.start(t); o.stop(t + 0.35); }
 let struck = -9, tinged = -9, tings = 0, headed = -9; /** Each class strikes in its own octave: iron low, silver and tin higher. */ const PITCH: Record<string, number> = { orc: 0.5, elf: 1, goblin: 1 };
+// ---- Music, under everything else.
+let score: Promise<AudioBuffer> | null = null, playing: { s: AudioBufferSourceNode; g: GainNode } | null = null, wanted = false, near = true, loud = 0.36;
+/** Mixed once, a bar at a time between frames, then looped. */
+async function compose(c: BaseAudioContext) { const [l, r] = await jig(() => new Promise(f => setTimeout(f))), b = c.createBuffer(2, l.length, RATE); b.copyToChannel(l, 0); b.copyToChannel(r, 1); return b; }
+const level = () => { if (ctx && playing) playing.g.gain.setTargetAtTime(gain() * 2 * loud * (near ? 1 : 0.45), ctx.currentTime, 0.25); };
+/** How loud the music is next to everything else, 0 to 1. The main volume applies on top. */
+export function setMusic(v: number) { loud = v * v; level(); }
+/** Called every frame: whether there is a match to play over, and whether the player is in it or in the menu, where the tune drops back. */
+export function music(on: boolean, close: boolean) {
+  if (!ctx) return; if (close !== near) { near = close; level(); } if (on === wanted) return; wanted = on; const c = ctx;
+  if (!on) { if (playing) { const { s, g } = playing; playing = null; g.gain.setTargetAtTime(0, c.currentTime, 0.3); s.stop(c.currentTime + 1.6); } return; }
+  (score ??= compose(c)).then(b => { if (!wanted || playing) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(c.destination); s.start(); playing = { s, g }; level(); }).catch(() => { /* no music is better than no game */ });
+}
 export const sfx = {
   /** A bullet hitting a fighter. Your own hits climb the scale while they keep coming, then play around its top; pellets that land together become a quick strum. */
   /** Your headshot: a high fifth struck on silver, on top of the hit's own tink. */

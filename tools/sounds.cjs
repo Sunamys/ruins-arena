@@ -3,7 +3,7 @@
 const { open, out } = require('./page.cjs'), fs = require('node:fs');
 (async () => {
   for (const mode of process.argv.slice(2)) {
-    const { b, p } = await open({ width: 400, height: 260 }, () => { const O = OfflineAudioContext; window.AudioContext = function () { const c = new O(1, 48000 * 4, 48000); (window.ctxs ??= []).push(c); return c; }; });
+    const { b, p } = await open({ width: 400, height: 260 }, () => { const O = OfflineAudioContext; window.AudioContext = function () { const c = new O(1, 48000 * 4, 48000); (window.ctxs ??= []).push(c); return c; }; localStorage.setItem('arena.music', '1'); });
     await p.evaluate(() => document.querySelector('#play').click());
     const d = await p.evaluate(async mode => {
       const { me, match: m, view } = game(), [k, a] = mode.split('-'), c = ctxs[0], o = m.units[5]; m.step = () => {}; m.events = []; Object.assign(o, { x: me.x + 60, y: me.y }); me.cls = o.cls = k;
