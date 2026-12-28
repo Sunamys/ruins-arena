@@ -1,5 +1,5 @@
 import { brush, css, ellipse, gauss, hex, mix, path, reseed, rnd, settle, sheet, smooth, stroke, wash, type Pt, type RGB, type Sheet } from './paint';
-import { H, RIM, STONES, W, ZONES, ZONE_R } from './sim';
+import { H, RIM, STONES, W } from './sim';
 export const TEAM = ['#c8552e', '#2f7396'] as const;
 const down = Math.PI / 2;
 const DYE: [RGB[], RGB[]] = [['#4a1f26', '#8e3428', '#cf5f33', '#eda05a', '#fbdba0'].map(hex), ['#1b2947', '#2a5072', '#4488a3', '#8bbfc0', '#dcecd6'].map(hex)];
@@ -57,14 +57,12 @@ export function paintGround(): Sheet {
   const X = W / 2, Y = H / 2, chalk = hex('#efe6c8'), at = (deg: number, r: number): Pt => [X + Math.sin(deg * Math.PI / 180) * r, Y - Math.cos(deg * Math.PI / 180) * r];
   // The Avenue comes in from the Heel Stone between two low banks.
   for (const d of [-1, 1]) for (let r = 850; r < 1400; r += 34) { wash(g, ellipse(X + d * 172, Y - r, 20, 30), hex('#5f8558'), 0.4, 6, 0.35); wash(g, ellipse(X + d * 148, Y - r, 14, 28), hex('#dcd592'), 0.42, 6, 0.35); }
-  // Worn paths show the routes: around the circle, up the Avenue, and from each start to the zones.
+  // Worn paths show the routes: around the circle, up the Avenue, and from each start to the middle.
   const walk = (pts: Pt[], w: number) => { for (let i = 0; i < pts.length - 1; i++) { const [a, b] = [pts[i]!, pts[i + 1]!], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 60); for (let k = 0; k <= n; k++) wash(g, ellipse(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, w, w * 0.8), hex('#e8cf9d'), 0.38, 6, 0.4); } };
   walk(Array.from({ length: 31 }, (_, i) => at(i * 12, 930)), 46); walk([at(0, 1300), at(0, 780), at(0, 200)], 58); for (const d of [-1, 1]) { walk([at(d * 63, 1080), at(d * 60, 930), at(d * 60, 700), at(d * 40, 360), at(0, 60)], 54); walk([at(d * 139, 980), at(d * 156, 760), at(d * 160, 520)], 48); }
   // The Aubrey Holes: a ring of 56 chalk marks just inside the bank.
   for (let i = 0; i < 56; i++) { const [x, y] = at((i + 0.5) * 360 / 56, 1165); wash(g, ellipse(x, y, 17, 17), chalk, 0.85, 8, 0.16); wash(g, ellipse(x + 3, y + 3, 9, 9), hex('#c9c3a4'), 0.4, 5, 0.3); }
-  // Each zone is a patch worn down to the chalk.
-  for (const z of ZONES) { wash(g, ellipse(z.x, z.y, ZONE_R + 12, ZONE_R + 12, 16), hex('#eadcae'), 0.72, 12, 0.14); for (let i = 0; i < 26; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * ZONE_R * 0.85; wash(g, ellipse(z.x + Math.cos(a) * r, z.y + Math.sin(a) * r, 14 + rnd() * 20, 10 + rnd() * 14), i % 3 ? chalk : hex('#c9bd8a'), 0.45, 6, 0.4); } }
-  for (let i = 0; i < 21000; i++) { const x = rnd() * W, y = rnd() * H; if (ZONES.some(z => Math.hypot(x - z.x, y - z.y) < ZONE_R)) continue; stroke(g, x, y, -down + gauss() * 0.7, 8 + rnd() * 10, 2.6, css(mix(T[rnd() * 3 | 0]!, T[3]!, rnd() * 0.5), 0.42), gauss() * 0.3); }
+  for (let i = 0; i < 21000; i++) { const x = rnd() * W, y = rnd() * H; stroke(g, x, y, -down + gauss() * 0.7, 8 + rnd() * 10, 2.6, css(mix(T[rnd() * 3 | 0]!, T[3]!, rnd() * 0.5), 0.42), gauss() * 0.3); }
   for (let i = 0; i < 340; i++) { const x = rnd() * W, y = rnd() * H, c = [hex('#fff5dc'), hex('#efa389'), hex('#f3cd62'), hex('#b7a9d4')][i % 4]!; for (let j = 0; j < 5; j++) stroke(g, x, y, j * 1.26, 6, 5, css(c, 0.85)); }
   // Bare trodden earth and shade at the foot of every stone.
   for (const q of STONES) { if (q.lo) continue; const c = Math.cos(q.a), n = Math.sin(q.a), foot = (m: number, dx: number, dy: number): Pt[] => [[-1, -1], [0, -1.12], [1, -1], [1.08, 0], [1, 1], [0, 1.12], [-1, 1], [-1.08, 0]].map(([a, b]) => { const u = a! * (q.w / 2 + m), v = b! * (q.d / 2 + m); return [q.x + u * c - v * n + dx, q.y + u * n + v * c + dy]; }); wash(g, foot(26, 0, 0), hex('#cdb98a'), 0.5, 8, 0.16); wash(g, foot(12, 6, 6), hex('#4c6650'), 0.55, 9, 0.1); }

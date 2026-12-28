@@ -6,7 +6,7 @@ import { Brain } from './bots.ts';
 import { Demon, FIERCE } from './raid.ts';
 
 /** Raise this whenever messages or rules change, so an old page cannot join a new one. */
-export const PROTO = 43;
+export const PROTO = 44;
 /** Steps between snapshots (20 a second), and how many recent inputs each packet repeats in case earlier ones were lost. */
 export const EVERY = 3, REPEAT = 5;
 const CLS: Cls[] = ['orc', 'elf', 'human'], SLOT: Slot[] = ['q', 'e', 'r', 'c'], SHOT: Shot['kind'][] = ['gun', 'rime', 'venom', 'star', 'axe'], PHASE = ['wind', 'strike', 'rec'] as const;
@@ -31,8 +31,9 @@ class In {
 function putInput(o: Out, i: Input) { o.u16(KEYS.reduce((b, k, n) => b | (i[k] ? 1 << n : 0), 0)); o.fix(i.mx, 10000); o.fix(i.my, 10000); o.f32(i.aim); o.fix(i.tx, 8); o.fix(i.ty, 8); o.f32(i.slope); }
 function getInput(d: In): Input { const b = d.u16(), i = idle(); KEYS.forEach((k, n) => { i[k] = !!(b & 1 << n); }); i.mx = d.fix(10000); i.my = d.fix(10000); i.aim = d.f32(); i.tx = d.fix(8); i.ty = d.fix(8); i.slope = d.f32(); return i; }
 
-const FULL = ['hp', 'verdict', 'tilt', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'aim'] as const, BITS = ['alive', 'air', 'fast', 'rode', 'deep', 'dashNext', 'pOn', 'low', 'pend', 'bot', 'out'] as const, SMALL = ['jumps', 'jab', 'drN', 'kicked', 'venomBy', 'bleedBy', 'judgeBy'] as const, POINTS = ['res', 'ult', 'wardHp'] as const, CD = ['q', 'e', 'r', 'dash', 'air', 'block'] as const;
-const TIMES = ['squat', 'land', 'perf', 'rest', 'skim', 'wave', 'ride', 'off', 'after', 'broken', 'pow', 'ward', 'calm', 'respawn', 'safe', 'gcd', 'lock', 'hold', 'jabT', 'want', 'block', 'pT', 'stam', 'flow', 'slide', 'stun', 'root', 'slow', 'hex', 'judge', 'volley', 'sleep', 'stealth', 'trip', 'ultT', 'rush', 'dashT', 'airT', 'venom', 'bleed', 'bleedN', 'drT', 'reload', 'fireCd', 'rushDir', 'soar', 'wings', 'flung'] as const;
+const FULL = ['spun', 'hp', 'verdict', 'tilt', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'aim'] as const, BITS = ['alive', 'air', 'fast', 'rode', 'deep', 'dashNext', 'pOn', 'low', 'pend', 'bot', 'out'] as const, SMALL = ['jumps', 'jab', 'drN', 'kicked', 'venomBy', 'bleedBy', 'judgeBy'] as const, POINTS = ['res', 'ult', 'wardHp'] as const, CD = ['q', 'e', 'r', 'dash', 'air', 'block'] as const;
+const TIMES = ['squat', 'land', 'perf', 'rest', 'skim', 'wave', 'ride', 'off', 'after', 'broken', 'pow', 'ward', 'calm', 'respawn', 'safe', 'gcd', 'lock', 'hold', 'jabT', 'want', 'block', 'pT', 'stam', 'flow', 'slide', 'stun', 'root', 'slow', 'hex', 'judge', 'volley', 'sleep', 'stealth', 'trip', 'ultT', 'rush', 'dashT', 'airT', 'venom', 'bleed', 'bleedN', 'drT', 'reload', 'fireCd', 'rushDir', 'soar', 'wings', 'flung', 'spin'] as const;
+const WISPS = ['x', 'y', 'vx', 'vy', 'gx', 'gy', 't', 'think', 'dir', 'calm'] as const;
 const CLIMB = ['z1', 't', 'x0', 'y0', 'z0', 'x1', 'y1'] as const;
 function putUnit(o: Out, u: Unit) {
   for (const k of FULL) o.f32(u[k]); o.u16(BITS.reduce((b, k, n) => b | (u[k] ? 1 << n : 0), 0)); for (const k of SMALL) o.i8(u[k]); for (const k of POINTS) o.fix(u[k], 50); for (const k of TIMES) o.fix(u[k], 1000); for (const k of CD) o.fix(u.cd[k], 1000);
@@ -52,7 +53,7 @@ function getUnit(d: In, u: Unit) {
 const FIELD: Field['kind'][] = ['fire', 'dawn', 'doom', 'slab'];
 /** The whole match in about two kilobytes. `ack` is the last input of the receiving guest that the match has used. */
 export function pack(m: Match, tick: number, ack: number): ArrayBuffer {
-  const o = new Out(); o.u32(tick); o.u32(ack); o.u32(m.seed); o.f64(m.time); o.u8((m.over ? 1 : 0) | (m.pulled ? 2 : 0) | (m.rage ? 4 : 0)); o.u16(m.score[0]); o.u16(m.score[1]); for (const z of m.zones) { o.i8(z.owner); o.f32(z.prog); }
+  const o = new Out(); o.u32(tick); o.u32(ack); o.u32(m.seed); o.f64(m.time); o.u8((m.over ? 1 : 0) | (m.pulled ? 2 : 0) | (m.rage ? 4 : 0)); o.f64(m.score[0]); o.f64(m.score[1]); { const w = m.wisp; o.i8(w.owner); for (const k of WISPS) o.f64(w[k]); }
   o.u8(m.units.length); for (const u of m.units) putUnit(o, u);
   o.u8(m.piers.length); for (const q of m.piers) o.fix(q, 30000);
   const shots = m.shots.slice(-150); o.u8(shots.length); for (const s of shots) { o.f32(s.x); o.f32(s.y); o.f32(s.z); o.f32(s.sl); o.fix(s.vx, 10); o.fix(s.vy, 10); o.fix(s.left, 10); o.fix(s.dmg, 50); o.u8(s.team | SHOT.indexOf(s.kind) << 1 | (s.alt ? 128 : 0)); o.u8(s.by); o.ids(s.hit); }
@@ -62,7 +63,7 @@ export function pack(m: Match, tick: number, ack: number): ArrayBuffer {
 export const stamp = (b: ArrayBuffer) => { const v = new DataView(b); return { tick: v.getUint32(0), ack: v.getUint32(4) }; };
 /** Set a match to what a snapshot says. Units stay the same objects, so the drawing code can hold on to them. */
 export function unpack(b: ArrayBuffer, m: Match) {
-  const d = new In(b); d.u32(); d.u32(); m.seed = d.u32(); m.time = d.f64(); { const q = d.u8(); m.over = !!(q & 1); m.pulled = !!(q & 2); m.rage = !!(q & 4); } m.score = [d.u16(), d.u16()]; for (const z of m.zones) { z.owner = d.i8() as -1 | 0 | 1; z.prog = d.f32(); }
+  const d = new In(b); d.u32(); d.u32(); m.seed = d.u32(); m.time = d.f64(); { const q = d.u8(); m.over = !!(q & 1); m.pulled = !!(q & 2); m.rage = !!(q & 4); } m.score = [d.f64(), d.f64()]; { const w = m.wisp; w.owner = d.i8() as -1 | 0 | 1; for (const k of WISPS) w[k] = d.f64(); }
   const n = d.u8(); if (n !== m.units.length) throw Error('Different line-up'); for (const u of m.units) getUnit(d, u);
   m.piers = Array.from({ length: d.u8() }, () => d.fix(30000));
   m.shots = Array.from({ length: d.u8() }, () => { const s = { x: d.f32(), y: d.f32(), z: d.f32(), sl: d.f32(), vx: d.fix(10), vy: d.fix(10), left: d.fix(10), dmg: d.fix(50) }, q = d.u8(); return { ...s, team: (q & 1) as 0 | 1, kind: SHOT[q >> 1 & 63]!, by: d.u8(), hit: d.ids(), ...(q & 128 ? { alt: true } : {}) }; });
@@ -77,7 +78,7 @@ export const rounded = (i: Input): Input => unpackInputs(packInputs(0, [i])).lis
 // ---- Who is playing
 export interface Player { id: string; name: string; team: 0 | 1; cls: Cls }
 export interface Seat { team: 0 | 1; name: string; cls: Cls; bot: boolean; out?: boolean; foe?: Foe | null }
-/** Teams fight each other for the zones, or everyone together fights the demons. */
+/** Teams fight each other for the wisp, or everyone together fights the demons. */
 export type Mode = 'arena' | 'raid';
 /** The most bots each team may have. They only ever fill places people leave open. */
 export type Bots = [number, number];
@@ -129,7 +130,7 @@ export class HostGame {
 
 // ---- Guest side
 /** What your own fighter does shows at once from your own copy; everything else waits for the host's word. */
-const OWN = new Set<Ev['type']>(['shot', 'swing', 'smash', 'star', 'jump', 'airdash', 'land', 'wave', 'ride', 'kick', 'slide', 'mantle', 'deny']);
+const OWN = new Set<Ev['type']>(['shot', 'beam', 'swing', 'smash', 'star', 'jump', 'airdash', 'land', 'wave', 'ride', 'kick', 'slide', 'mantle', 'deny']);
 export class GuestGame {
   match: Match; me: number; seq = 0; /** How far each fighter is drawn from where they really are, fading to nothing, so corrections glide instead of jumping. */ off: { x: number; y: number; z: number }[]; /** Where everyone was drawn one step ago. */ prev: { x: number; y: number; z: number }[] = []; private pending: Input[] = []; private fresh: ArrayBuffer | null = null; private seen = 0; private heard: Ev[] = [];
   constructor(seats: Seat[], me: number) { this.match = build(seats, 1); this.me = me; this.off = seats.map(() => ({ x: 0, y: 0, z: 0 })); }
@@ -154,4 +155,4 @@ export class GuestGame {
   }
 }
 /** Events travel as text; this trims the numbers. */
-export const lean = (e: Ev[]) => JSON.parse(JSON.stringify(e, (_k, v) => typeof v === 'number' ? Math.round(v * 100) / 100 : v)) as Ev[];
+export const lean = (e: Ev[]) => JSON.parse(JSON.stringify(e, (k, v) => typeof v === 'number' && k !== 'dx' && k !== 'dy' && k !== 'sl' ? Math.round(v * 100) / 100 : v)) as Ev[];

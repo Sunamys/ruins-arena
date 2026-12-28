@@ -1,4 +1,4 @@
-import { ruins, NIGHT, KICK, MANTLE, type Stone, RAID, SOAR, HURL, SLAB, FIXED, tamed, mapNow, girth, VENOM, room, CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, SWEEP, W, ZONES, ZONE_R, edgeOf, idle, inZone as holds, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
+import { ruins, NIGHT, KICK, MANTLE, type Stone, RAID, SOAR, HURL, SLAB, FIXED, tamed, mapNow, girth, VENOM, room, CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, SWEEP, WHEEL, W, WISP, edgeOf, idle, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
 /** Bots plan on the ground, in cells this wide. Small enough to find the gaps between turned stones. */
 export const CELL = 20;
 const GW = W / CELL, GH = H / CELL, N = GW * GH, mid = (k: number) => (k + 0.5) * CELL;
@@ -15,10 +15,12 @@ export function flow(x: number, y: number): Int16Array {
   return d;
 }
 survey();
-const zoneFlow = ZONES.map(z => flow(z.x, z.y));
+/** The way to the wisp for each team, worked out afresh four times a second for everyone at once. */
+const trails = new WeakMap<Match, { t: number; f: Int16Array[] }>();
+const trail = (m: Match, team: 0 | 1) => { let q = trails.get(m); const w = m.wisp; if (!q || m.time - q.t > 0.25) trails.set(m, q = { t: m.time, f: ([0, 1] as const).map(t => { const o = seen(t, { x: w.x + w.vx * 0.3, y: w.y + w.vy * 0.3 }); return flow(o.x, o.y); }) }); return q.f[team]!; };
 /** Team 1 plans on the reflected map, so both teams take the same routes from their own side. */
 export const seen = (team: 0 | 1, o: { x: number; y: number }) => team ? { x: W - o.x, y: o.y } : o;
-const zoneWay = (team: 0 | 1, k: number) => zoneFlow[team ? ZONES.length - 1 - k : k]!;
+
 export function follow(u: Unit, f: Int16Array): [number, number] {
   const at = seen(u.team, u); let k = cell(at.x, at.y), v = f[k]! < 0 ? 1e9 : f[k]!;
   // Look a few cells ahead for a smooth line; a cell that is shut (someone pressed against a stone) looks for any way out.
@@ -39,7 +41,7 @@ const clear = (u: Unit, x: number, y: number) => { const d = Math.hypot(x - u.x,
 
 /** Plays with the same inputs a person has: it aims with error, reacts late and misses blocks. */
 export class Brain {
-  private zone = -1; private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private combo = false; private chase: Int16Array | null = null; private out = idle(); private blockRoll = false; private guard = 0; private coverRoll = false; private bait = false; private hop = 0; private sky = 0; private wavy = 0; private spring = false; private shade = false; private still = 0; private push = 0; private spot = { x: 0, y: 0 }; private mend = -1; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
+  private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private combo = false; private chase: Int16Array | null = null; private out = idle(); private blockRoll = false; private guard = 0; private coverRoll = false; private bait = false; private hop = 0; private sky = 0; private wavy = 0; private ducked = 0; private spring = false; private shade = false; private still = 0; private push = 0; private spot = { x: 0, y: 0 }; private mend = -1; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
   constructor(skill = 0.5) { this.skill = skill; }
   decide(m: Match, u: Unit): Input { const i = this.plan(m, u); if (m.raid && u.alive) this.heed(m, u, i); else if (!m.raid) { this.heights(m, u, i); this.duck(m, u, i); } skirt(m, u, i); return i; }
   /** An enemy's Final Dawn on its way in: jump it, if this bot is good enough to see it coming. */ private seen = 0; private spry = false;
@@ -108,19 +110,19 @@ export class Brain {
     const d = Math.hypot(b.x - u.x, b.y - u.y), left = doom ? doom.t : quake!.dur - quake!.t, r = doom ? SOAR.r : RAID.quake.r; if (d > r + R + 30) return; if (doom || d > r * 0.55) away(b.x, b.y); if (this.brave && d < r + R + 8 && left < 0.24) { i.jump = true; i.melee = false; i.block = false; }
   }
   private plan(m: Match, u: Unit): Input {
-    const i = this.out = { ...idle(), aim: u.aim, crouch: !this.cover && this.side > 0 && (u.slide > 0 || u.cd.dash > FLOW.dashCd - 0.35) }; if (!u.alive) { this.zone = -1; this.cover = null; return i; } const dt = 1 / 60; if (this.hop > 0) { this.hop -= dt; i.jump = true; } if (this.wavy > 0) { this.wavy--; if (this.wavy === 5) i.jump = true; if (this.wavy === 1) i.dash = true; }
+    const i = this.out = { ...idle(), aim: u.aim, crouch: !this.cover && this.side > 0 && (u.slide > 0 || u.cd.dash > FLOW.dashCd - 0.35) }; if (!u.alive) { this.cover = null; return i; } const dt = 1 / 60; if (this.hop > 0) { this.hop -= dt; i.jump = true; } if (this.wavy > 0) { this.wavy--; if (this.wavy === 5) i.jump = true; if (this.wavy === 1) i.dash = true; }
     const D = (o: { x: number; y: number }) => Math.hypot(o.x - u.x, o.y - u.y), foes = m.units.filter(o => o.team !== u.team && o.alive && o.stealth <= 0 && o.safe <= 0 && D(o) < (m.raid ? 1050 : 860) && sees(u, o) && (!m.raid || m.pulled)), kit = CLASSES[u.cls].kit;
     const foe = m.raid ? this.prey(u, foes) : foes.sort((a, b) => D(a) + a.hp * 0.75 - D(b) - b.hp * 0.75)[0];
     if ((this.think -= dt) <= 0) {
       this.think = 0.5 + m.rnd() * 0.5; this.side = m.rnd() < 0.3 ? -this.side : this.side; this.err = (m.rnd() + m.rnd() - 1) * (0.26 - this.skill * 0.2); this.blockRoll = m.rnd() < 0.15 + this.skill * 0.45; this.coverRoll = m.rnd() < 0.2 + this.skill * 0.6; this.spring = m.rnd() < 0.15 + this.skill * 0.4; this.bait = this.skill < 0.45 && m.rnd() < 0.8;
       if (m.raid) {
         // Until the fight starts, stay with the people. With none about, go and start it. After that, head for the nearest demon.
-        const lead = m.pulled ? null : m.units.find(o => o.team === u.team && !o.bot && o.alive), goal = foe ?? lead ?? m.units.filter(o => o.team !== u.team && o.alive).sort((a, b) => D(a) - D(b))[0]; this.zone = 0; this.chase = goal && !(goal === lead && D(goal) < 130 + u.id % 5 * 25) ? flow(goal.x, goal.y) : null;
-      } else { const need = ZONES.map((z, k) => ({ k, v: D(z) + (m.zones[k]!.owner === u.team ? 1300 : 0) + m.units.filter(o => o !== u && o.team === u.team && o.alive && Math.hypot(o.x - z.x, o.y - z.y) < 200).length * 420 + (this.zone === k ? -250 : 0) })).sort((a, b) => a.v - b.v)[0]!; this.zone = need.k; this.chase = foe ? flow(seen(u.team, foe).x, foe.y) : null; }
+        const lead = m.pulled ? null : m.units.find(o => o.team === u.team && !o.bot && o.alive), goal = foe ?? lead ?? m.units.filter(o => o.team !== u.team && o.alive).sort((a, b) => D(a) - D(b))[0]; this.chase = goal && !(goal === lead && D(goal) < 130 + u.id % 5 * 25) ? flow(goal.x, goal.y) : null;
+      } else this.chase = foe ? flow(seen(u.team, foe).x, foe.y) : null;
     }
-    const z = ZONES[Math.max(0, this.zone)]!, inZone = !m.raid && D(z) < ZONE_R * 0.7 && holds(u, Math.max(0, this.zone)); let mx = 0, my = 0; const hand = u.team ? -this.side : this.side; // which way to circle, reflected for team 1 like the map
-    if (m.raid) { if (this.chase) [mx, my] = follow(u, this.chase); } else if (!inZone) [mx, my] = follow(u, zoneWay(u.team, Math.max(0, this.zone)));
-    // Dithering on one spot (strafing into a wall, or stepping in and out of cover): give up the strafe and walk on toward the zone for a moment.
+    const inZone = !m.raid && D(m.wisp) < 110; let mx = 0, my = 0; const hand = u.team ? -this.side : this.side; // which way to circle, reflected for team 1 like the map
+    if (m.raid) { if (this.chase) [mx, my] = follow(u, this.chase); } else if (!inZone) [mx, my] = follow(u, trail(m, u.team));
+    // Dithering on one spot (strafing into a wall, or stepping in and out of cover): give up the strafe and walk on toward the wisp for a moment.
     this.push = Math.max(0, this.push - dt); if (inZone || (m.raid && !this.chase) || Math.hypot(u.x - this.spot.x, u.y - this.spot.y) > 40 || u.cast || u.block > 0 || u.root > 0 || !m.free(u)) { this.spot.x = u.x; this.spot.y = u.y; this.still = 0; } else if ((this.still += dt) > 0.9) { this.still = 0; this.push = 1; this.side = -this.side; }
     if (!foe) { this.react = 0; const l = Math.hypot(mx, my); if (l > 5) i.aim = Math.atan2(my, mx); else i.aim = u.aim + 0.02 * hand; i.reload = u.ammo < CLASSES[u.cls].gun.mag * 0.5; const n = l || 1; i.mx = mx / n; i.my = my / n; this.heal(m, u, i); return i; }
     this.react += dt; const d = D(foe), lead = d / CLASSES[u.cls].gun.speed, to = Math.atan2(foe.y + foe.vy * lead - u.y, foe.x + foe.vx * lead - u.x); i.aim = to + this.err; i.slope = (foe.z + (foe.slide > 0 ? 25 : foe.low ? 34 : 50) + foe.vz * lead * 0.5 - muzzle(u)) / Math.max(12, d) + this.err * 0.25; i.tx = foe.x; i.ty = foe.y; if (u.cast?.slot === 'e' && this.mend >= 0) { const o = m.units[this.mend]!; i.tx = o.x; i.ty = o.y; }
@@ -158,7 +160,9 @@ export class Brain {
     // Now and then a charged heavy from further off, to close the gap.
     if (d > 210 && d < 380 && !apart && !u.melee && !u.cast && !u.air && u.block <= 0 && u.root <= 0 && this.wait <= 0 && !guarded && u.cls !== 'human' && m.rnd() < 0.004) { this.wait = 1.5 + m.rnd(); this.melee = MELEE.hold + MELEE.heavy.wind + 0.3 + m.rnd() * 0.5; this.combo = false; i.melee = true; return i; }
     // An Elf dropping low or an Orc lifting a foot is about to knock people down: jump it.
-    if (!u.air && this.hop <= 0 && m.rnd() < 0.09 * this.skill && foes.some(o => o.cast?.slot === ({ orc: o.foe ? 'e' : '', elf: 'r', human: '' })[o.cls] && o.cast.t > 0.1 && D(o) < SWEEP.r + 50)) this.hop = 0.12;
+    // A Moonwheel passes over anyone who crouches.
+    if (this.ducked > 0) { this.ducked -= dt; i.crouch = true; i.jump = false; } else if (!u.air && !u.melee && m.rnd() < 0.1 * this.skill && foes.some(o => !o.foe && o.cls === 'elf' && !o.air && (o.cast?.slot === 'r' || o.spin > 0) && D(o) < WHEEL.r + 50)) this.ducked = 0.6;
+    if (!u.air && this.hop <= 0 && m.rnd() < 0.09 * this.skill && foes.some(o => o.cast?.slot === ({ orc: o.foe ? 'e' : '', elf: '', human: '' })[o.cls] && o.cast.t > 0.1 && D(o) < SWEEP.r + 50)) this.hop = 0.12;
     // Now and then a hop to spoil someone's aim.
     if (!u.air && this.hop <= 0 && !u.cast && u.calm < 1 && m.rnd() < 0.006 * this.skill) this.hop = m.rnd() < 0.5 ? 0.02 : 0.12;
     if ((foe.hex > 0 || (foe.sleep > 0 && foe.sleep < VENOM.sleep - 0.2)) && foes.length > 1) return i;
@@ -168,13 +172,13 @@ export class Brain {
     const ok = (s: 'q' | 'e' | 'r') => u.cd[s] <= 0 && u.res >= kit[s].cost && u.gcd <= 0 && !u.cast && u.lock <= 0; const p = m.rnd() < 0.05; if (u.cls === 'orc' && u.cast?.slot === 'r' && this.shade) { i.tx = u.x + ax * 90; i.ty = u.y + ay * 90; }
     if (p && u.ult >= 100 && !u.cast && (u.cls === 'orc' ? d < 450 : u.cls === 'elf' ? d < 560 : d > 150 && (m.raid || foes.length > 1))) i.c = true;
     else if (p && u.cls === 'orc') { if (!guarded && ok('q') && d > 130 && d < 400) i.q = true; else if (!guarded && ok('e') && d > 160 && d < HURL.range - 60 && foe.foe !== 'boss' && Math.abs(turn(u.aim, to)) < 0.12) i.e = true; /* A stone goes up in front as cover from someone out of reach, or under someone close. */ else if (ok('r') && d > 300 && (weak || u.calm < 0.5) && m.rnd() < 0.35) { i.r = this.shade = true; i.tx = u.x + ax * 90; i.ty = u.y + ay * 90; } else if (!guarded && ok('r') && d > 90 && d < SLAB.range && foe.foe !== 'boss' && !foe.air && m.rnd() < 0.3) { i.r = true; this.shade = false; i.tx = foe.x; i.ty = foe.y; } }
-    else if (p && u.cls === 'elf') { if (!guarded && ok('r') && d < SWEEP.r - 15 && !u.air && foe.z - u.z < SWEEP.over && foe.stun <= 0) i.r = true; else if (!m.raid && ok('e') && foe.venom <= 0) i.e = true; else if (ok('q') && weak) i.q = true; }
+    else if (p && u.cls === 'elf') { if (!guarded && ok('r') && foe.stun <= 0 && (u.air ? d < WHEEL.r - 25 && Math.abs(foe.z + 58 - u.z - WHEEL.leg - u.vz * 0.15) < WHEEL.head : d < WHEEL.r - 10 && Math.abs(foe.z - u.z) < 25 && !foe.low)) i.r = true; else if (!m.raid && ok('e') && foe.venom <= 0) i.e = true; else if (ok('q') && weak) i.q = true; }
     else if (p && u.cls === 'human') { // Mend whoever is worst off, unless someone is close enough to interrupt it. The blade fills a reload, reaches past the gun or slows an Orc on the way in.
       const hurt = ok('e') && (d > 200 || m.raid) ? m.units.filter(o => o.team === u.team && o.alive && D(o) < 560 && (o === u ? weak : o.hp < CLASSES[o.cls].hp * 0.6 || /* long enough held for a Mend to be worth it */ Math.max(o.sleep, o.hex, o.broken > 0 ? 0 : o.stun) > 1.8) && sees(u, o)).sort((a, b) => a.hp - b.hp)[0] ?? null : weak && ok('e') ? u : null;
       if (hurt) { i.e = true; this.mend = hurt.id; i.tx = hurt.x; i.ty = hurt.y; } else if (!m.raid && ok('r') && d < NIGHT - 60 && d > 130 && foe.drN === 0) i.r = true; else if (!guarded && ok('q') && d > 130 && /* It cuts friends too. */ !m.units.some(o => { const l = (o.x - u.x) * ax + (o.y - u.y) * ay; return o !== u && o.team === u.team && o.alive && l > -20 && Math.abs((o.x - u.x) * ay - (o.y - u.y) * ax) < R + 30 + l * 0.05; }) && (u.reload > 0.4 || d > 480 || (foe.cls === 'orc' && foe.slow <= 0 && d < 330))) i.q = true; }
     if (!u.cast && !i.q && !i.e && !i.r && !i.c && !(guarded && foe.stam > 0.4 && m.rnd() < 0.4 + this.skill * 0.6) && Math.abs(turn(u.aim, to)) < 0.3 && d < Math.max(CLASSES[u.cls].gun.range, u.cls === 'orc' ? CLASSES.orc.gun.alt.range * 0.8 : 0) * 0.95) {
-      // The gun's other fire, where it does better: the Orc's ball from afar, the Elf's three arrows up close, and the Human's ray through two in a line.
-      const line = u.cls === 'human' && d < 700 && m.units.some(o => { const l = (o.x - u.x) * ax + (o.y - u.y) * ay; return o !== foe && o.team !== u.team && o.alive && l > 0 && l < 740 && Math.abs((o.x - u.x) * ay - (o.y - u.y) * ax) < R + 8; });
+      // The gun's other fire, where it does better: the Orc's ball from afar, the Elf's three arrows up close, and the Human's beam through two in a line, or through a foe and a hurt friend.
+      const line = u.cls === 'human' && d < 700 && m.units.some(o => { const l = (o.x - u.x) * ax + (o.y - u.y) * ay; return o !== foe && o !== u && (o.team !== u.team || o.hp < CLASSES[o.cls].hp * 0.8) && o.alive && l > 0 && l < 740 && Math.abs((o.x - u.x) * ay - (o.y - u.y) * ax) < R + 8; });
       if (u.ammo >= CLASSES[u.cls].gun.alt.use && (u.cls === 'orc' ? d > 270 : u.cls === 'elf' ? d < 190 : line)) i.alt = true; else if (d < CLASSES[u.cls].gun.range * 0.95) i.fire = true;
     }
     return i;

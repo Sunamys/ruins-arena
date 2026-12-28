@@ -1,5 +1,5 @@
 // How people move, frame by frame, seen from the side: node tools/moves.cjs [run jab heavy ...] [orc elf human]   (build first). Each strip in dist/checks shows one move from left to right.
-const { open, out, png } = require('./page.cjs'); const all = ['walk', 'run', 'back', 'strafe', 'idle', 'jab', 'heavy', 'sky', 'charge', 'thrown', 'jump', 'block', 'cast', 'reload', 'slide', 'climb', 'down', 'throw'], args = process.argv.slice(2), who = args.filter(a => ['orc', 'elf', 'human'].includes(a)), what = args.filter(a => all.includes(a));
+const { open, out, png } = require('./page.cjs'); const all = ['walk', 'run', 'back', 'strafe', 'idle', 'jab', 'heavy', 'sky', 'wheel', 'skywheel', 'charge', 'thrown', 'jump', 'block', 'cast', 'reload', 'slide', 'climb', 'down', 'throw'], args = process.argv.slice(2), who = args.filter(a => ['orc', 'elf', 'human'].includes(a)), what = args.filter(a => all.includes(a));
 (async () => {
   const { b, p } = await open({ width: 900, height: 600 });
   for (const c of who.length ? who : ['orc', 'elf', 'human']) for (const n of what.length ? what : all) { const u = await p.evaluate(([c, n]) => { const cv = document.createElement('canvas'); game().view.strip(cv, c, n); return cv.toDataURL(); }, [c, n]); png(`move-${n}-${c}.png`, u); }

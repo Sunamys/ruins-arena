@@ -2,7 +2,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { INKS, M, cloth, paintGround, rock, sky, tree, tuft, turf, zenith } from './art';
 import { grow, stretch, hug, FRAME, HIP, LEG, LINK, LINKS, skeleton, type Bones } from './body';
-import { H, RIM, STONES, W, ZONES, ZONE_R, edgeOf, type Cls, type Foe, type Stone } from './sim';
+import { H, RIM, STONES, W, edgeOf, type Cls, type Foe, type Stone } from './sim';
 export const tex = (c: HTMLCanvasElement, wrap = true) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (wrap) t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
 // Three soft tones instead of smooth shading, like layered washes.
 const ramp = (() => { const d = new Uint8Array([120, 176, 226, 255]), t = new T.DataTexture(d, 4, 1, T.RedFormat); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t; })();
@@ -46,7 +46,7 @@ export function buildWorld(scene: T.Object3D): World {
   const face = (c: T.Vector3) => { if (Math.hypot(c.x - lastX, c.z - lastZ) < 12) return; lastX = c.x; lastZ = c.z; for (const { m, list } of groups) { list.forEach(([x, z, s], i) => m.setMatrixAt(i, mat.compose(p.set(x, 0, z), q.setFromAxisAngle(up, Math.atan2(c.x - x, c.z - z)), sc.set(s, s, s)))); m.instanceMatrix.needsUpdate = true; } };
   const tg = new T.PlaneGeometry(40, 28); tg.translate(0, 13, 0); const N = 3400, tm = new T.InstancedMesh(tg, new T.MeshBasicMaterial({ map: tex(tuft(), false), alphaTest: 0.4, side: T.DoubleSide, color: '#eef0da' }), N); let k = 0; const sow = (x: number, z: number, s: number) => { if (k < N) tm.setMatrixAt(k++, mat.compose(p.set(x, 0, z), q.setFromAxisAngle(up, rnd() * 6.283), sc.set(s, s, s))); }, free = (x: number, z: number, m: number) => STONES.every(o => { if (o.lo) return true; const e = edgeOf(o, x, z); return Math.hypot(e.x - x, e.y - z) > m; });
   for (const o of STONES) if (!o.lo) for (let i = (o.w + o.d) / 9 | 0; i > 0; i--) { const e = edgeOf(o, o.x + (rnd() - 0.5) * 400, o.y + (rnd() - 0.5) * 400), a = Math.atan2(e.y - o.y, e.x - o.x), x = e.x + Math.cos(a) * 5, z = e.y + Math.sin(a) * 5; if (free(x, z, 1)) sow(x, z, 0.6 + rnd() * 0.45); } // long grass where nobody can mow or tread
-  for (let i = 0; i < 9000; i++) { const r = Math.sqrt(rnd()) * (RIM - 8), a = rnd() * 6.283, x = W / 2 + Math.cos(a) * r, z = H / 2 + Math.sin(a) * r; if (!ZONES.some(o => Math.hypot(x - o.x, z - o.y) < ZONE_R + 8) && free(x, z, 4)) sow(x, z, 0.5 + rnd() * 0.5); } tm.count = k; scene.add(tm);
+  for (let i = 0; i < 9000; i++) { const r = Math.sqrt(rnd()) * (RIM - 8), a = rnd() * 6.283, x = W / 2 + Math.cos(a) * r, z = H / 2 + Math.sin(a) * r; if (free(x, z, 4)) sow(x, z, 0.5 + rnd() * 0.5); } tm.count = k; scene.add(tm);
   // Grass bends away from anyone who is powered up. Each entry is x, z and strength.
   const wind = { aura: { value: Array.from({ length: 12 }, () => new T.Vector3()) }, time: { value: 0 } }; (tm.material as T.Material).onBeforeCompile = s => { Object.assign(s.uniforms, wind); s.vertexShader = 'uniform vec3 aura[12];uniform float time;\n' + s.vertexShader.replace('#include <project_vertex>', `vec4 wp = instanceMatrix * vec4(transformed, 1.); vec2 root = instanceMatrix[3].xz; float up = position.y / 28.;
     for (int i = 0; i < 12; i++) { vec2 d = root - aura[i].xy; float l = length(d), f = aura[i].z * smoothstep(230., 30., l) * up; wp.xz += d / max(l, 1.) * f * (15. + 5. * sin(time * 24. - l * .09)); wp.y -= f * 6.; }

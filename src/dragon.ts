@@ -23,6 +23,8 @@ const flat = (tri: number[][], k = 150) => { const g = new T.BufferGeometry(); g
 export function buildDragon(): Dragon {
   const g = new T.Group(), paint = (t: string[], n: number, turns = 0) => { const m = tex(cloth(t.map(c => { const q = hex(c).getHex(T.SRGBColorSpace); return [q >> 16, q >> 8 & 255, q & 255]; }) as never, n)); if (turns) m.rotation = turns; return m; };
   const hide = toon(paint(HIDE, 301, Math.PI / 2), { side: T.DoubleSide }), belly = toon(paint(BELLY, 302)), skin = toon(paint(WING, 303), { side: T.DoubleSide }), horn = toon(null, { color: '#d9a93f' }), eye = new T.MeshBasicMaterial({ color: '#ffe08a' }), dark = toon(null, { color: '#1a1016' }), mane = toon(paint(MANE, 304), { side: T.DoubleSide });
+  // The haze never swallows it: the owner wants to see it however far off it flies.
+  for (const m of [hide, belly, skin, horn, eye, dark, mane]) m.fog = false;
   // Body: rings that follow the path, thick at the shoulders and drawn out to a long tail.
   const girth = (q: number) => FAT * (q < 0.05 ? 0.5 + q * 2 : q < 0.3 ? 0.6 + 0.4 * Math.sin((q - 0.05) / 0.25 * Math.PI / 2) : Math.pow(Math.max(0, 1 - (q - 0.3) / 0.7), 0.8)) + 1.2;
   const pos = new Float32Array(RINGS * (SEG + 1) * 3), nor = new Float32Array(pos.length), uv: number[] = [], top: number[] = [], low: number[] = []; for (let i = 0; i < RINGS; i++) for (let j = 0; j <= SEG; j++) { uv.push(i * 0.4, j / SEG * 2); if (i < RINGS - 1 && j < SEG) { const a = i * (SEG + 1) + j, b = a + SEG + 1; (j >= SEG / 2 - 2 && j < SEG / 2 + 2 ? low : top).push(a, b, a + 1, b, b + 1, a + 1); } }
