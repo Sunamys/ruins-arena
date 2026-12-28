@@ -8,7 +8,7 @@ test('names from strangers are trimmed and stripped', () => { assert.equal(clean
 test('a snapshot carries the whole match: a copy made from it plays on the same way', () => {
   const h = new HostGame([people[0]!], 0.5, 77); let big = 0; for (let i = 0; i < 60 * 40; i++) h.step('host', idle);
   for (let r = 0; r < 40; r++) { for (let i = 0; i < 97; i++) h.step('host', idle); const b = pack(h.match, h.tick, 0), c = build(h.seats(), 5); big = Math.max(big, b.byteLength); unpack(b, c); const d = build(h.seats(), 5); unpack(pack(c, h.tick, 0), d); assert.deepEqual(d, c);
-    for (const u of h.match.units) { const o = c.units[u.id]!; for (const k of Object.keys(u) as (keyof typeof u)[]) assert.ok(k in o, k); assert.ok(Math.abs(o.x - u.x) < 0.01 && Math.abs(o.hp - u.hp) < 0.02); assert.equal(!!o.melee, !!u.melee); assert.equal(o.cls, u.cls); } }
+    for (const u of h.match.units) { const o = c.units[u.id]!; for (const k of Object.keys(u) as (keyof typeof u)[]) { const v = u[k], w = o[k]; if (typeof v === 'number') assert.ok(Math.abs(v - (w as number)) < 0.03 || (v > 32.7 && w as number > 32.7), /* long timers stop at 32.767 seconds */ `${k} is not carried: ${v} ${w}`); else if (typeof v === 'boolean') assert.equal(w, v, k); } assert.ok(Math.abs(o.x - u.x) < 0.01 && Math.abs(o.hp - u.hp) < 0.02); assert.equal(!!o.melee, !!u.melee); assert.equal(o.cls, u.cls); } }
   assert.ok(big < 6000, String(big)); console.log('largest snapshot', big, 'bytes');
 });
 /** Plays a host and one guest over a line with delay, jitter and loss (in steps and share of packets). */
