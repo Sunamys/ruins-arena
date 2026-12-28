@@ -43,8 +43,8 @@ export class Brain {
     if (!inZone) [mx, my] = follow(u, zoneWay(u.team, Math.max(0, this.zone)));
     if (!foe) { this.react = 0; const l = Math.hypot(mx, my); if (l > 5) i.aim = Math.atan2(my, mx); else i.aim = u.aim + 0.02 * this.side; i.reload = u.ammo < CLASSES[u.cls].gun.mag * 0.5; const n = l || 1; i.mx = mx / n; i.my = my / n; this.heal(m, u, i); return i; }
     this.react += dt; const d = D(foe), lead = d / CLASSES[u.cls].gun.speed, to = Math.atan2(foe.y + foe.vy * lead - u.y, foe.x + foe.vx * lead - u.x); i.aim = to + this.err; i.slope = (foe.z + (foe.slide > 0 ? 25 : foe.low ? 34 : 50) + foe.vz * lead * 0.5 - muzzle(u)) / Math.max(50, d) + this.err * 0.25; i.tx = foe.x; i.ty = foe.y;
-    const weak = u.hp + u.sh < 140, want = u.ultT > 0 ? 40 : { warden: 70, stalker: 480, weaver: 360 }[u.cls] + (weak ? 200 : 0), ax = (foe.x - u.x) / (d || 1), ay = (foe.y - u.y) / (d || 1), apart = Math.abs(foe.z - u.z) > 62;
-    if ((d > want + 60 || (apart && u.cls === 'warden')) && this.chase && (u.cls === 'warden' || !inZone)) { const [a, b] = u.cls === 'warden' ? follow(u, this.chase) : [mx, my]; const l = Math.hypot(a, b) || 1; mx = a / l - ay * this.side * 0.5; my = b / l + ax * this.side * 0.5; }
+    const weak = u.hp + u.sh < 140, want = u.ultT > 0 ? 40 : { orc: 70, elf: 480, goblin: 360 }[u.cls] + (weak ? 200 : 0), ax = (foe.x - u.x) / (d || 1), ay = (foe.y - u.y) / (d || 1), apart = Math.abs(foe.z - u.z) > 62;
+    if ((d > want + 60 || (apart && u.cls === 'orc')) && this.chase && (u.cls === 'orc' || !inZone)) { const [a, b] = u.cls === 'orc' ? follow(u, this.chase) : [mx, my]; const l = Math.hypot(a, b) || 1; mx = a / l - ay * this.side * 0.5; my = b / l + ax * this.side * 0.5; }
     else { const p = d < want - 50 ? -1 : 0; mx = ax * p - ay * this.side; my = ay * p + ax * this.side; }
     // Peel for a teammate with an enemy on top of them: close in enough to step between, people before bots.
     if (this.coverRoll && !weak) { let best = 520, by: Unit | null = null, who: Unit | null = null; for (const a of m.units) if (a !== u && a.team === u.team && a.alive && D(a) < 520) for (const o of foes) { const q = Math.hypot(o.x - a.x, o.y - a.y); if (q > 230 || Math.abs(o.z - a.z) > 62 || Math.abs(a.z - u.z) > 62) continue; const v = D(a) - (a.bot ? 0 : 200); if (v < best) { best = v; by = o; who = a; } }
@@ -66,8 +66,8 @@ export class Brain {
     if (this.combo && u.melee?.kind === 'light' && u.melee.phase === 'rec' && u.melee.hit.length && u.jab < MELEE.chain - 1) { i.light = true; return i; }
     if (this.melee > 0) { this.melee -= dt; i.melee = true; return i; }
     if (d < meleeReach(u, 'light') + meleeLunge(u, 'light') * 0.7 && !apart && !u.melee && u.parry <= 0 && this.wait <= (fooled ? 0.35 : 0) && (!guarded || fooled || weakSide(foe, u))) { this.wait = 0.5 + m.rnd() * 0.9; this.melee = m.rnd() < (foe.stun > 0 || foe.root > 0 ? 0.9 : 0.35) ? MELEE.hold + 0.08 : 0.05; this.combo = m.rnd() < 0.15 + this.skill * 0.5; i.melee = true; return i; }
-    // A Warden dropping low is about to sweep: jump it.
-    if (!u.air && this.hop <= 0 && m.rnd() < 0.09 * this.skill && foes.some(o => o.cls === 'warden' && o.cast?.slot === 'e' && o.cast.t > 0.1 && D(o) < SWEEP.r + 50)) this.hop = 0.12;
+    // A Orc dropping low is about to sweep: jump it.
+    if (!u.air && this.hop <= 0 && m.rnd() < 0.09 * this.skill && foes.some(o => o.cls === 'orc' && o.cast?.slot === 'e' && o.cast.t > 0.1 && D(o) < SWEEP.r + 50)) this.hop = 0.12;
     // Now and then a hop to spoil someone's aim.
     if (!u.air && this.hop <= 0 && !u.cast && u.calm < 1 && m.rnd() < 0.006 * this.skill) this.hop = m.rnd() < 0.5 ? 0.02 : 0.12;
     if (foe.hex > 0 && foes.length > 1) return i;
@@ -75,10 +75,10 @@ export class Brain {
     if (!u.air && !u.squat && u.cd.dash <= 0 && this.hop <= 0 && this.wavy <= 0 && !u.melee && !u.cast && u.calm < 1.2 && m.rnd() < 0.02 * (this.skill - 0.3)) this.wavy = 6;
     if (weak && u.cd.dash <= 0 && d < 300 && m.rnd() < 0.03) { i.dash = true; i.mx = -ax; i.my = -ay; }
     const ok = (s: 'q' | 'e' | 'r') => u.cd[s] <= 0 && u.res >= kit[s].cost && u.gcd <= 0 && !u.cast && u.lock <= 0; const p = m.rnd() < 0.05;
-    if (p && u.ult >= 100 && !u.cast && (u.cls === 'warden' ? d < 260 : d < 560)) i.c = true;
-    else if (p && u.cls === 'warden') { if (ok('q') && d > 130 && d < 400) i.q = true; else if (ok('r') && d < 160 && !apart) i.r = true; else if (ok('e') && d < SWEEP.r - 15 && !u.air && foe.z - u.z < SWEEP.over && foe.stun <= 0) i.e = true; }
-    else if (p && u.cls === 'stalker') { if (ok('e') && foe.venom <= 0) i.e = true; else if (ok('q') && weak) i.q = true; else if (ok('r') && (d < 260 || inZone)) i.r = true; }
-    else if (p && u.cls === 'weaver') { if (weak && ok('e')) { i.e = true; i.tx = u.x; i.ty = u.y; } else if (ok('r') && d < 540 && d > 130 && foe.drN === 0) i.r = true; else if (ok('q') && d > 130) i.q = true; }
+    if (p && u.ult >= 100 && !u.cast && (u.cls === 'orc' ? d < 260 : d < 560)) i.c = true;
+    else if (p && u.cls === 'orc') { if (ok('q') && d > 130 && d < 400) i.q = true; else if (ok('r') && d < 160 && !apart) i.r = true; else if (ok('e') && d < SWEEP.r - 15 && !u.air && foe.z - u.z < SWEEP.over && foe.stun <= 0) i.e = true; }
+    else if (p && u.cls === 'elf') { if (ok('e') && foe.venom <= 0) i.e = true; else if (ok('q') && weak) i.q = true; else if (ok('r') && (d < 260 || inZone)) i.r = true; }
+    else if (p && u.cls === 'goblin') { if (weak && ok('e')) { i.e = true; i.tx = u.x; i.ty = u.y; } else if (ok('r') && d < 540 && d > 130 && foe.drN === 0) i.r = true; else if (ok('q') && d > 130) i.q = true; }
     if (!u.cast && !i.q && !i.e && !i.r && !i.c && !(guarded && foe.stam > 0.4 && m.rnd() < 0.4 + this.skill * 0.6) && Math.abs(turn(u.aim, to)) < 0.3 && d < CLASSES[u.cls].gun.range * 0.95) i.fire = true;
     return i;
   }
@@ -100,5 +100,5 @@ export class Brain {
     const c = this.cover, o = m.units[c.by]!, a = m.units[c.ally]!; c.t += dt; if (!o.alive || !a.alive || o.stun > 0 || c.t > 0.9 || (o.melee?.phase !== 'wind' && o.melee?.phase !== 'strike')) { this.cover = null; return false; }
     const s = spot(o, a), go = s.d > 14 ? 1 / s.d : 0; i.mx = (s.x - u.x) * go; i.my = (s.y - u.y) * go; i.aim = Math.atan2(o.y - u.y, o.x - u.x); i.parry = u.stam > 0.12; return true;
   }
-  private heal(m: Match, u: Unit, i: Input) { if (u.cls !== 'weaver' || u.cd.e > 0 || u.cast || u.res < 45) { if (u.cast) { i.tx = u.cast.tx; i.ty = u.cast.ty; } return; } const o = m.units.filter(q => q.team === u.team && q.alive && q.hp < CLASSES[q.cls].hp * 0.75 && Math.hypot(q.x - u.x, q.y - u.y) < 560 && sees(u, q))[0]; if (o) { i.e = !u.prev.e; i.tx = o.x; i.ty = o.y; } }
+  private heal(m: Match, u: Unit, i: Input) { if (u.cls !== 'goblin' || u.cd.e > 0 || u.cast || u.res < 45) { if (u.cast) { i.tx = u.cast.tx; i.ty = u.cast.ty; } return; } const o = m.units.filter(q => q.team === u.team && q.alive && q.hp < CLASSES[q.cls].hp * 0.75 && Math.hypot(q.x - u.x, q.y - u.y) < 560 && sees(u, q))[0]; if (o) { i.e = !u.prev.e; i.tx = o.x; i.ty = o.y; } }
 }

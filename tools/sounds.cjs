@@ -1,0 +1,23 @@
+// Records the game's own sounds to dist/checks/*.wav and prints peak, loudness and balance: node tools/sounds.cjs orc-gun goblin-light elf-heavy orc-parry ...
+// Kinds: gun (shots and hits), only (shots alone), light, heavy, cue, parry, crowd. A peak of 1.00 with many clipped samples is too loud.
+const { open, out } = require('./page.cjs'), fs = require('node:fs');
+(async () => {
+  for (const mode of process.argv.slice(2)) {
+    const { b, p } = await open({ width: 400, height: 260 }, () => { const O = OfflineAudioContext; window.AudioContext = function () { const c = new O(1, 48000 * 4, 48000); (window.ctxs ??= []).push(c); return c; }; });
+    await p.evaluate(() => document.querySelector('#play').click());
+    const d = await p.evaluate(async mode => {
+      const { me, match: m, view } = game(), [k, a] = mode.split('-'), c = ctxs[0], o = m.units[6]; m.step = () => {}; m.events = []; Object.assign(o, { x: me.x + 60, y: me.y }); me.cls = o.cls = k;
+      const ev = e => view.event({ x: me.x, y: me.y, aim: 0, ...e }, m, me), at = (t, f) => c.suspend(t).then(() => { f(); c.resume(); }), swing = (u, kind, tgt) => { u.melee = { kind, phase: 'wind', t: 0, hit: [], tgt }; ev({ type: 'swing', id: u.id, heavy: kind === 'heavy' }); };
+      if (a === 'gun') { const [gap, n] = { orc: [0.85, 4], elf: [0.7, 4], goblin: [0.115, 24] }[k]; for (let i = 0; i < n; i++) at(0.1 + i * gap, () => { ev({ type: 'shot', id: 0 }); for (let j = 0; j < (k === 'orc' ? 7 : 1); j++) ev({ type: 'dmg', id: 6, by: 0, n: k === 'elf' ? 41 : 9, melee: false, gun: true }); }); }
+      if (a === 'only') for (let i = 0; i < (k === 'goblin' ? 12 : 1); i++) at(0.1 + i * 0.115, () => ev({ type: 'shot', id: 0 }));
+      if (a === 'light') [0, 1, 2].forEach(j => { at(0.1 + j * 0.4, () => { me.jab = j; swing(me, 'light'); }); at(0.3 + j * 0.4, () => ev({ type: 'dmg', id: 6, by: 0, n: 42, melee: true, gun: false })); });
+      if (a === 'heavy') { at(0.1, () => swing(me, 'heavy')); at(0.65, () => ev({ type: 'dmg', id: 6, by: 0, n: 95, melee: true, gun: false })); }
+      if (a === 'cue') at(0.1, () => swing(o, 'heavy', me.id)); if (a === 'parry') at(0.1, () => ev({ type: 'parried', id: 0, by: 6, saved: -1 }));
+      if (a === 'crowd') for (let i = 0; i < 36; i++) at(0.1 + i * 0.09, () => { const u = m.units[i % 12]; ev({ type: 'shot', id: u.id }); ev({ type: 'dmg', id: (i + 6) % 12, by: u.id, n: 20, melee: i % 5 === 0, gun: i % 5 !== 0 }); });
+      return Array.from((await c.startRendering()).getChannelData(0));
+    }, mode); await b.close();
+    const f = Buffer.alloc(44 + d.length * 2); f.write('RIFF'); f.writeUInt32LE(36 + d.length * 2, 4); f.write('WAVEfmt ', 8); f.writeUInt32LE(16, 16); f.writeUInt16LE(1, 20); f.writeUInt16LE(1, 22); f.writeUInt32LE(48000, 24); f.writeUInt32LE(96000, 28); f.writeUInt16LE(2, 32); f.writeUInt16LE(16, 34); f.write('data', 36); f.writeUInt32LE(d.length * 2, 40); d.forEach((v, i) => f.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(v * 32767))), 44 + i * 2)); fs.writeFileSync(`${out}/${mode}.wav`, f);
+    let peak = 0, clip = 0, loud = 0, sum = 0; for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); peak = Math.max(peak, v); if (v > 0.999) clip++; sum += v * v - (i >= 2400 ? d[i - 2400] ** 2 : 0); loud = Math.max(loud, Math.sqrt(Math.max(0, sum) / 2400)); }
+    console.log(mode.padEnd(16), 'peak', peak.toFixed(2), 'clipped', clip, 'loudest 50 ms', loud.toFixed(3)); if (!peak) process.exitCode = 1;
+  }
+})().catch(e => { console.error(String(e).slice(0, 400)); process.exit(1); });

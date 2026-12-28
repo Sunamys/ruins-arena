@@ -1,8 +1,11 @@
 let ctx: AudioContext | undefined, out: GainNode, bells: GainNode, noise: AudioBuffer, hall: ConvolverNode, muted = false;
-export function unlock() { try { if (!ctx) { ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = muted ? 0 : 0.5; bells = ctx.createGain(); bells.gain.value = muted ? 0 : 0.5; bells.connect(ctx.destination); { const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; c.attack.value = 0.004; c.release.value = 0.16; out.connect(c).connect(ctx.destination); } noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+export function unlock() { try { if (!ctx) { ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = gain(); bells = ctx.createGain(); bells.gain.value = gain(); bells.connect(ctx.destination); { const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; c.attack.value = 0.004; c.release.value = 0.16; out.connect(c).connect(ctx.destination); } noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   // A stone hall: three seconds of fading noise that darkens as it dies away.
   const ir = ctx.createBuffer(2, ctx.sampleRate * 3, ctx.sampleRate); for (let c = 0; c < 2; c++) { const h = ir.getChannelData(c); let low = 0; for (let i = 0; i < h.length; i++) { const q = i / h.length; low += (Math.random() * 2 - 1 - low) * (0.6 - 0.5 * q); h[i] = low * (1 - q) ** 3.2; } } hall = ctx.createConvolver(); hall.buffer = ir; hall.connect(out); } if (ctx.state === 'suspended') void ctx.resume().catch(() => {}); } catch { ctx = undefined; } }
-export function setMuted(m: boolean) { muted = m; if (ctx) out.gain.value = bells.gain.value = m ? 0 : 0.5; }
+let volume = 1; const gain = () => muted ? 0 : 0.5 * volume;
+export function setMuted(m: boolean) { muted = m; if (ctx) out.gain.value = bells.gain.value = gain(); }
+/** Overall loudness, 0 to 1. Squared, so the slider sounds even along its length. */
+export function setVolume(v: number) { volume = v * v; if (ctx) out.gain.value = bells.gain.value = gain(); }
 function tone(a: number, b: number, len: number, vol: number, type: OscillatorType = 'sine', wait = 0) { if (!ctx || vol < 0.01) return; const t = ctx.currentTime + wait, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len); }
 function rush(f0: number, len: number, vol: number, rise = 0.004) { if (!ctx || vol < 0.01) return; const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; f.type = 'lowpass'; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(100, t + len); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(vol, t + rise); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(f).connect(g).connect(out); s.start(t, Math.random() * 0.4, len); }
 /** Steel caught on a shield: a hard crack, a hollow boom under it, and a bell-like ring that hangs in the hall. */
@@ -19,11 +22,11 @@ const SCALE = [1046.5, 1174.7, 1318.5, 1568, 1760, 2093, 2349.3, 2637]; let run 
 /** A tiny struck metal bar: a clean note, the uneven overtones of real metal dying off faster, and a click for the strike. It skips the main compressor so gunshots don't duck it. */
 const METAL: Record<string, { oct: number; ring: number; click: number; parts: readonly (readonly [number, number, number])[] }> = {
   // Orc: thick iron. Elf: a thin silver bell. Goblin: a tin music box.
-  warden: { oct: 0.5, ring: 0.8, click: 0.4, parts: [[1, 0.46, 1], [1.007, 0.26, 0.8], [2.41, 0.26, 0.5], [3.9, 0.17, 0.3], [6.1, 0.08, 0.14]] },
-  stalker: { oct: 1, ring: 1.5, click: 0.14, parts: [[1, 0.5, 1], [1.003, 0.24, 1], [2.0, 0.14, 0.7], [3.01, 0.11, 0.5], [5.2, 0.05, 0.2]] },
-  weaver: { oct: 1, ring: 1, click: 0.25, parts: [[1, 0.5, 1], [1.004, 0.22, 0.9], [2.756, 0.2, 0.42], [5.404, 0.08, 0.16]] },
+  orc: { oct: 0.5, ring: 0.8, click: 0.4, parts: [[1, 0.46, 1], [1.007, 0.26, 0.8], [2.41, 0.26, 0.5], [3.9, 0.17, 0.3], [6.1, 0.08, 0.14]] },
+  elf: { oct: 1, ring: 1.5, click: 0.14, parts: [[1, 0.5, 1], [1.003, 0.24, 1], [2.0, 0.14, 0.7], [3.01, 0.11, 0.5], [5.2, 0.05, 0.2]] },
+  goblin: { oct: 1, ring: 1, click: 0.25, parts: [[1, 0.5, 1], [1.004, 0.22, 0.9], [2.756, 0.2, 0.42], [5.404, 0.08, 0.16]] },
 };
-function tink(f: number, vol: number, weight: number, at: number, gun = 'weaver') {
+function tink(f: number, vol: number, weight: number, at: number, gun = 'goblin') {
   if (!ctx || vol < 0.01) return; const c = ctx, g0 = c.createGain(), wet = c.createGain(); g0.gain.value = vol; wet.gain.value = 0.22; g0.connect(bells); g0.connect(wet).connect(hall);
   const kind = METAL[gun]!; f *= kind.oct; const cent = 1 + (Math.random() - 0.5) * 0.006, len = (0.2 + weight * 0.4) * kind.ring;
   for (const [k, v, l] of kind.parts) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = Math.min(15000, f * k * cent); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(v, at + 0.0015); g.gain.exponentialRampToValueAtTime(0.0004, at + len * l); o.connect(g).connect(g0); o.start(at); o.stop(at + len * l); }
@@ -39,10 +42,10 @@ function forge(f: number, vol: number, len: number, thud: number, crack: number,
 }
 /** Metal drawn through the air: a note that swells and stops where the blow begins. */
 function draw(f: number, vol: number, len: number) { if (!ctx || vol < 0.01) return; const c = ctx, t = c.currentTime; for (const [k, v] of [[1, 0.5], [1.006, 0.4], [2.762, 0.26], [4.39, 0.12]] as const) { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(f * k * 0.97, t); o.frequency.exponentialRampToValueAtTime(f * k, t + len); g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(vol * v, t + len); g.gain.exponentialRampToValueAtTime(0.0005, t + len + 0.07); o.connect(g); g.connect(out); g.connect(hall); o.start(t); o.stop(t + len + 0.08); } }
-let struck = -9; /** Each class strikes in its own octave: iron low, silver and tin higher. */ const PITCH: Record<string, number> = { warden: 0.5, stalker: 1, weaver: 1 };
+let struck = -9; /** Each class strikes in its own octave: iron low, silver and tin higher. */ const PITCH: Record<string, number> = { orc: 0.5, elf: 1, goblin: 1 };
 export const sfx = {
   /** A bullet hitting a fighter. Your own hits climb the scale while they keep coming, then play around its top; pellets that land together become a quick strum. */
-  tink(who: 'mine' | 'me' | 'other', dmg: number, v: number, gun = 'weaver') {
+  tink(who: 'mine' | 'me' | 'other', dmg: number, v: number, gun = 'goblin') {
     if (!ctx) return; const t = ctx.currentTime, w = Math.min(1, dmg / 40);
     if (who === 'me') { tink(SCALE[Math.floor(Math.random() * 3)]! / 2, 0.16, w, t, gun); return; } if (who === 'other') { tink(SCALE[Math.floor(Math.random() * 4)]!, 0.09 * v, w * 0.5, t, gun); return; }
     if (t - ended > 1.3) run = 0; ended = t; const top = SCALE.length, n = run < top ? run : top - 3 + [1, 0, 2, 1, 2, 0][(run - top) % 6]!; run++; slot = Math.max(t, slot + 0.032); if (slot - t > 0.25) { slot -= 0.032; return; } tink(SCALE[n]!, 0.3 + 0.16 * w, w, slot, gun);
@@ -51,20 +54,23 @@ export const sfx = {
   shot(c: string, v: number) {
     if (!ctx || v < 0.02) return; const t = ctx.currentTime;
     // Orc: a great iron bell. Elf: one clear silver chime. Goblin: a music box that plays a tune as it fires.
-    if (c === 'warden') { forge(196, 0.8 * v, 0.85, 49, 1.3, 0.6); tink(1046.5, 0.46 * v, 0.7, t + 0.01, c); tink(784, 0.36 * v, 0.5, t + 0.04, c); }
-    else if (c === 'stalker') { forge(294, 0.5 * v, 0.7, 65.4, 0.9, 0.6); tink(784, 0.34 * v, 0.7, t + 0.004, c); tink(1174.7, 0.16 * v, 0.5, t + 0.045, c); }
+    if (c === 'orc') { forge(196, 0.8 * v, 0.85, 49, 1.3, 0.6); tink(1046.5, 0.46 * v, 0.7, t + 0.01, c); tink(784, 0.36 * v, 0.5, t + 0.04, c); }
+    else if (c === 'elf') { forge(294, 0.5 * v, 0.7, 65.4, 0.9, 0.6); tink(784, 0.34 * v, 0.7, t + 0.004, c); tink(1174.7, 0.16 * v, 0.5, t + 0.045, c); }
     else { tone(196, 98, 0.07, 0.2 * v); tink([523.3, 784, 659.3, 880, 784, 587.3, 659.3, 784][spin++ % 8]!, 0.5 * v, 0.1, t, c); }
   },
   deflect(v: number) { tone(980, 620, 0.12, 0.28 * v, 'triangle'); tone(190, 90, 0.1, 0.4 * v); },
   slide(v: number) { rush(620, 0.75, 0.5 * v, 0.06); },
   /** A light swing is a quick flick of air and metal, higher with each one in a chain. A heavy one swells for as long as its wind-up. */
   swing(h: boolean, c: string, n: number, v: number) { const f = PITCH[c]!; if (h) { rush(700, 0.5, 0.26 * v, 0.4); draw(261.6 * f, 0.3 * v, 0.46); } else { rush(1900 + n * 400, 0.17, 0.26 * v, 0.1); draw([523.3, 659.3, 784][n]! * f, 0.13 * v, 0.14); } },
+  /** A heavy has started: three quick bars rising G, D, G over a short strike of the parry's steel. This is the cue to raise a shield, so nothing else rises this way. */
+  cue(v: number) { if (!ctx) return; const t = ctx.currentTime; forge(392, 0.5 * v, 0.4, 0, 0.8, 0.35); [784, 1174.7, 1568].forEach((f, i) => tink(f, (0.42 + i * 0.06) * v, 0.5, t + i * 0.065, 'elf')); },
   /** A blow landing. Light: a short bright strike that climbs C, E, G along the chain. Heavy: deep steel with a chord struck over it. */
   strike(h: boolean, c: string, n: number, v: number) {
     if (!ctx) return; const t = ctx.currentTime, f = PITCH[c]!; if (t - struck < 0.03) return; struck = t;
     if (h) { forge(294 * f, 0.8 * v, 1.1, 41.2, 1.7, 0.6); [523.3, 784, 1046.5].forEach((q, i) => tink(q, 0.34 * v, 0.9, t + 0.008 + i * 0.034, c)); }
     else { const k = [1, 1.26, 1.5][n]!; forge(392 * f * k, (0.5 + n * 0.08) * v, 0.26 + n * 0.12, 82.4, 1, 0.3); tink(1046.5 * k, (0.34 + n * 0.05) * v, 0.45 + n * 0.2, t + 0.004, c); }
   },
+  sample() { if (ctx) tink(1046.5, 0.4, 0.6, ctx.currentTime); },
   hit(v: number) { rush(1900, 0.05, 0.22 * v); },
   mark() { tone(1150, 900, 0.045, 0.13, 'triangle'); }, kill() { tone(520, 520, 0.09, 0.25, 'triangle'); tone(780, 780, 0.16, 0.25, 'triangle', 0.08); }, dead() { tone(300, 90, 0.6, 0.4, 'triangle'); },
   parry(v: number) { clang(v); }, cast(v: number) { tone(330, 700, 0.22, 0.25 * v, 'triangle'); }, big(v: number) { tone(80, 30, 0.6, 1 * v); rush(900, 0.5, 0.7 * v); },
