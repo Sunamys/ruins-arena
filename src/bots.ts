@@ -1,4 +1,4 @@
-import { RAID, tamed, mapNow, girth, VENOM, room, CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, SWEEP, W, ZONES, ZONE_R, edgeOf, idle, inZone as holds, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
+import { RAID, SOAR, tamed, mapNow, girth, VENOM, room, CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, SWEEP, W, ZONES, ZONE_R, edgeOf, idle, inZone as holds, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
 /** Bots plan on the ground, in cells this wide. Small enough to find the gaps between turned stones. */
 export const CELL = 20;
 const GW = W / CELL, GH = H / CELL, N = GW * GH, mid = (k: number) => (k + 0.5) * CELL;
@@ -34,14 +34,14 @@ export class Brain {
   /** Raids: which held or loose demon this bot is casting its control on, and for how much longer it aims. */ private tame = -1; private aiming = 0; private brave = false; private roll = -1;
   /** Raids: who to fight. Priest, warlock, imps, brute, then the boss, but whoever is close counts for more. An Orc stays on the boss to hold his attention. Demons held by control are left alone. */
   private prey(u: Unit, foes: Unit[]): Unit | undefined {
-    const order = { priest: 0, warlock: 130, imp: 90, brute: 420, boss: 700 }, free = foes.filter(o => !tamed(o)), v = (o: Unit) => Math.hypot(o.x - u.x, o.y - u.y) * 0.8 + (u.cls === 'orc' && u.id % 5 < 3 && o.foe === 'boss' ? -400 : order[o.foe!]); return (free.length ? free : foes).sort((a, b) => v(a) - v(b))[0];
+    const order = { priest: 0, warlock: 130, imp: 90, brute: 420, boss: 700 }, free = foes.filter(o => !tamed(o)), v = (o: Unit) => Math.hypot(o.x - u.x, o.y - u.y) * 0.8 + (u.cls === 'orc' && u.id % 5 < 3 && o.foe === 'boss' && !o.soar ? -400 : order[o.foe!]); return (free.length ? free : foes).sort((a, b) => v(a) - v(b))[0];
   }
   /** Raids: get out of fire and away from a quake, or jump it. */
   private heed(m: Match, u: Unit, i: Input) {
     if (!m.free(u)) return; const away = (x: number, y: number) => { const a = Math.hypot(u.x - x, u.y - y) > 6 ? Math.atan2(u.y - y, u.x - x) : u.id; i.mx = Math.cos(a); i.my = Math.sin(a); };
     for (const f of m.fields) if (f.team !== u.team && Math.hypot(f.x - u.x, f.y - u.y) < f.r + R + 14) { away(f.x, f.y); if (Math.hypot(f.x - u.x, f.y - u.y) < f.r && u.hp < CLASSES[u.cls].hp * 0.5 && !u.melee) i.melee = false; break; }
-    const b = m.units.find(o => o.foe === 'boss' && o.alive); if (b?.cast?.slot !== 'e') { this.roll = -1; return; } if (this.roll < 0) { this.roll = 0; this.brave = m.rnd() < 0.35 + this.skill * 0.6; }
-    const d = Math.hypot(b.x - u.x, b.y - u.y), left = b.cast.dur - b.cast.t; if (d > RAID.quake.r + R + 30) return; if (d > RAID.quake.r * 0.55) away(b.x, b.y); if (this.brave && d < RAID.quake.r + R + 8 && left < 0.24) { i.jump = true; i.melee = false; i.block = false; }
+    const doom = m.fields.find(f => f.kind === 'doom'), boss = m.units.find(o => o.foe === 'boss' && o.alive), quake = boss?.cast?.slot === 'e' ? boss.cast : null, b = doom ?? boss; if (!b || (!doom && !quake)) { this.roll = -1; return; } if (this.roll < 0) { this.roll = 0; this.brave = m.rnd() < 0.35 + this.skill * 0.6; }
+    const d = Math.hypot(b.x - u.x, b.y - u.y), left = doom ? doom.t : quake!.dur - quake!.t, r = doom ? SOAR.r : RAID.quake.r; if (d > r + R + 30) return; if (doom || d > r * 0.55) away(b.x, b.y); if (this.brave && d < r + R + 8 && left < 0.24) { i.jump = true; i.melee = false; i.block = false; }
   }
   private plan(m: Match, u: Unit): Input {
     const i = this.out = { ...idle(), aim: u.aim, crouch: !this.cover && this.side > 0 && (u.slide > 0 || u.cd.dash > FLOW.dashCd - 0.35) }; if (!u.alive) { this.zone = -1; this.cover = null; return i; } const dt = 1 / 60; if (this.hop > 0) { this.hop -= dt; i.jump = true; } if (this.wavy > 0) { this.wavy--; if (this.wavy === 5) i.jump = true; if (this.wavy === 1) i.dash = true; }

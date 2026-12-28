@@ -8,7 +8,7 @@ export class Demon {
   private think = 0; private prey = -1; private side = 1; private wait = 1; private press = 0; private combo = false; private way: Int16Array | null = null; private out = idle(); private casts = 4; private hop = 0; private seen = 0; private skill: number;
   constructor(skill = 0.5) { this.skill = skill; }
   decide(m: Match, u: Unit): Input {
-    const i = this.out = { ...idle(), aim: u.aim }, dt = 1 / 60; if (!u.alive || u.out || !m.pulled || !m.free(u)) { this.press = 0; return i; } const D = (o: { x: number; y: number }) => Math.hypot(o.x - u.x, o.y - u.y);
+    const i = this.out = { ...idle(), aim: u.aim }, dt = 1 / 60; if (!u.alive || u.out || !m.pulled || u.soar > 0 || !m.free(u)) { this.press = 0; return i; } const D = (o: { x: number; y: number }) => Math.hypot(o.x - u.x, o.y - u.y);
     this.wait -= dt; this.casts -= dt; if (this.hop > 0) { this.hop -= dt; i.jump = true; }
     const party = m.units.filter(o => o.team !== u.team && o.alive && o.stealth <= 0); let foe: Unit | undefined = m.units[this.prey]; if (foe && (!foe.alive || foe.stealth > 0)) foe = undefined;
     if ((this.think -= dt) <= 0 || !foe) {

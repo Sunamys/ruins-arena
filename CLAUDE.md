@@ -31,6 +31,8 @@ A third-person 5v5 PvP arena game against bots or online with friends, for the b
 - Classes are named after their races: Orc, Elf, Goblin. The Goblin is a short, attractive, motherly woman with long wild hair. No apron. She must look like she belongs with the Orc and Elf, whose art they prefer: the same belted tunic, cloak and leggings, brushed paint on everything, and a simple face (no big doll eyes or blush). Her description in the game must not mention being a mother.
 - The map is a replica of Stonehenge in the game's watercolor style, which the owner asked for in place of the bridge map (commit 3843d3f has the bridge; before 5f67733 is the first map). They once asked for a map selector with all three, then changed that to this. They like climbing, which reminds them of a karate movie.
 - The demon raid (`Match.raid`) is the second mode, which the owner asked for: a small raid boss with adds that crowd control can hold, like Gruul's Lair, in a demon theme. Gorrath cannot be controlled; his council can, for long and with no wearing off (`tame` in `FOES`), and damage shortens a hold instead of ending it. Each council member shields him (`RAID.ward`). Demons are `Unit`s on team 1 with `foe` set, who borrow a class's body. Red ground marks are allowed there for the boss's quake and falling fire, since people have to see those to dodge them.
+- At half health Gorrath takes to the air (`SOAR`, `fly` in `src/sim.ts`), as the owner asked: something cinematic and threatening that he repeats. He rains fire, marks a ring and dives into it, while a black sun hangs in the sky (`omen` in `src/pit.ts`). The camera stays with the player throughout.
+- The raid has its own music (`src/dirge.ts`), which the owner asked for: a demon king's theme on a 32-bit console, inspired by the mood of Dark Souls 3 but our own tune. It is two versions of the same bars playing in step, and the game fades from `calm` to `fury` at half health.
 - No roguelikes. Ignore match length, timeouts and ties for now.
 
 ## After every change
@@ -48,8 +50,8 @@ Build first. The browser scripts write to `dist/checks/`.
 
 - `node tools/look.cjs classes` and `node tools/look.cjs map`: pictures.
 - `node tools/keys.cjs`: volume, melee, ability and pause with real key presses.
-- `node tools/raid.ts 0 16 0.45`: raids played by bots alone (0.15 Easy, 0.45 Normal, 0.85 Hard). When it was made they won about 95%, 88% and 57%, in a little over a minute each.
-- `node tools/raid-play.cjs`: a raid in real pages, alone and with a friend. `node tools/raid.cjs demons`, `pit` or `fight`: pictures.
+- `node tools/raid.ts 0 16 0.45`: raids played by bots alone (0.15 Easy, 0.45 Normal, 0.85 Hard). When it was made they won about 95%, 90% and 50%, in a little over a minute each.
+- `node tools/raid-play.cjs`: a raid in real pages, alone and with a friend. `node tools/raid.cjs demons`, `pit`, `fight` or `soar`: pictures.
 - `node tools/online.cjs`: a host and two guests in real browser pages: lobby, teams, joining late, leaving, rematch.
 - `node tools/sounds.cjs orc-gun goblin-light elf-heavy orc-cue orc-block orc-kill orc-assist`: records sounds and measures them.
 - `node tools/music.cjs`: records the match music and measures it.

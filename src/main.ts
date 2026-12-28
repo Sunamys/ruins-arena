@@ -134,6 +134,7 @@ function events(m: Match) {
     if (e.type === 'kill') { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('span'), k = m.units[e.by]!, v = m.units[e.id]!; a.className = k.foe ? 'td' : 't' + k.team; a.textContent = k.name; b.className = v.foe ? 'td' : 't' + v.team; b.textContent = v.name; d.append(a, e.head ? ' headshot ' : ' beat ', b); $('feed').append(d); setTimeout(() => d.remove(), 5000); while ($('feed').children.length > 5) $('feed').firstChild!.remove(); if (e.by === me.id && v !== me) pop('kill', ['Kill', 'Double kill', 'Triple kill', 'Quadruple kill', 'Rampage'][Math.min(5, view.streak) - 1] ?? 'Kill', e.head ? `${v.name}, headshot` : v.name); else if (e.with.includes(me.id)) pop('assist', 'Assist', v.name); }
     else if (e.type === 'deny') { if (e.id === me.id) say(e.why, 0.8); } else if (e.type === 'zone') say(`Zone ${'ABC'[e.i]} ${e.team === me.team ? 'captured' : 'lost'}`, 1.4);
     else if (e.type === 'pull') say('Gorrath wakes', 2); else if (e.type === 'rage') say('Gorrath is enraged, and calls his imps', 2.6);
+    else if (e.type === 'soar') { if (m.units[e.id]!.hp < def(m.units[e.id]!).hp * RAID.rage - 700) say('Gorrath takes wing', 1.8); } else if (e.type === 'doom') say('He is coming down: get clear, jump or block', 1.6);
     else if (e.type === 'over') { go(false); if (locked()) document.exitPointerLock(); const [a, b] = me.team ? [m.score[1], m.score[0]] : m.score, guest = net?.kind === 'guest'; $('again').hidden = guest; $('back').textContent = net ? 'Back to lobby' : 'Change class'; const boss = m.units.find(u => u.foe === 'boss'); board(boss ? boss.alive ? `Defeat, Gorrath had ${Math.ceil(boss.hp / def(boss).hp * 100)}% left` : 'Victory, Gorrath is slain' : a === b ? 'Draw' : a > b ? `Victory, ${a} to ${b}` : `Defeat, ${a} to ${b}`, true); (guest ? $('back') : $('again')).focus(); }
   }
   m.events = [];
@@ -156,7 +157,7 @@ function frame(now: number) {
   if (attract) { look.yaw += Math.atan2(Math.sin(me.aim - look.yaw), Math.cos(me.aim - look.yaw)) * (1 - Math.exp(-2 * dt)); look.pitch = -0.16; } else if (live) edges(dt);
   m = match!; const off = net?.kind === 'guest' && net.game ? net.game.off : null, shift = (k: number) => off?.forEach((o, i) => { const u = m.units[i]!; u.x += o.x * k; u.y += o.y * k; u.z += o.z * k; });
   shift(1); view.draw(m, me, look, live || attract || net?.game ? dt : 0, acc / DT, prev, attract); shift(-1); if (!attract) hud(dt);
-  music(!attract && !m.over, live);
+  music(attract || m.over ? null : m.raid ? m.rage ? 'fury' : 'raid' : 'jig', live);
   if (net?.kind === 'guest' && net.game && now - net.heard > 2500 && !m.over) say('Waiting for the host', 0.1);
 }
 // ---- Online: one browser hosts the match, the others connect to it with an invite link.

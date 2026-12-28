@@ -42,6 +42,12 @@ function paintPit(): Sheet {
   for (const q of STONES) { const r = Math.hypot(q.w, q.d) / 2; wash(g, ellipse(q.x, q.y, r + 34, r + 28), hex('#3a2029'), 0.6, 9, 0.16); }
   settle(u, 0.42); return u;
 }
+/** The black sun's crown: loose strokes of fire flung outward from an empty middle. */
+function crown(): HTMLCanvasElement {
+  reseed(77); const s = sheet(512, 512, 256, 256, 1), g = s.g; for (let i = 0; i < 16; i++) { const a = rnd() * 6.283; wash(g, ellipse(Math.cos(a) * 122, Math.sin(a) * 122, 34, 34), hex(['#c2431f', '#7a2418', '#e8702c'][i % 3]!), 0.3, 6, 0.4); }
+  for (let i = 0; i < 520; i++) { const a = rnd() * 6.283, r = 112 + rnd() * 16, long = rnd() < 0.12, l = long ? 60 + rnd() * 60 : 14 + rnd() * 34; stroke(g, Math.cos(a) * (r + l / 2), Math.sin(a) * (r + l / 2), a + gauss() * 0.35 + 0.3, l, long ? 5 : 7, css(hex(['#ffcf6a', '#ff9a3c', '#e2561f', '#a32a1c'][Math.min(3, rnd() * 4 | 0)]!), 0.55), gauss() * 0.25); }
+  return s.c;
+}
 export function buildPit(scene: T.Object3D): World {
   const sod = tex(basalt()), stone = toon(sod, { vertexColors: true }), plain = toon(tex(basalt())), bone = toon(null, { color: '#e2c9a4' }), old = toon(null, { color: '#b8937a' }), coal = new T.MeshBasicMaterial({ color: '#ff8a34' }), pitch = toon(null, { color: '#2a141d' });
   const ground = paintPit(), gm = new T.Mesh(new T.PlaneGeometry(W + M * 2, H + M * 2), new T.MeshLambertMaterial({ map: tex(ground.c, false) })); gm.rotation.x = -Math.PI / 2; gm.position.set(W / 2, 0, H / 2); gm.receiveShadow = true; scene.add(gm);
@@ -64,5 +70,8 @@ export function buildPit(scene: T.Object3D): World {
     add(ball, bone, 0, 330, 0, [190, 170, 180]); add(ball, bone, 0, 250, 90, [150, 105, 130]); add(ball, bone, 0, 180, 150, [104, 84, 96]); add(ball, pitch, 0, 215, 232, [26, 34, 24]);
     for (const d of [-1, 1]) { add(ball, bone, d * 78, 345, 128, [72, 30, 54]); add(ball, pitch, d * 78, 292, 148, [50, 42, 44]); add(ball, coal, d * 78, 288, 184, [17, 15, 12]); add(ball, old, d * 128, 220, 90, [42, 58, 62]); g.add(new T.Mesh(horn([[d * 110, 400, -10], [d * 220, 418, -30], [d * 320, 465, -34], [d * 390, 545, -24], [d * 420, 640, 0], [d * 405, 740, 40], [d * 345, 840, 90]], 66, 5), old)); for (let i = 0; i < 4; i++) add(new T.ConeGeometry(15 - i * 1.6, 74 - i * 9, 7), bone, d * (18 + i * 25), 100, 222 - i * i * 7, [1, 1, 1], Math.PI); }
     g.scale.setScalar(1.15); g.position.set(W / 2, 40, H / 2 - RIM - 280); scene.add(g); }
-  return { face: () => {}, wind: { aura: { value: Array.from({ length: 12 }, () => new T.Vector3()) }, time: { value: 0 } }, ground: ground.c };
+  // Once he is enraged a black sun hangs between the horns, and the day goes dark.
+  const sun = new T.Group(), flare = new T.Mesh(new T.PlaneGeometry(1240, 1240), new T.MeshBasicMaterial({ map: tex(crown(), false), transparent: true, depthWrite: false, fog: false })), disc = new T.Mesh(new T.CircleGeometry(292, 56), new T.MeshBasicMaterial({ color: '#150a10', transparent: true, fog: false })); disc.position.z = 6; sun.add(flare, disc); sun.position.set(W / 2, 1330, H / 2 - 2900); sun.rotation.x = 0.36; sun.visible = false; scene.add(sun);
+  const day = new T.Color('#ffffff'), night = new T.Color('#6d4650'), omen = (out: number, burn: number, t: number) => { sun.visible = out > 0.01; for (const o of [dome, lid]) o.material.color.copy(day).lerp(night, out * (0.6 + 0.4 * burn)); disc.material.opacity = Math.min(1, out * 1.5); flare.material.opacity = out * (0.65 + 0.35 * burn); flare.rotation.z = t * 0.05; flare.scale.setScalar(0.94 + 0.16 * burn + 0.02 * Math.sin(t * 2.3)); };
+  return { omen, face: () => {}, wind: { aura: { value: Array.from({ length: 12 }, () => new T.Vector3()) }, time: { value: 0 } }, ground: ground.c };
 }

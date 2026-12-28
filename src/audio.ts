@@ -1,3 +1,4 @@
+import { dirge } from './dirge';
 import { jig, RATE } from './music';
 let ctx: AudioContext | undefined, out: GainNode, bells: GainNode, noise: AudioBuffer, hall: ConvolverNode, muted = false;
 export function unlock() { try { if (!ctx) { ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = gain(); bells = ctx.createGain(); bells.gain.value = gain(); bells.connect(ctx.destination); { const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; c.attack.value = 0.004; c.release.value = 0.16; out.connect(c).connect(ctx.destination); } noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -54,17 +55,20 @@ function pluck(f: number, vol: number, len: number, wait = 0) {
 function drum(f: number, vol: number, wait = 0) { if (!ctx) return; const t = ctx.currentTime + wait, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(f * 2.4, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.07); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.34); o.connect(g).connect(bells); o.start(t); o.stop(t + 0.35); }
 let struck = -9, tinged = -9, tings = 0, headed = -9; /** Each class strikes in its own octave: iron low, silver and tin higher. */ const PITCH: Record<string, number> = { orc: 0.5, elf: 1, goblin: 1 };
 // ---- Music, under everything else.
-let score: Promise<AudioBuffer> | null = null, playing: { s: AudioBufferSourceNode; g: GainNode } | null = null, wanted = false, near = true, loud = 0.36;
+export type Tune = 'jig' | 'raid' | 'fury';
+/** The raid's music is two versions of the same bars, started together, so it can grow furious without missing a beat. */
+type Song = 'jig' | 'raid'; const scores: Partial<Record<Song, Promise<AudioBuffer[]>>> = {};
+let playing: { song: Song; s: AudioBufferSourceNode[]; g: GainNode[] } | null = null, wanted: Tune | null = null, near = true, loud = 0.36;
 /** Mixed once, a bar at a time between frames, then looped. */
-async function compose(c: BaseAudioContext) { const [l, r] = await jig(() => new Promise(f => setTimeout(f))), b = c.createBuffer(2, l.length, RATE); b.copyToChannel(l, 0); b.copyToChannel(r, 1); return b; }
-const level = () => { if (ctx && playing) playing.g.gain.setTargetAtTime(gain() * 2 * loud * (near ? 1 : 0.45), ctx.currentTime, 0.25); };
+async function compose(c: BaseAudioContext, song: Song) { let last = performance.now(); const rest = async () => { if (performance.now() - last < 9) return; await new Promise(f => setTimeout(f)); last = performance.now(); }, all = song === 'jig' ? [await jig(rest)] : Object.values(await dirge(rest)); return all.map(([l, r]) => { const b = c.createBuffer(2, l.length, RATE); b.copyToChannel(l as Float32Array<ArrayBuffer>, 0); b.copyToChannel(r as Float32Array<ArrayBuffer>, 1); return b; }); }
+const level = () => { if (ctx && playing) for (const [n, g] of playing.g.entries()) g.gain.setTargetAtTime(playing.g.length > 1 && n !== +(wanted === 'fury') ? 0 : gain() * 2 * loud * (near ? 1 : 0.45), ctx.currentTime, 0.25); };
 /** How loud the music is next to everything else, 0 to 1. The main volume applies on top. */
 export function setMusic(v: number) { loud = v * v; level(); }
-/** Called every frame: whether there is a match to play over, and whether the player is in it or in the menu, where the tune drops back. */
-export function music(on: boolean, close: boolean) {
-  if (!ctx) return; if (close !== near) { near = close; level(); } if (on === wanted) return; wanted = on; const c = ctx;
-  if (!on) { if (playing) { const { s, g } = playing; playing = null; g.gain.setTargetAtTime(0, c.currentTime, 0.3); s.stop(c.currentTime + 1.6); } return; }
-  (score ??= compose(c)).then(b => { if (!wanted || playing) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(c.destination); s.start(); playing = { s, g }; level(); }).catch(() => { /* no music is better than no game */ });
+/** Called every frame: what to play, if there is a match to play over, and whether the player is in it or in the menu, where the tune drops back. */
+export function music(tune: Tune | null, close: boolean) {
+  if (!ctx) return; if (close !== near) { near = close; level(); } if (tune === wanted) return; wanted = tune; const c = ctx, song: Song | null = tune && (tune === 'jig' ? 'jig' : 'raid');
+  if (playing && playing.song !== song) { const { s, g } = playing; playing = null; for (const q of g) q.gain.setTargetAtTime(0, c.currentTime, 0.3); for (const q of s) q.stop(c.currentTime + 1.6); } if (!song) return; if (playing) { level(); return; }
+  (scores[song] ??= compose(c, song)).then(list => { if (!wanted || playing || (wanted === 'jig') !== (song === 'jig')) return; const at = c.currentTime + 0.05, all = list.map(b => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(c.destination); s.start(at); return { s, g }; }); playing = { song, s: all.map(q => q.s), g: all.map(q => q.g) }; level(); }).catch(() => { /* no music is better than no game */ });
 }
 export const sfx = {
   /** A bullet hitting a fighter. Your own hits climb the scale while they keep coming, then play around its top; pellets that land together become a quick strum. */
@@ -115,6 +119,15 @@ export const sfx = {
   crush(v: number) { forge(98, 0.4 * v, 0.9, 41.2, 1, 0.5, 0.02); },
   block(v: number) { clang(v); }, cast(v: number) { tone(330, 700, 0.22, 0.25 * v, 'triangle'); }, big(v: number) { tone(80, 30, 0.6, 1 * v); rush(900, 0.5, 0.7 * v); },
   /** A great iron bell, low in the same key: the demons wake, or grow angry. */
+  /** The pit lord's voice: a low growl that opens and closes like a throat, over his bell. */
+  roar(v: number) {
+    if (!ctx || v < 0.02) return; const c = ctx, t = c.currentTime, g = c.createGain(), mouth = c.createBiquadFilter(), wet = c.createGain(); mouth.type = 'bandpass'; mouth.Q.value = 1.6; mouth.frequency.setValueAtTime(260, t); mouth.frequency.linearRampToValueAtTime(760, t + 0.4); mouth.frequency.exponentialRampToValueAtTime(210, t + 1.9);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(1.5 * v, t + 0.16); g.gain.setValueAtTime(1.5 * v, t + 0.9); g.gain.exponentialRampToValueAtTime(0.001, t + 2); wet.gain.value = 0.7; mouth.connect(g); g.connect(out); g.connect(wet).connect(hall);
+    for (const [f, a] of [[65.4, 0.5], [67.2, 0.4], [98.6, 0.3], [49, 0.4]] as const) { const o = c.createOscillator(), q = c.createGain(), shake = c.createOscillator(), deep = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 0.8, t); o.frequency.linearRampToValueAtTime(f * 1.25, t + 0.45); o.frequency.exponentialRampToValueAtTime(f * 0.7, t + 2); shake.frequency.value = 23 + f / 9; deep.gain.value = f * 0.1; shake.connect(deep).connect(o.frequency); q.gain.value = a; o.connect(q).connect(mouth); for (const s of [o, shake]) { s.start(t); s.stop(t + 2.05); } }
+    const s = c.createBufferSource(), q = c.createGain(); s.buffer = noise; s.loop = true; q.gain.value = 0.35; s.connect(q).connect(mouth); s.start(t); s.stop(t + 2);
+  },
+  /** One beat of great wings: just the air they move. */
+  flap(v: number) { rush(420, 0.34, 0.8 * v, 0.09); },
   gong(v: number) { for (const [f, l, a] of [[65.4, 3.2, 0.7], [98, 2.6, 0.34], [156.8, 1.9, 0.26], [181, 1.4, 0.2], [262, 1.1, 0.16], [418, 0.6, 0.1]] as const) tone(f, f * 0.995, l, a * v); rush(700, 0.35, 0.4 * v); },
   zone(us: boolean) { (us ? [392, 523, 659] : [392, 330, 262]).forEach((f, i) => tone(f, f, 0.18, 0.25, 'triangle', i * 0.1)); }, deny() { tone(190, 150, 0.09, 0.2, 'square'); }, broke() { tone(620, 160, 0.2, 0.3, 'sawtooth'); },
   /** One bolt of the Elf's ultimate: a sharp cut of air with a light bar of the block's steel in it, climbing the scale as the volley goes on. */

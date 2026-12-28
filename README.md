@@ -26,7 +26,7 @@ Choose **Demon raid** at the top of the lobby, alone or with friends: up to five
 - The fight starts when someone comes near. Each living member of the council (the Hellbrute, the Warlock and the Dark priest) takes 20% off the damage Gorrath suffers.
 - The council can be controlled, and it never wears off: the Elf's Venom shot puts one to sleep for 10 seconds and the Goblin's Hex takes one out for 12 (6 and 7.5 on the Hellbrute). Hitting a held demon shortens the hold. Nothing controls Gorrath.
 - A melee hit interrupts the priest's healing. Block Gorrath's blows to keep his attention.
-- His quake fills a red ring: jump it, block it or get out. Leave the fire. At half health he is enraged and calls two imps.
+- His quake fills a red ring: jump it, block it or get out. Leave the fire. At half health he is enraged, calls two imps and takes to the air: he rains fire, then dives into a red ring. Leave it, jump, block or get behind a rock. He does it again about every 28 seconds, and shots can reach him up there.
 - The fallen come back after 20 seconds, unless everyone is down at once.
 
 ## Controls
@@ -63,6 +63,7 @@ These are the usual keys. **Key bindings**, on the start screen and in the Esc m
 - `src/view.ts`: effects, aiming and radar.
 - `src/camera.ts`: the follow camera.
 - `src/audio.ts`: sounds, all generated in code.
+- `src/music.ts`, `src/dirge.ts`: the match tune and the raid's music, mixed in code.
 - `src/keys.ts`: which key does what, saved in the browser.
 - `src/icons.ts`: the ability symbols.
 - `src/main.ts`: menus, lobby, HUD and controls.
