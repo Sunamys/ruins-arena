@@ -149,27 +149,27 @@ export const spins = (u: Unit) => u.cls === 'human';
 export const soars = (u: Unit) => u.cls === 'human' && !!u.melee?.sky && !u.melee.top;
 export const hangs = (u: Unit) => winds(u) && !!u.melee?.sky && !u.melee.top && u.melee.phase === 'wind' && u.air;
 const inSwing = (u: Unit, o: Unit) => { const lift = u.melee?.kind === 'heavy' ? Math.max(-1, Math.min(1, u.tilt)) * SMASH.lift : 0; return o.z - u.z < (u.melee?.kind === 'heavy' ? WEAPON[u.cls].tall : WEAPON[u.cls].high) + Math.max(0, lift) && u.z - o.z < (u.melee?.sky ? AERIAL[u.cls].below : 62) + Math.max(0, -lift); };
-/** Crouch halves speed and steadies aim. Crouching out of a dash above `from` slides: it keeps the speed, sheds `drag` a second, steers a little, and ends below `to`. */
-export const SLIDE = { from: 365, to: 214, drag: 520, steer: 2.1, walk: 0.5, late: 0.7 };
+/** Crouch halves speed and steadies aim. Crouching out of a dash or a landing above `from` slides: it keeps the speed, sheds `drag` a second, steers a little, and ends below `to`. */
+export const SLIDE = { from: 300, to: 214, drag: 520, steer: 2.1, walk: 0.5, late: 0.7 };
 /** How wide shots spread right now: worse on the move, tighter when low. */
 export const bloom = (u: Unit) => (1 + Math.hypot(u.vx, u.vy) / 380 * (u.slide > 0 ? 0.35 : 1)) * (u.low ? 0.75 : 1);
 /** Jumping, after Smash Bros. Melee: a short squat, then a short hop if the key is already up or a full hop if it is held. One more jump in the air. Crouch while falling to drop fast. */
 /** Drag in the air, sideways only: it grows with the square of the speed, so a running jump feels it a little and a flight out of a dash a lot. Jumps stay as high as they were, and falls have a top speed of their own. */
 export const DRAG = 0.0003;
-export const JUMP = { squat: 0.067, full: 560, short: 350, again: 500, gravity: 1500, fall: 620, fast: 950, drift: 1200, /** How fast someone who holds no direction loses speed in the air. */ rest: 90, /** How sharply the keys bend a flight, in radians a second, without costing speed; and for `fresh` seconds after a dash jump. */ bend: 2.7, keen: 3.6, fresh: 0.25 };
-/** A jump during a ground dash, or up to `late` seconds after it, is a dash jump, as in Deadlock: it takes the whole speed of the dash along, and `more` of it. */
-export const DASHJUMP = { late: 0.12, more: 1.08 };
+export const JUMP = { squat: 0.067, full: 484, short: 300, again: 455, gravity: 1500, fall: 620, fast: 950, drift: 1200, /** How fast someone who holds no direction loses speed in the air. */ rest: 90, /** How sharply the keys bend a flight, in radians a second, without costing speed; and for `fresh` seconds after a dash jump. */ bend: 2.7, keen: 3.6, fresh: 0.25 };
+/** The air is hardly faster than the ground, as the owner asked: whoever leaves the ground does so at no more than `top` times their fastest run, and what is over a run wears off by `fade` a second. A jump during a ground dash, or up to `late` seconds after it, is a dash jump: it starts at that top speed. */
+export const DASHJUMP = { late: 0.12, top: 1.25, fade: 260 };
 /** Wavedash, as in Melee: dash within `height` of the ground while in the air and you angle into it, then skid with your hands and aim free. The press has to come after the jump: from the last `early` seconds of the squat until the feet are above `height`. Any higher and it is an air dash. It costs no cooldown. Crouching at any point in the skid, or up to `late` seconds after it, carries on into a slide at no less than `slide` speed. */
 export const WAVE = { height: 48, early: 0.05, drag: 1200, to: 230, late: 0.18, slide: 420 };
 /** Wall jump: press jump in the air within `near` of a wall. You go where the keys point, at `out` speed and at least `clear` away from the wall, or up it when they point `into` it. It does not use up the double jump, but the same wall works only once until you land or kick off another. */
-export const KICK = { near: 18, up: 540, out: 300, rim: 62, into: 0.35, clear: 110 };
+export const KICK = { near: 18, up: 520, out: 300, rim: 62, into: 0.35, clear: 110 };
 /** Wavedash on a wall: dash within `window` seconds of a wall jump, or while pressing into a wall higher up, and you skid along its face with your hands free and hardly fall. No cooldown, and one for each wall jump or trip off the ground. */
 export const WALLWAVE = { window: 0.12, near: 36, rise: 150, gravity: 0.25 };
 /** What `kicked` holds after a kick off the bank; anything lower is a stone. */
 const EDGE = 120;
 /** Mantle: jump at a wall whose top is within `reach` of the feet, about head height, and you climb onto it instead of kicking off. The climb takes `time` seconds behind a small shield that soaks `ward` damage and costs nothing if it breaks. */
 /** The Orc is too heavy for that: he hauls himself up in `slow` seconds, with no shield. */
-export const MANTLE = { reach: 50, time: 0.3, slow: 0.6, ward: 80, in: 23 };
+export const MANTLE = { reach: 60, time: 0.3, slow: 0.6, ward: 80, in: 23 };
 /** Melee during a climb: a blow that clears the top of the stone as you come over the edge, at the share `at` of the climb. It meets every enemy standing up there within `r` and throws them away from you at `push`, and up at `lift`; if they come down off the stone, they land hard. Each class has its own. Arthur's sword also cuts, the Elf's gives back her dash, and the Human's heals friends up there for `heal`. */
 export const VAULT = { at: 0.5, level: 46, time: 0.42 }, VAULTS: Record<Cls, { name: string; text: string; dmg: number; r: number; push: number; lift: number; heal: number }> = {
   orc: { name: 'Storm the wall', text: 'Come over the edge with your sword swung low across the stone. It throws everyone standing there clean off, and leaves them bleeding.', dmg: 34 * HARM, r: 150, push: 760, lift: 190, heal: 0 },
@@ -208,7 +208,7 @@ export const PERFECT = { window: 0.12, time: 0.8, rest: 0.4, /** Bots react like
 export const FLOW = { build: 1.7, fade: 1.8, speed: 0.2, dash: 470, dashFlow: 110, dashCd: 4, start: 1650, stop: 1900, spill: 1900, carry: 620 };
 /** Air dash: any dash pressed higher than the wavedash's window. It is the ground dash in the air: the same speed, distance and cooldown, held level for `time` seconds, then back to running speed. The `free` class's costs no cooldown and works during one, once until they land, climb or wall jump. */
 /** An air dash. The `free` class's has its own short cooldown, `cd`, apart from the ground dash. */
-export const AIRDASH = { /** What is left of its speed afterwards, in running speeds. */ keep: 1.35, time: 0.2, cd: 1, free: 'elf' as Cls };
+export const AIRDASH = { /** What is left of its speed afterwards, in running speeds. */ keep: 1.2, time: 0.2, cd: 1, free: 'elf' as Cls };
 /** Seconds since the end of the last dash on the ground, from its cooldown. */
 const dashed = (u: Unit) => u.cd.dash > 0 ? FLOW.dashCd - u.cd.dash - 0.2 : 9;
 /** Every ability that goes off, ultimates included, gives its user back this much health and block charge. */
@@ -444,7 +444,7 @@ export class Match {
   private leap(u: Unit, i: Input, free: boolean, edge: (k: keyof Input) => boolean) {
     const can = free && u.root <= 0 && u.rush <= 0 && (!u.melee || (u.melee.kind === 'heavy' && u.melee.phase === 'wind')), up = (v: number, again: boolean) => { u.vz = v; u.air = true; u.fast = false; u.slide = u.airT = u.ride = 0; this.events.push({ type: 'jump', id: u.id, again }); };
     if (u.rush > 0 && !u.air && free && edge('jump')) { up(RIDE.jump, false); return; }
-    if (u.squat > 0) { u.squat = Math.max(0, u.squat - DT); if (!can) u.squat = 0; else if (!u.squat) { const v = Math.hypot(u.vx, u.vy); if (v > def(u).speed && dashed(u) < DASHJUMP.late + JUMP.squat) { const k = Math.max(1, (FLOW.dash + FLOW.dashFlow) * DASHJUMP.more / v); u.vx *= k; u.vy *= k; } up(i.jump ? JUMP.full : JUMP.short, false); } return; }
+    if (u.squat > 0) { u.squat = Math.max(0, u.squat - DT); if (!can) u.squat = 0; else if (!u.squat) { const v = Math.hypot(u.vx, u.vy); const top = def(u).speed * (1 + FLOW.speed) * DASHJUMP.top, k = v > top || (v > def(u).speed && dashed(u) < DASHJUMP.late + JUMP.squat) ? top / v : 1; u.vx *= k; u.vy *= k; up(i.jump ? JUMP.full : JUMP.short, false); } return; }
     if (edge('jump') && can) { if (!u.air) u.squat = JUMP.squat;
       else if (!u.melee && (this.mantle(u, i) || this.kick(u, i))) u.slide = 0;
       else if (u.jumps > 0) { u.jumps--; const l = Math.hypot(i.mx, i.my); if (l > 0.1) { const v = Math.max(Math.hypot(u.vx, u.vy) * /* A second jump the way one is going keeps it all, and one back the other way about half. */ (0.775 + 0.225 * (i.mx * u.vx + i.my * u.vy) / (l * (Math.hypot(u.vx, u.vy) || 1))), def(u).speed * 0.8); u.vx = i.mx / l * v; u.vy = i.my / l * v; } up(JUMP.again, true); } }
@@ -754,7 +754,7 @@ export class Match {
     else if (u.air && u.ride > 0) this.skid(u, free, pace);
     else if (u.air && u.airT > 0) { if (pace > 300) { const k = 1 - 300 * DT / pace; u.vx *= k; u.vy *= k; } const top = c.speed * AIRDASH.keep; if (u.airT <= DT * 1.01 && pace > top) { u.vx *= top / pace; u.vy *= top / pace; } }
     else if (u.air) { // In the air you steer, and keep the speed you left the ground with but for a little drag.
-      const thin = 1 - DRAG * pace * DT; u.vx *= thin; u.vy *= thin; const sp = free && l > 0.1 ? Math.max(c.speed * (1 + FLOW.speed * u.flow) * (u.slow > 0 ? 0.5 : 1), pace * thin) : 0, bend = sp ? turn(Math.atan2(u.vy, u.vx), Math.atan2(dy, dx)) : 0; if (sp && pace > c.speed * 0.9 && Math.abs(bend) < 1.9) { /* The keys turn a flight and leave its speed alone. */ const keen = (dashed(u) < DASHJUMP.late + JUMP.squat + JUMP.fresh ? JUMP.keen : JUMP.bend) * DT, a = Math.atan2(u.vy, u.vx) + Math.max(-keen, Math.min(keen, bend)), v = Math.min(sp, pace * thin + JUMP.drift * DT); u.vx = Math.cos(a) * v; u.vy = Math.sin(a) * v; } else { const ex = dx * sp - u.vx, ey = dy * sp - u.vy, k = Math.min(1, (sp ? JUMP.drift : JUMP.rest) * DT / (Math.hypot(ex, ey) || 1)); u.vx += ex * k; u.vy += ey * k; } }
+      const over = pace - c.speed * (1 + FLOW.speed), thin = 1 - DRAG * pace * DT - (over > 0 ? Math.min(over, DASHJUMP.fade * DT) / pace : 0); u.vx *= thin; u.vy *= thin; const sp = free && l > 0.1 ? Math.max(c.speed * (1 + FLOW.speed * u.flow) * (u.slow > 0 ? 0.5 : 1), pace * thin) : 0, bend = sp ? turn(Math.atan2(u.vy, u.vx), Math.atan2(dy, dx)) : 0; if (sp && pace > c.speed * 0.9 && Math.abs(bend) < 1.9) { /* The keys turn a flight and leave its speed alone. */ const keen = (dashed(u) < DASHJUMP.late + JUMP.squat + JUMP.fresh ? JUMP.keen : JUMP.bend) * DT, a = Math.atan2(u.vy, u.vx) + Math.max(-keen, Math.min(keen, bend)), v = Math.min(sp, pace * thin + JUMP.drift * DT); u.vx = Math.cos(a) * v; u.vy = Math.sin(a) * v; } else { const ex = dx * sp - u.vx, ey = dy * sp - u.vy, k = Math.min(1, (sp ? JUMP.drift : JUMP.rest) * DT / (Math.hypot(ex, ey) || 1)); u.vx += ex * k; u.vy += ey * k; } }
     else {
       let sp = free && u.root <= 0 && l > 0.1 ? c.speed : 0; const along = dx * Math.cos(u.aim) + dy * Math.sin(u.aim);
       sp *= 0.84 + 0.16 * along; // walking backwards is slower
