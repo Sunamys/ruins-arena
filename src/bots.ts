@@ -1,4 +1,4 @@
-import { NIGHT, KICK, MANTLE, type Stone, LAKE, CLAIM, SLAB, FIXED, VENOM, room, CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, WHEEL, WHIRL, VAULT, VAULTS, W, edgeOf, idle, meleeLunge, meleeReach, meleeWind, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
+import { NIGHT, KICK, MANTLE, type Stone, LAKE, CLAIM, SLAB, FIXED, VENOM, room, CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, WHEEL, VAULT, VAULTS, W, edgeOf, idle, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
 /** Bots plan on the ground, in cells this wide. Small enough to find the gaps between turned stones. */
 export const CELL = 20;
 const GW = W / CELL, GH = H / CELL, N = GW * GH, mid = (k: number) => (k + 0.5) * CELL;
@@ -17,15 +17,15 @@ export function flow(x: number, y: number): Int16Array {
 survey();
 /** The way to the wisp for each team, worked out afresh four times a second for everyone at once. */
 const trails = new WeakMap<Match, { t: number; f: Int16Array[] }>();
-const trail = (m: Match, team: 0 | 1) => { let q = trails.get(m); const w = m.wisp; if (!q || m.time - q.t > 0.25) trails.set(m, q = { t: m.time, f: ([0, 1] as const).map(t => { const o = seen(t, { x: w.x + w.vx * 0.3, y: w.y + w.vy * 0.3 }); return flow(o.x, o.y); }) }); return q.f[team]!; };
+const trail = (m: Match, team: number) => { let q = trails.get(m); const w = m.wisp; if (!q || m.time - q.t > 0.25) trails.set(m, q = { t: m.time, f: ([0, 1] as const).map(t => { const o = seen(t, { x: w.x + w.vx * 0.3, y: w.y + w.vy * 0.3 }); return flow(o.x, o.y); }) }); return q.f[team & 1]!; };
 /** Team 1 plans on the reflected map, so both teams take the same routes from their own side. */
-export const seen = (team: 0 | 1, o: { x: number; y: number }) => team ? { x: W - o.x, y: o.y } : o;
+export const seen = (team: number, o: { x: number; y: number }) => team & 1 ? { x: W - o.x, y: o.y } : o;
 
 export function follow(u: Unit, f: Int16Array): [number, number] {
   const at = seen(u.team, u); let k = cell(at.x, at.y), v = f[k]! < 0 ? 1e9 : f[k]!;
   // Look a few cells ahead for a smooth line; a cell that is shut (someone pressed against a stone) looks for any way out.
   for (let n = 0; n < 3; n++) { let best = v, to = k; for (const a of AROUND) { const o = k + a, w = f[o]!; if (!open[o] || w < 0 || w + (n ? 0 : 0.4) * +(Math.abs(a) !== 1 && Math.abs(a) !== GW) >= best) continue; if (Math.abs(a) !== 1 && Math.abs(a) !== GW && open[k] && !(open[k + (a > 0 ? GW : -GW)] && open[k + a - (a > 0 ? GW : -GW)])) continue; best = w; to = o; } if (to === k) break; k = to; v = f[k]!; }
-  const x = mid(k % GW) - at.x, y = mid(k / GW | 0) - at.y; return [u.team ? -x : x, y];
+  const x = mid(k % GW) - at.x, y = mid(k / GW | 0) - at.y; return [u.team & 1 ? -x : x, y];
 }
 
 /** The Lady's pool stays a while: walk round the rim of one that would still take you. */
@@ -43,7 +43,7 @@ const clear = (u: Unit, x: number, y: number) => { const d = Math.hypot(x - u.x,
 
 /** Plays with the same inputs a person has: it aims with error, reacts late and misses blocks. */
 export class Brain {
-  private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private combo = false; /** Seconds left of standing still for a blow without a direction. */ private plain = 0; private chase: Int16Array | null = null; private blockRoll = false; private guard = 0; private coverRoll = false; private bait = false; private hop = 0; private sky = 0; private wavy = 0; private ducked = 0; private spring = false; private shade = false; private still = 0; private push = 0; private spot = { x: 0, y: 0 }; private mend = -1; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
+  private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private combo = false; private plain = false; private chase: Int16Array | null = null; private blockRoll = false; private guard = 0; private coverRoll = false; private bait = false; private hop = 0; private sky = 0; private wavy = 0; private ducked = 0; private spring = false; private shade = false; private still = 0; private push = 0; private spot = { x: 0, y: 0 }; private mend = -1; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
   constructor(skill = 0.5) { this.skill = skill; }
   decide(m: Match, u: Unit): Input { const i = this.plan(m, u); { this.heights(m, u, i); this.duck(m, u, i); } skirt(m, u, i); if (this.skill > 0.3) shun(m, u, i); if (u.climb && !u.climb.cut && u.alive) { const c = u.climb; i.melee = m.rnd() < 0.05 + 0.2 * this.skill && m.units.some(o => o.team !== u.team && o.alive && Math.abs(o.z - c.z1) < VAULT.level && Math.hypot(o.x - c.x1, o.y - c.y1) < VAULTS[u.cls].r); } return i; }
   /** An enemy's Final Dawn on its way in: jump it, if this bot is good enough to see it coming. */ private seen = 0; private spry = false;
@@ -107,7 +107,7 @@ export class Brain {
       this.think = 0.5 + m.rnd() * 0.5; this.side = m.rnd() < 0.3 ? -this.side : this.side; this.err = (m.rnd() + m.rnd() - 1) * (0.26 - this.skill * 0.2); this.blockRoll = m.rnd() < 0.15 + this.skill * 0.45; this.coverRoll = m.rnd() < 0.2 + this.skill * 0.6; this.spring = m.rnd() < 0.15 + this.skill * 0.4; this.bait = this.skill < 0.45 && m.rnd() < 0.8;
       this.chase = foe ? flow(seen(u.team, foe).x, foe.y) : null;
     }
-    const inZone = D(m.wisp) < 110; let mx = 0, my = 0; const hand = u.team ? -this.side : this.side; // which way to circle, reflected for team 1 like the map
+    const inZone = D(m.wisp) < 110; let mx = 0, my = 0; const hand = u.team & 1 ? -this.side : this.side; // which way to circle, reflected for team 1 like the map
     if (!inZone) [mx, my] = follow(u, trail(m, u.team));
     // Dithering on one spot (strafing into a wall, or stepping in and out of cover): give up the strafe and walk on toward the wisp for a moment.
     this.push = Math.max(0, this.push - dt); if (inZone || Math.hypot(u.x - this.spot.x, u.y - this.spot.y) > 40 || u.cast || u.block > 0 || u.root > 0 || !m.free(u)) { this.spot.x = u.x; this.spot.y = u.y; this.still = 0; } else if ((this.still += dt) > 0.9) { this.still = 0; this.push = 1; this.side = -this.side; }
@@ -138,13 +138,13 @@ export class Brain {
     
     const guarded = foe.block > 0;
     this.wait -= dt;
-    if (this.combo && u.melee?.kind === 'light' && u.melee.phase === 'rec' && u.melee.hit.length && u.jab < MELEE.chain - 1) { i.light = true; if (m.rnd() < 0.7) { i.mx = i.my = 0; } return i; }
+    /* Arthur's quick blows go by direction: at close quarters now and then the neutral one, and otherwise the one that carries him in. */ const stride = () => { if (u.cls !== 'orc') return; const still = this.plain && d < 85; i.mx = still ? 0 : ax; i.my = still ? 0 : ay; }; if (u.hold > 0) stride();
+    if (this.combo && u.melee?.kind === 'light' && u.melee.phase === 'rec' && u.melee.hit.length && u.jab < MELEE.chain - 1) { i.light = true; stride(); return i; }
     // Jump in with the class's air attack, and follow a landed one with another.
-    if (this.sky > 0) { this.sky -= dt; if (u.air && !u.melee && u.vz < 260 && d < (u.cls === 'elf' ? u.z > foe.z + 40 ? 58 : 0 : u.cls === 'orc' ? 190 : 95)) { this.sky = u.cls === 'elf' ? 1.1 : 0; i.light = true; i.aim = to; /* Her drop is the crouching one; the others mostly go forward, and now and then use the quick one. */ if (u.cls === 'elf') i.crouch = true; else if (d < 60 && m.rnd() < 0.2) i.mx = i.my = 0; else { i.mx = ax; i.my = ay; } i.slope = Math.min(u.cls === 'orc' ? 0.6 : 0, (foe.z + 28 - u.z - 21) / Math.max(30, d)); return i; } if (u.air || this.hop > 0) { if (u.cls === 'elf') { i.mx = ax; i.my = ay; } return i; } }
-    if (this.plain > 0 && !u.air) { this.plain -= dt; if (this.melee < MELEE.hold) i.mx = i.my = 0; }
+    if (this.sky > 0) { this.sky -= dt; if (u.air && !u.melee && u.vz < 260 && d < (u.cls === 'elf' ? u.z > foe.z + 40 ? 58 : 0 : u.cls === 'orc' ? 190 : 95)) { this.sky = u.cls === 'elf' ? 1.1 : 0; i.light = true; i.aim = to; stride(); i.slope = Math.min(u.cls === 'orc' ? 0.6 : 0, (foe.z + 28 - u.z - 21) / Math.max(30, d)); return i; } if (u.air || this.hop > 0) { if (u.cls === 'elf') { i.mx = ax; i.my = ay; } return i; } }
     if (this.melee > 0) { this.melee -= dt; i.melee = true; return i; }
     if (!u.air && !u.melee && u.block <= 0 && u.root <= 0 && this.hop <= 0 && this.sky <= 0 && this.wait <= 0 && !apart && !guarded && d < (u.cls === 'elf' ? 170 : 150) && m.rnd() < 0.01 + 0.03 * this.skill) { this.wait = 0.7 + m.rnd() * 0.9; this.hop = 0.12; this.sky = 0.8; }
-    if (d < meleeReach(u, 'light') + meleeLunge(u, 'light') * 0.7 && !apart && !u.melee && u.block <= 0 && this.wait <= (fooled ? 0.35 : 0) && (!guarded || fooled || weakSide(foe, u))) { this.wait = 0.5 + m.rnd() * 0.9; this.melee = m.rnd() < (foe.stun > 0 || foe.root > 0 ? 0.9 : 0.35) ? MELEE.hold + 0.08 + (m.rnd() < 0.35 ? 0.42 + m.rnd() * (foe.stun > 0 || foe.root > 0 ? 1 : 0.6) : 0) : 0.05; this.combo = m.rnd() < 0.15 + this.skill * 0.5; i.melee = true; /* Mostly the plain chain, or the whirl, and else whatever way it happens to be walking. */ this.plain = m.rnd() < 0.7 && (u.cls !== 'human' || d < WHIRL.r + 15) ? 0.15 : 0; if (this.plain) i.mx = i.my = 0; return i; }
+    if (d < meleeReach(u, 'light') + meleeLunge(u, 'light') * 0.7 && !apart && !u.melee && u.block <= 0 && this.wait <= (fooled ? 0.35 : 0) && (!guarded || fooled || weakSide(foe, u))) { this.wait = 0.5 + m.rnd() * 0.9; this.melee = m.rnd() < (foe.stun > 0 || foe.root > 0 ? 0.9 : 0.35) ? MELEE.hold + 0.08 + (m.rnd() < 0.35 ? 0.42 + m.rnd() * (foe.stun > 0 || foe.root > 0 ? 1 : 0.6) : 0) : 0.05; this.combo = m.rnd() < 0.15 + this.skill * 0.5; this.plain = m.rnd() < 0.5; i.melee = true; stride(); return i; }
     // Now and then a charged heavy from further off, to close the gap.
     if (d > 210 && d < 380 && !apart && !u.melee && !u.cast && !u.air && u.block <= 0 && u.root <= 0 && this.wait <= 0 && !guarded && u.cls !== 'human' && m.rnd() < 0.004) { this.wait = 1.5 + m.rnd(); this.melee = MELEE.hold + MELEE.heavy.wind + 0.3 + m.rnd() * 0.5; this.combo = false; i.melee = true; return i; }
     // An Elf dropping low or an Orc lifting a foot is about to knock people down: jump it.
@@ -181,7 +181,7 @@ export class Brain {
       const reach = u.cd.dash <= 0 ? (FLOW.dash + FLOW.dashFlow * u.flow) * 0.2 + BLOCK.cover * 0.6 : BLOCK.cover * 1.3;
       for (const o of foes) {
         const w = o.melee; if (w?.phase !== 'wind' || w.tgt === undefined || w.tgt === u.id || w.t < 0.24 - this.skill * 0.14) continue; const a = m.units[w.tgt]!; if (!a.alive || a.block > 0) continue;
-        const s = spot(o, a), left = meleeWind(o, w.kind) - w.t; if (s.d > reach || !sees(u, s) || s.d > BLOCK.cover * 0.7 + left * 800) continue;
+        const s = spot(o, a), left = MELEE[w.kind].wind - w.t; if (s.d > reach || !sees(u, s) || s.d > BLOCK.cover * 0.7 + left * 800) continue;
         // One rescuer is enough: leave it to a teammate who is already there.
         if (m.units.some(q => q !== u && q !== a && q.team === u.team && q.alive && q.block > 0 && Math.hypot(q.x - s.x, q.y - s.y) < BLOCK.cover)) continue;
         this.cover = { by: o.id, ally: a.id, t: 0 }; i.dash = s.d > BLOCK.cover * 0.6 && u.cd.dash <= 0; break;
