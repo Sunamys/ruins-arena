@@ -7,7 +7,7 @@ export const idle = (): Input => ({ mx: 0, my: 0, aim: 0, tx: 0, ty: 0, fire: fa
 
 /** Every damage number in the game is written as it was at first, times this. The owner had it all cut by 35%, and later by another 20%. */
 export const HARM = 0.52;
-export const W = 2600, H = 2600, DT = 1 / 60, R = 17, LIMIT = 100, MATCH = 480, TEAM_SIZE = 5;
+export const W = 2600, H = 2600, DT = 1 / 60, R = 17, LIMIT = 100, MATCH = 840, TEAM_SIZE = 5;
 /** The arena is round: a grassy bank stands `RIM` from the middle. */
 export const RIM = 1240;
 /** One stone, seen from above as a `w` by `d` box around its middle, turned by `a`, and solid from `lo` to `top`. A lintel has `lo` above the ground. `capped` marks an upright with a lintel on it, so nobody stands on its own top. */
@@ -44,7 +44,7 @@ export let FIXED = STONES.length;
 /** The nearest point of a stone's outline, seen from above. It is the point itself when that is inside. */
 export function edgeOf(s: Stone, x: number, y: number, m = 0): { x: number; y: number } { const c = Math.cos(s.a), n = Math.sin(s.a), ox = x - s.x, oy = y - s.y, hw = Math.max(0, s.w / 2 - m), hd = Math.max(0, s.d / 2 - m), u = ox * c + oy * n, v = oy * c - ox * n, p = Math.max(-hw, Math.min(hw, u)), q = Math.max(-hd, Math.min(hd, v)); return p === u && q === v ? { x, y } : { x: s.x + p * c - q * n, y: s.y + p * n + q * c }; }
 /** The one thing the two teams fight over on the henge: a wisp that wanders among the stones and flees from whoever comes near. Everyone within `reach` gains progress for their team, faster the closer they are, up to `gain` percent a second at `touch`; each further teammate adds `help` of what the one before does. It flies slower than anyone runs, notices people within `sense`, and turns no faster than `turn` lets it. */
-export const WISP = { reach: 340, touch: 60, gain: 1.25, help: 0.5, speed: 191, turn: 900, sense: 540, high: 52, body: 24 };
+export const WISP = { reach: 340, touch: 60, gain: 0.8, help: 0.5, speed: 191, turn: 900, sense: 540, high: 52, body: 24 };
 /** How well someone stands with the wisp: 0 out of its reach, 1 right beside it. It rises faster the closer they come. */
 export const nearness = (u: Unit, w: { x: number; y: number }) => u.alive && !u.out ? Math.max(0, Math.min(1, 1 - (Math.hypot(dist(u, w), Math.max(0, Math.abs(u.z + 40 - WISP.high) - 60)) - WISP.touch) / (WISP.reach - WISP.touch))) ** 1.5 : 0;
 

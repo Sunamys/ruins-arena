@@ -25,7 +25,7 @@ export function setVolume(v: number) { volume = v * v; if (ctx) out.gain.value =
 const shelf = new Map<string, { raw: Take | null; buf: AudioBuffer | null }>(), total = Object.values(BOOK).reduce((n, b) => n + b[0], 1); let alone = true;
 const store = (name: string, n: number, raw: Take) => shelf.set(name + n, { raw, buf: null });
 async function byHand() { alone = true; const rest = () => new Promise<void>(f => setTimeout(f, 12)); for (const k in BOOK) for (let n = 0; n < BOOK[k]![0]; n++) { if (!shelf.has(k + n)) { store(k, n, take(k, n)); await rest(); } } if (!shelf.has('plain0')) store('plain', 0, await plain(rest)); }
-try { const w = new Bake(); alone = false; w.onmessage = (e: MessageEvent<{ name: string; n: number; t: Take }>) => { store(e.data.name, e.data.n, e.data.t); if (shelf.size >= total) w.terminate(); }; w.onerror = e => { e.preventDefault?.(); if (!alone) void byHand(); }; } catch { void byHand(); }
+try { const w = new Bake(); alone = false; w.onmessage = (e: MessageEvent<{ name: string; n: number; t: Take }>) => { store(e.data.name, e.data.n, e.data.t); if (shelf.size >= total) w.terminate(); }; setTimeout(() => { if (!shelf.size && !alone) { w.terminate(); void byHand(); } }, 9000); w.onerror = e => { e.preventDefault?.(); if (!alone) void byHand(); }; } catch { void byHand(); }
 /** How much of the shelf is filled, 0 to 1, for the opening page. */ export const tuned = () => Math.min(1, shelf.size / total);
 function shelved(name: string, n: number): AudioBuffer | null { let s = shelf.get(name + n); if (!s) { if (!alone && !(ctx instanceof OfflineAudioContext)) return null; store(name, n, take(name, n)); s = shelf.get(name + n)!; } if (!s.buf) { const b = ctx!.createBuffer(s.raw!.length, s.raw![0]!.length, SR); s.raw!.forEach((c, i) => b.copyToChannel(c as Float32Array<ArrayBuffer>, i)); s.buf = b; s.raw = null; } return s.buf; }
 
@@ -103,6 +103,7 @@ export const sfx = {
   mark() { say('thock', 0.45, { rate: 1.2, own: true }); climb('human', 0.16, 0.4); },
   /** A kill: a drop in the chest, and a chord on harp, glass and voices that lands home. Kills in a row add notes on the end. */
   kill(n = 1) { hush(0.28, 0.4); say('kill', 0.95, { own: true, loose: 0, wet: 0.2, holy: 0.12 }); for (let i = 0; i < Math.min(4, n - 1); i++) say('more', 0.55, { n: i, own: true, loose: 0, wait: 0.24 + i * 0.085, wet: 0.35 }); },
+  /** The match is decided. */ finale(won: boolean) { hush(0.15, 2.2); say(won ? 'dawn' : 'dead', 0.8, { own: true, loose: 0, holy: 0.35 }); if (won) { say('kill', 0.6, { own: true, loose: 0, wait: 0.05 }); say('horn', 0.4, { own: true, loose: 0, wait: 0.25, holy: 0.4 }); } else say('night', 0.45, { own: true, loose: 0, wait: 0.3, holy: 0.4 }); },
   assist() { say('assist', 0.6, { own: true, loose: 0, wet: 0.25 }); },
   dead() { hush(0.2, 0.9); say('dead', 0.85, { own: true, loose: 0, holy: 0.35 }); },
   /** A full charge biting into a block. */ crush(v: number) { say('crush', 0.8 * v); },

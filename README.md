@@ -2,7 +2,7 @@
 
 A 5v5 arena game for the browser with a watercolor look and a camera behind the player. Three classes (King Arthur, Lilith, an elf, and Magdalene, a human) chase the Holy Grail with guns, abilities, light and heavy melee, and a block. This is a prototype: play against bots, or online with friends and bots in the empty places.
 
-In the arena, both teams are wish seekers after the Holy Grail, which wanders among the stones of Stonehenge and flees from whoever follows it, a little slower than anyone runs. Your team gains progress for everyone near it, faster the closer they are, and both teams can gain at once. First to 100% wins, or whoever has more after eight minutes. Kills give no progress; they clear the way to the Grail.
+In the arena, both teams are wish seekers after the Holy Grail, which wanders among the stones of Stonehenge and flees from whoever follows it, a little slower than anyone runs. Your team gains progress for everyone near it, faster the closer they are, and both teams can gain at once. First to 100% wins, or whoever has more after fourteen minutes. Kills give no progress; they clear the way to the Grail.
 
 ## Run it
 
@@ -59,6 +59,7 @@ These are the usual keys. **Key bindings**, on the start screen and in the Esc m
 - `src/avalon.ts`: Arthur's legend: Excalibur in its stone, his horse, the Lady of the Lake, the Round Table.
 - `src/view.ts`: effects, aiming and radar.
 - `src/camera.ts`: the follow camera.
+- `src/pad.ts`: gamepads.
 - `src/foley.ts`: every sound, modelled from struck, blown, plucked and dripping things; `src/bake.ts` makes them in a worker, and `src/audio.ts` mixes them.
 - `src/music.ts`: the match tune, mixed in code.
 - `src/keys.ts`: which key does what, saved in the browser.
