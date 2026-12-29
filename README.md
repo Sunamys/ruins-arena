@@ -21,18 +21,6 @@ The match runs in the browser of whoever opened the lobby, so that page has to s
 
 The web version is built from `main` by `.github/workflows/pages.yml`. It needs one setting, once: repository Settings, Pages, Source: GitHub Actions.
 
-## Demon raid
-
-Choose **Demon raid** at the top of the lobby, alone or with friends: up to five of you, with bots in the empty places, against Ozrimar, king of devils, and his court. The Demons menu sets how hard they hit.
-
-- The fight starts when someone comes near. Each living member of the court (the Headsman, the Chancellor and the False Bishop) takes 20% off the damage Ozrimar suffers.
-- The council can be controlled, and it never wears off: Lilith's Venom shot puts one to sleep for 10 seconds and Magdalene's Dark Night takes one out for 12 (6 and 7.5 on the Headsman). Hitting a held demon shortens the hold. Nothing controls Ozrimar.
-- A melee hit interrupts the Bishop's healing. Block Ozrimar's blows to keep his attention.
-- His quake fills a red ring: jump it, block it or get out. Leave the fire. At half health he is enraged, calls two black hares and takes to the air: he rains fire, then dives into a red ring. Leave it, jump, block or get behind a rock. He does it again about every 28 seconds, and shots can reach him up there. Once he is hurt he also performs the Rite of three wounds: he stabs the sky three times, and blood bursts from the ground further out each time. Every burst that touches you makes you bleed and heals him. Get out, block or stand behind a rock, and stay off the burning blood it leaves. For a while after it his own blows make people bleed.
-- The tops of the rocks are no haven. The demons break the pillar under anyone they cannot reach: it cracks, and then it falls.
-- The fallen come back after 20 seconds, unless everyone is down at once.
-- Nothing can hurt anyone for 3 seconds after they come back, here or in the arena. Shooting, swinging or using an ability ends it.
-
 ## Controls
 
 | Key | Action |
@@ -64,8 +52,6 @@ These are the usual keys. **Key bindings**, on the start screen and in the Esc m
 - `src/net.ts`: online matches: packing, the host, and guests who play ahead and correct themselves. No browser parts.
 - `src/link.ts`: connections between browsers and invite links.
 - `src/bots.ts`: bots, using the same inputs as players.
-- `src/raid.ts`: how the demons of the raid think.
-- `src/pit.ts`: the raid's map.
 - `src/world.ts`, `src/art.ts`, `src/paint.ts`: 3D arena, characters and painted textures.
 - `src/body.ts`: the skeletons: how fighters walk, swing, and carry cloaks and hair.
 - `src/dragon.ts`: the dragon in the arena's sky.
@@ -74,12 +60,11 @@ These are the usual keys. **Key bindings**, on the start screen and in the Esc m
 - `src/view.ts`: effects, aiming and radar.
 - `src/camera.ts`: the follow camera.
 - `src/audio.ts`: sounds, all generated in code.
-- `src/music.ts`, `src/dirge.ts`: the match tune and the raid's music, mixed in code.
+- `src/music.ts`: the match tune, mixed in code.
 - `src/keys.ts`: which key does what, saved in the browser.
 - `src/icons.ts`: the ability miniatures.
 - `src/easel.ts`, `src/book.css`: the painted pages, gold leaf and lettering of the interface.
 - `src/wet.ts`: the watercolor paint of every spell and effect.
-- `src/court.ts`: the bodies of Ozrimar and his court.
 - `src/main.ts`: menus, lobby, HUD and controls.
 - `test/`: rules tests, online tests over a pretend bad connection, and full bot matches.
 - `tools/`: checks that need a browser (pictures, sounds, keys, online) and a balance report.

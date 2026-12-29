@@ -60,15 +60,8 @@ table{width:100%;border-collapse:collapse}th,td{text-align:start;padding:6px 4px
 
 #kits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } #kits [aria-pressed=true] { outline: 3px solid var(--us); outline-offset: -3px; } #kitmsg { margin: 6px 0 0; font-size: 15px; }
 
-/* The raid: which mode, and the demons' health across the top. */
-#modes { display: flex; gap: 8px; } #modes button { font-size: 19px; } #modes [aria-pressed=true] { background: #fff; outline: 4px solid var(--us); } #modes [data-m=raid][aria-pressed=true] { outline-color: #6d2a63; } #modes button:disabled { cursor: default; }
 .td { color: #6d2a63; font-weight: 700; }
-#foes { position: absolute; top: 10px; left: 50%; translate: -50%; width: min(560px, calc(100% - 480px)); min-width: 300px; display: grid; gap: 6px; background: var(--paper); border-radius: 10px; padding: 6px 12px 9px; }
-#foes b { font: 800 20px/1.1 'Uncial Antiqua', sans-serif; display: block; } #foes .line { position: relative; height: 20px; background: #2b1f1b; border-radius: 5px; overflow: hidden; } #foes i { position: absolute; inset: 0 auto 0 0; background: #a3282a; transition: width .15s; } #foes .rage i { background: #d8501f; }
-#foes span { position: relative; display: block; text-align: center; font: 700 14px/20px 'Alegreya', sans-serif; color: #fff; text-shadow: 0 0 3px #2b1f1b, 0 1px 2px #2b1f1b; }
-#foes .few { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; } #foes .add b { font-size: 15px; white-space: nowrap; } #foes .add .line { height: 16px; } #foes .add span { font-size: 12.5px; line-height: 16px; white-space: nowrap; } #foes .held i { background: #6b5b9c; } #foes .dead { opacity: .5; } #foes .dead b { text-decoration: line-through; }
-@media (max-width: 860px) { #foes { left: 130px; right: 8px; translate: none; width: auto; } #foes .few { gap: 5px; } #foes .add span { font-size: 11px; } }
-#top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; } #foes:not([hidden]) ~ #feed { top: 122px; } #foes:not([hidden]) ~ #msg { top: 30%; }
+#top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; } 
 
 /* Damage per second for your team, under the map. */
 #meter { position: absolute; top: 182px; left: 14px; width: 172px; display: grid; gap: 3px; background: var(--paper); border-radius: 10px; padding: 6px 8px 8px; } #meter h3 { margin: 0; font: 800 16px/1.15 'Uncial Antiqua', sans-serif; }

@@ -1,4 +1,4 @@
-// The dragon that drifts over the downland: old, kindly, pearl and jade, on feathered wings. It is only for looking at: nothing in the rules knows about it. The raid's pit has none, as the owner asked. They tried a red western one here and went back to this.
+// The dragon that drifts over the downland: old, kindly, pearl and jade, on feathered wings. It is only for looking at: nothing in the rules knows about it. They tried a red western one here and went back to this.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cloth } from './art';

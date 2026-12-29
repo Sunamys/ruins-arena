@@ -1,15 +1,15 @@
-import { ruins, NIGHT, KICK, MANTLE, type Stone, RAID, RITE, SOAR, LAKE, CLAIM, SLAB, FIXED, tamed, mapNow, girth, VENOM, room, CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, SWEEP, WHEEL, VAULT, VAULTS, W, WISP, edgeOf, idle, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
+import { NIGHT, KICK, MANTLE, type Stone, LAKE, CLAIM, SLAB, FIXED, VENOM, room, CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, WHEEL, VAULT, VAULTS, W, edgeOf, idle, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
 /** Bots plan on the ground, in cells this wide. Small enough to find the gaps between turned stones. */
 export const CELL = 20;
 const GW = W / CELL, GH = H / CELL, N = GW * GH, mid = (k: number) => (k + 0.5) * CELL;
-const open = new Uint8Array(N); let drawn = '';
-/** Work out where there is room to walk on the map in play. */
-function survey() { drawn = mapNow + ruins; for (let i = 0; i < N; i++) { const x = mid(i % GW), y = mid(i / GW | 0); open[i] = Math.hypot(x - W / 2, y - H / 2) < RIM - R - 4 && !STONES.slice(0, FIXED).some(s => { if (s.lo || s.top <= LEDGE) return false; const e = edgeOf(s, x, y); return Math.hypot(x - e.x, y - e.y) < R - 2; }) ? 1 : 0; } }
+const open = new Uint8Array(N); let drawn = false;
+/** Work out where there is room to walk. */
+function survey() { drawn = true; for (let i = 0; i < N; i++) { const x = mid(i % GW), y = mid(i / GW | 0); open[i] = Math.hypot(x - W / 2, y - H / 2) < RIM - R - 4 && !STONES.slice(0, FIXED).some(s => { if (s.lo || s.top <= LEDGE) return false; const e = edgeOf(s, x, y); return Math.hypot(x - e.x, y - e.y) < R - 2; }) ? 1 : 0; } }
 const cell = (x: number, y: number) => Math.min(GW - 1, Math.max(0, x / CELL | 0)) + Math.min(GH - 1, Math.max(0, y / CELL | 0)) * GW;
 const AROUND = [1, -1, GW, -GW, GW + 1, GW - 1, 1 - GW, -1 - GW], queue = new Int32Array(N);
 /** Steps to a goal from every cell, walking around the stones; -1 where there is no way. */
 export function flow(x: number, y: number): Int16Array {
-  if (drawn !== mapNow + ruins) survey(); const d = new Int16Array(N).fill(-1), from = cell(x, y); let head = 0, tail = 0; const add = (k: number, v: number) => { d[k] = v; queue[tail++] = k; };
+  if (!drawn) survey(); const d = new Int16Array(N).fill(-1), from = cell(x, y); let head = 0, tail = 0; const add = (k: number, v: number) => { d[k] = v; queue[tail++] = k; };
   if (open[from]) add(from, 0); else { d[from] = 0; for (let r = 1; r < 6 && !tail; r++) for (let ay = -r; ay <= r; ay++) for (let ax = -r; ax <= r; ax++) { const k = from + ax + ay * GW; if (open[k] && d[k]! < 0) add(k, r); } }
   while (head < tail) { const c = queue[head++]!, v = d[c]! + 1; for (let n = 0; n < 4; n++) { const k = c + AROUND[n]!; if (open[k] && d[k]! < 0) add(k, v); } } // the bank is closed, so a neighbour never wraps round the grid
   return d;
@@ -29,10 +29,10 @@ export function follow(u: Unit, f: Int16Array): [number, number] {
 }
 
 /** The Lady's pool stays a while: walk round the rim of one that would still take you. */
-function shun(m: Match, u: Unit, i: Input) { const l = Math.hypot(i.mx, i.my); if (l < 0.1) return; for (const f of m.fields) { if (f.kind !== 'lake' || f.team === u.team || (f.hit ?? 0) & 1 << u.id) continue; const x = u.x - f.x, y = u.y - f.y, d = Math.hypot(x, y) || 1, into = -(i.mx * x + i.my * y) / d; if (d < f.r || d > f.r + girth(u) + 45 || into <= 0) continue; const s = Math.sign(x * i.my - y * i.mx) || 1; i.mx = -y / d * s * l; i.my = x / d * s * l; } }
+function shun(m: Match, u: Unit, i: Input) { const l = Math.hypot(i.mx, i.my); if (l < 0.1) return; for (const f of m.fields) { if (f.kind !== 'lake' || f.team === u.team || (f.hit ?? 0) & 1 << u.id) continue; const x = u.x - f.x, y = u.y - f.y, d = Math.hypot(x, y) || 1, into = -(i.mx * x + i.my * y) / d; if (d < f.r || d > f.r + R + 45 || into <= 0) continue; const s = Math.sign(x * i.my - y * i.mx) || 1; i.mx = -y / d * s * l; i.my = x / d * s * l; } }
 /** Raised slabs are not on the walking map: turn along one that is in the way, towards its nearer end. */
 export function skirt(m: Match, u: Unit, i: Input) {
-  const l = Math.hypot(i.mx, i.my); if (l < 0.1) return; for (const f of m.fields) { if (f.kind !== 'slab' || u.z > SLAB.top - LEDGE) continue; const c = Math.cos(f.a ?? 0), n = Math.sin(f.a ?? 0), x = u.x - f.x, y = u.y - f.y, along = x * c + y * n, off = y * c - x * n, mx = (i.mx * c + i.my * n) / l, my = (i.my * c - i.mx * n) / l, near = SLAB.d / 2 + girth(u) + 34, half = SLAB.w / 2 + girth(u) + 6;
+  const l = Math.hypot(i.mx, i.my); if (l < 0.1) return; for (const f of m.fields) { if (f.kind !== 'slab' || u.z > SLAB.top - LEDGE) continue; const c = Math.cos(f.a ?? 0), n = Math.sin(f.a ?? 0), x = u.x - f.x, y = u.y - f.y, along = x * c + y * n, off = y * c - x * n, mx = (i.mx * c + i.my * n) / l, my = (i.my * c - i.mx * n) / l, near = SLAB.d / 2 + R + 34, half = SLAB.w / 2 + R + 6;
     if (Math.abs(off) > near || my * off >= 0) continue; const meet = along + mx * Math.abs(off / (my || 0.01)); if (Math.abs(meet) > half || Math.abs(along) > half) continue; const to = Math.abs(mx) > 0.25 ? Math.sign(mx) : along >= 0 ? 1 : -1; i.mx = c * to; i.my = n * to; return; }
 }
 
@@ -43,9 +43,9 @@ const clear = (u: Unit, x: number, y: number) => { const d = Math.hypot(x - u.x,
 
 /** Plays with the same inputs a person has: it aims with error, reacts late and misses blocks. */
 export class Brain {
-  private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private combo = false; private chase: Int16Array | null = null; private out = idle(); private blockRoll = false; private guard = 0; private coverRoll = false; private bait = false; private hop = 0; private sky = 0; private wavy = 0; private ducked = 0; private spring = false; private shade = false; private still = 0; private push = 0; private spot = { x: 0, y: 0 }; private mend = -1; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
+  private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private combo = false; private chase: Int16Array | null = null; private blockRoll = false; private guard = 0; private coverRoll = false; private bait = false; private hop = 0; private sky = 0; private wavy = 0; private ducked = 0; private spring = false; private shade = false; private still = 0; private push = 0; private spot = { x: 0, y: 0 }; private mend = -1; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
   constructor(skill = 0.5) { this.skill = skill; }
-  decide(m: Match, u: Unit): Input { const i = this.plan(m, u); if (m.raid && u.alive) this.heed(m, u, i); else if (!m.raid) { this.heights(m, u, i); this.duck(m, u, i); } skirt(m, u, i); if (this.skill > 0.3) shun(m, u, i); if (u.climb && !u.climb.cut && u.alive) { const c = u.climb; i.melee = m.rnd() < 0.05 + 0.2 * this.skill && m.units.some(o => o.team !== u.team && o.alive && Math.abs(o.z - c.z1) < VAULT.level && Math.hypot(o.x - c.x1, o.y - c.y1) < VAULTS[u.cls].r); } return i; }
+  decide(m: Match, u: Unit): Input { const i = this.plan(m, u); { this.heights(m, u, i); this.duck(m, u, i); } skirt(m, u, i); if (this.skill > 0.3) shun(m, u, i); if (u.climb && !u.climb.cut && u.alive) { const c = u.climb; i.melee = m.rnd() < 0.05 + 0.2 * this.skill && m.units.some(o => o.team !== u.team && o.alive && Math.abs(o.z - c.z1) < VAULT.level && Math.hypot(o.x - c.x1, o.y - c.y1) < VAULTS[u.cls].r); } return i; }
   /** An enemy's Final Dawn on its way in: jump it, if this bot is good enough to see it coming. */ private seen = 0; private spry = false;
   private duck(m: Match, u: Unit, i: Input) {
     const f = m.fields.find(q => q.kind === 'dawn' && q.team !== u.team && !((q.hit ?? 0) & 1 << u.id)); if (!f || !u.alive) { this.seen = 0; return; } if (this.seen !== f.x) { this.seen = f.x; this.spry = m.rnd() < 0.15 + this.skill * 0.5; } if (!this.spry || !m.free(u)) return;
@@ -99,35 +99,18 @@ export class Brain {
       const spots: [number, number, number, number][] = []; for (const f of [-1, 1]) { for (const e of s.lo ? [-1, 1] : [0]) spots.push([e * Math.min(66, s.w / 2 - 20), f * (s.d / 2 + gap), 0, -f]); if (!s.lo) spots.push([f * (s.w / 2 + gap), 0, -f, 0]); }
       for (const [a, b, na, nb] of spots) { const x = s.x + a * c - b * n, y = s.y + a * n + b * c, d = Math.hypot(x - u.x, y - u.y); if (d >= best || Math.hypot(x - W / 2, y - H / 2) > RIM - R - 6 || !open[cell(x, y)] || (d > 20 && !clear(u, x, y))) continue; best = d; this.perch = { s, x, y, nx: na * c - nb * n, ny: na * n + nb * c, t: 0, up: false, hunt, stay: hunt ? 5 : 3 + m.rnd() * 4 }; } }
   }
-  /** Raids: which held or loose demon this bot is casting its control on, and for how much longer it aims. */ private tame = -1; private aiming = 0; private brave = false; private roll = -1;
-  /** Raids: who to fight. Priest, warlock, imps, brute, then the boss, but whoever is close counts for more. An Orc stays on the boss to hold his attention. Demons held by control are left alone. */
-  private prey(u: Unit, foes: Unit[]): Unit | undefined {
-    const order = { priest: 0, warlock: 130, imp: 90, brute: 420, boss: 700 }, free = foes.filter(o => !tamed(o)), v = (o: Unit) => Math.hypot(o.x - u.x, o.y - u.y) * 0.8 + (u.cls === 'orc' && u.id % 5 < 3 && o.foe === 'boss' && !o.soar ? -400 : order[o.foe!]); /* A judged demon first: the sword drinks in every blow. */ const lit = foes.filter(o => o.judge > 0.4), near = lit.filter(o => Math.hypot(o.x - u.x, o.y - u.y) < 700); return (near.length ? near : free.length ? free : foes).sort((a, b) => v(a) - v(b))[0];
-  }
-  /** Raids: get out of fire and away from a quake, or jump it. */
-  private heed(m: Match, u: Unit, i: Input) {
-    if (!m.free(u)) return; const away = (x: number, y: number) => { const a = Math.hypot(u.x - x, u.y - y) > 6 ? Math.atan2(u.y - y, u.x - x) : u.id; i.mx = Math.cos(a); i.my = Math.sin(a); };
-    for (const f of m.fields) if (f.team !== u.team && Math.hypot(f.x - u.x, f.y - u.y) < f.r + R + 14) { away(f.x, f.y); if (Math.hypot(f.x - u.x, f.y - u.y) < f.r && u.hp < CLASSES[u.cls].hp * 0.5 && !u.melee) i.melee = false; break; }
-    const doom = m.fields.find(f => f.kind === 'doom'), boss = m.units.find(o => o.foe === 'boss' && o.alive);
-    if (boss?.cast?.slot === 'c') { /* The rite: walk out of the next ring, or block it as it bursts. */ const t = boss.cast.t, n = RITE.at.findIndex(q => q > t); if (n >= 0) { const far = Math.hypot(boss.x - u.x, boss.y - u.y), r = RITE.r[Math.min(2, n + (this.skill > 0.3 ? 1 : 0))]! + R + 20; if (far < r) away(boss.x, boss.y); if (far < RITE.r[n]! + R && RITE.at[n]! - t < 0.3 && u.id % 3 === 0) { i.block = true; i.melee = i.light = i.fire = false; } } return; }
-    const quake = boss?.cast?.slot === 'e' ? boss.cast : null, b = doom ?? boss; if (!b || (!doom && !quake)) { this.roll = -1; return; } if (this.roll < 0) { this.roll = 0; this.brave = m.rnd() < 0.35 + this.skill * 0.6; }
-    const d = Math.hypot(b.x - u.x, b.y - u.y), left = doom ? doom.t : quake!.dur - quake!.t, r = doom ? SOAR.r : RAID.quake.r; if (d > r + R + 30) return; if (doom || d > r * 0.55) away(b.x, b.y); if (this.brave && d < r + R + 8 && left < 0.24) { i.jump = true; i.melee = false; i.block = false; }
-  }
   private plan(m: Match, u: Unit): Input {
-    const i = this.out = { ...idle(), aim: u.aim, crouch: !this.cover && this.side > 0 && (u.slide > 0 || u.cd.dash > FLOW.dashCd - 0.35) }; if (!u.alive) { this.cover = null; return i; } const dt = 1 / 60; if (this.hop > 0) { this.hop -= dt; i.jump = true; } if (this.wavy > 0) { this.wavy--; if (this.wavy === 5) i.jump = true; if (this.wavy === 1) i.dash = true; }
-    const D = (o: { x: number; y: number }) => Math.hypot(o.x - u.x, o.y - u.y), foes = m.units.filter(o => o.team !== u.team && o.alive && o.stealth <= 0 && o.safe <= 0 && D(o) < (m.raid ? 1050 : 860) && sees(u, o) && (!m.raid || m.pulled)), kit = CLASSES[u.cls].kit;
-    const foe = m.raid ? this.prey(u, foes) : foes.sort((a, b) => D(a) + a.hp * 0.75 - D(b) - b.hp * 0.75)[0];
+    const i: Input = { ...idle(), aim: u.aim, crouch: !this.cover && this.side > 0 && (u.slide > 0 || u.cd.dash > FLOW.dashCd - 0.35) }; if (!u.alive) { this.cover = null; return i; } const dt = 1 / 60; if (this.hop > 0) { this.hop -= dt; i.jump = true; } if (this.wavy > 0) { this.wavy--; if (this.wavy === 5) i.jump = true; if (this.wavy === 1) i.dash = true; }
+    const D = (o: { x: number; y: number }) => Math.hypot(o.x - u.x, o.y - u.y), foes = m.units.filter(o => o.team !== u.team && o.alive && o.stealth <= 0 && o.safe <= 0 && D(o) < 860 && sees(u, o));
+    const foe = foes.sort((a, b) => D(a) + a.hp * 0.75 - D(b) - b.hp * 0.75)[0];
     if ((this.think -= dt) <= 0) {
       this.think = 0.5 + m.rnd() * 0.5; this.side = m.rnd() < 0.3 ? -this.side : this.side; this.err = (m.rnd() + m.rnd() - 1) * (0.26 - this.skill * 0.2); this.blockRoll = m.rnd() < 0.15 + this.skill * 0.45; this.coverRoll = m.rnd() < 0.2 + this.skill * 0.6; this.spring = m.rnd() < 0.15 + this.skill * 0.4; this.bait = this.skill < 0.45 && m.rnd() < 0.8;
-      if (m.raid) {
-        // Until the fight starts, stay with the people. With none about, go and start it. After that, head for the nearest demon.
-        const lead = m.pulled ? null : m.units.find(o => o.team === u.team && !o.bot && o.alive), goal = foe ?? lead ?? m.units.filter(o => o.team !== u.team && o.alive).sort((a, b) => D(a) - D(b))[0]; this.chase = goal && !(goal === lead && D(goal) < 130 + u.id % 5 * 25) ? flow(goal.x, goal.y) : null;
-      } else this.chase = foe ? flow(seen(u.team, foe).x, foe.y) : null;
+      this.chase = foe ? flow(seen(u.team, foe).x, foe.y) : null;
     }
-    const inZone = !m.raid && D(m.wisp) < 110; let mx = 0, my = 0; const hand = u.team ? -this.side : this.side; // which way to circle, reflected for team 1 like the map
-    if (m.raid) { if (this.chase) [mx, my] = follow(u, this.chase); } else if (!inZone) [mx, my] = follow(u, trail(m, u.team));
+    const inZone = D(m.wisp) < 110; let mx = 0, my = 0; const hand = u.team ? -this.side : this.side; // which way to circle, reflected for team 1 like the map
+    if (!inZone) [mx, my] = follow(u, trail(m, u.team));
     // Dithering on one spot (strafing into a wall, or stepping in and out of cover): give up the strafe and walk on toward the wisp for a moment.
-    this.push = Math.max(0, this.push - dt); if (inZone || (m.raid && !this.chase) || Math.hypot(u.x - this.spot.x, u.y - this.spot.y) > 40 || u.cast || u.block > 0 || u.root > 0 || !m.free(u)) { this.spot.x = u.x; this.spot.y = u.y; this.still = 0; } else if ((this.still += dt) > 0.9) { this.still = 0; this.push = 1; this.side = -this.side; }
+    this.push = Math.max(0, this.push - dt); if (inZone || Math.hypot(u.x - this.spot.x, u.y - this.spot.y) > 40 || u.cast || u.block > 0 || u.root > 0 || !m.free(u)) { this.spot.x = u.x; this.spot.y = u.y; this.still = 0; } else if ((this.still += dt) > 0.9) { this.still = 0; this.push = 1; this.side = -this.side; }
     if (!foe) { this.react = 0; const l = Math.hypot(mx, my); if (l > 5) i.aim = Math.atan2(my, mx); else i.aim = u.aim + 0.02 * hand; i.reload = u.ammo < CLASSES[u.cls].gun.mag * 0.5; const n = l || 1; i.mx = mx / n; i.my = my / n; this.heal(m, u, i); return i; }
     this.react += dt; const d = D(foe), lead = d / CLASSES[u.cls].gun.speed, to = Math.atan2(foe.y + foe.vy * lead - u.y, foe.x + foe.vx * lead - u.x); i.aim = to + this.err; i.slope = (foe.z + (foe.slide > 0 ? 25 : foe.low ? 34 : 50) + foe.vz * lead * 0.5 - muzzle(u)) / Math.max(12, d) + this.err * 0.25; i.tx = foe.x; i.ty = foe.y; if (u.cast?.slot === 'e' && this.mend >= 0) { const o = m.units[this.mend]!; i.tx = o.x; i.ty = o.y; }
     const weak = u.hp < CLASSES[u.cls].hp * 0.4, want = u.ultT > 0 ? 40 : { orc: 70, elf: 480, human: 360 }[u.cls] + (weak ? 200 : 0), ax = (foe.x - u.x) / (d || 1), ay = (foe.y - u.y) / (d || 1), apart = Math.abs(foe.z - u.z) > 62;
@@ -152,7 +135,7 @@ export class Brain {
     if (this.guard > 0) { this.guard -= dt; i.block = u.stam > 0.25; i.aim = to; return i; }
     // The great barrier: hold it up on the way in and between swings, for whoever is standing in it.
     if (u.ultT > 0 && u.stam > 0.12 && !u.melee && this.melee <= 0 && d > 150) { i.block = true; return i; }
-    if (m.raid && this.control(m, u, i, foe, foes)) return i;
+    
     const guarded = foe.block > 0;
     this.wait -= dt;
     if (this.combo && u.melee?.kind === 'light' && u.melee.phase === 'rec' && u.melee.hit.length && u.jab < MELEE.chain - 1) { i.light = true; return i; }
@@ -160,13 +143,12 @@ export class Brain {
     if (this.sky > 0) { this.sky -= dt; if (u.air && !u.melee && u.vz < 260 && d < (u.cls === 'elf' ? u.z > foe.z + 40 ? 58 : 0 : u.cls === 'orc' ? 190 : 95)) { this.sky = u.cls === 'elf' ? 1.1 : 0; i.light = true; i.aim = to; i.slope = Math.min(u.cls === 'orc' ? 0.6 : 0, (foe.z + 28 - u.z - 21) / Math.max(30, d)); return i; } if (u.air || this.hop > 0) { if (u.cls === 'elf') { i.mx = ax; i.my = ay; } return i; } }
     if (this.melee > 0) { this.melee -= dt; i.melee = true; return i; }
     if (!u.air && !u.melee && u.block <= 0 && u.root <= 0 && this.hop <= 0 && this.sky <= 0 && this.wait <= 0 && !apart && !guarded && d < (u.cls === 'elf' ? 170 : 150) && m.rnd() < 0.01 + 0.03 * this.skill) { this.wait = 0.7 + m.rnd() * 0.9; this.hop = 0.12; this.sky = 0.8; }
-    if (d < meleeReach(u, 'light') + meleeLunge(u, 'light') * 0.7 + girth(foe) - R && !apart && !u.melee && u.block <= 0 && this.wait <= (fooled ? 0.35 : 0) && (!guarded || fooled || weakSide(foe, u))) { this.wait = 0.5 + m.rnd() * 0.9; this.melee = m.rnd() < (foe.stun > 0 || foe.root > 0 ? 0.9 : 0.35) ? MELEE.hold + 0.08 + (m.rnd() < 0.35 ? 0.42 + m.rnd() * (foe.stun > 0 || foe.root > 0 ? 1 : 0.6) : 0) : 0.05; this.combo = m.rnd() < 0.15 + this.skill * 0.5; i.melee = true; return i; }
+    if (d < meleeReach(u, 'light') + meleeLunge(u, 'light') * 0.7 && !apart && !u.melee && u.block <= 0 && this.wait <= (fooled ? 0.35 : 0) && (!guarded || fooled || weakSide(foe, u))) { this.wait = 0.5 + m.rnd() * 0.9; this.melee = m.rnd() < (foe.stun > 0 || foe.root > 0 ? 0.9 : 0.35) ? MELEE.hold + 0.08 + (m.rnd() < 0.35 ? 0.42 + m.rnd() * (foe.stun > 0 || foe.root > 0 ? 1 : 0.6) : 0) : 0.05; this.combo = m.rnd() < 0.15 + this.skill * 0.5; i.melee = true; return i; }
     // Now and then a charged heavy from further off, to close the gap.
     if (d > 210 && d < 380 && !apart && !u.melee && !u.cast && !u.air && u.block <= 0 && u.root <= 0 && this.wait <= 0 && !guarded && u.cls !== 'human' && m.rnd() < 0.004) { this.wait = 1.5 + m.rnd(); this.melee = MELEE.hold + MELEE.heavy.wind + 0.3 + m.rnd() * 0.5; this.combo = false; i.melee = true; return i; }
     // An Elf dropping low or an Orc lifting a foot is about to knock people down: jump it.
     // A Moonwheel passes over anyone who crouches.
-    if (this.ducked > 0) { this.ducked -= dt; i.crouch = true; i.jump = false; } else if (!u.air && !u.melee && m.rnd() < 0.1 * this.skill && foes.some(o => !o.foe && o.cls === 'elf' && !o.air && (o.cast?.slot === 'r' || o.spin > 0) && D(o) < WHEEL.r + 50)) this.ducked = 0.6;
-    if (!u.air && this.hop <= 0 && m.rnd() < 0.09 * this.skill && foes.some(o => o.cast?.slot === ({ orc: o.foe ? 'e' : '', elf: '', human: '' })[o.cls] && o.cast.t > 0.1 && D(o) < SWEEP.r + 50)) this.hop = 0.12;
+    if (this.ducked > 0) { this.ducked -= dt; i.crouch = true; i.jump = false; } else if (!u.air && !u.melee && m.rnd() < 0.1 * this.skill && foes.some(o => o.cls === 'elf' && !o.air && (o.cast?.slot === 'r' || o.spin > 0) && D(o) < WHEEL.r + 50)) this.ducked = 0.6;
     // Now and then a hop to spoil someone's aim.
     if (!u.air && this.hop <= 0 && !u.cast && u.calm < 1 && m.rnd() < 0.006 * this.skill) this.hop = m.rnd() < 0.5 ? 0.02 : 0.12;
     if ((foe.hex > 0 || (foe.sleep > 0 && foe.sleep < VENOM.sleep - 0.2)) && foes.length > 1) return i;
@@ -174,14 +156,14 @@ export class Brain {
     if (!u.air && !u.squat && u.cd.dash <= 0 && this.hop <= 0 && this.wavy <= 0 && !u.melee && !u.cast && u.calm < 1.2 && m.rnd() < 0.02 * (this.skill - 0.3)) this.wavy = 6;
     if (weak && u.cd.dash <= 0 && d < 300 && m.rnd() < 0.03) { i.dash = true; i.mx = -ax; i.my = -ay; }
     const ok = (s: 'q' | 'e' | 'r') => u.cd[s] <= 0 && u.gcd <= 0 && !u.cast && u.lock <= 0; const p = m.rnd() < 0.05; if (u.cls === 'orc' && u.cast?.slot === 'r' && this.shade) { i.tx = u.x + ax * 90; i.ty = u.y + ay * 90; }
-    if (p && u.ult >= 100 && !u.cast && (u.cls === 'orc' ? d < 450 : u.cls === 'elf' ? d < 560 : d > 150 && (m.raid || foes.length > 1))) i.c = true;
+    if (p && u.ult >= 100 && !u.cast && (u.cls === 'orc' ? d < 450 : u.cls === 'elf' ? d < 560 : d > 150 && (foes.length > 1))) i.c = true;
     // Excalibur is waiting: draw it when that throws somebody back, or when there is a clear line for the light.
     else if (u.cls === 'orc' && !u.prev.r && m.rnd() < 0.05 && m.waiting(u) && u.root <= 0 && !u.cast) { const f = m.waiting(u)!, gap = Math.hypot(foe.x - f.x, foe.y - f.y); if (gap < CLAIM.r || (gap < 600 && f.t < SLAB.time * 0.45)) i.r = true; }
-    else if (p && u.cls === 'orc') { if (!guarded && ok('q') && d > 130 && d < 400) i.q = true; else if (!guarded && ok('e') && d > 110 && d < LAKE.range - 20 && foe.foe !== 'boss') { i.e = true; i.tx = foe.x + foe.vx * 0.45; i.ty = foe.y + foe.vy * 0.45; } /* A stone goes up in front as cover from someone out of reach, or under someone close. */ else if (ok('r') && d > 300 && (weak || u.calm < 0.5) && m.rnd() < 0.35) { i.r = this.shade = true; i.tx = u.x + ax * 90; i.ty = u.y + ay * 90; } else if (!guarded && ok('r') && d > 90 && d < SLAB.range && foe.foe !== 'boss' && !foe.air && m.rnd() < 0.3) { i.r = true; this.shade = false; i.tx = foe.x; i.ty = foe.y; } }
-    else if (p && u.cls === 'elf') { if (!guarded && ok('r') && foe.stun <= 0 && (u.air ? d < WHEEL.r - 25 && Math.abs(foe.z + 58 - u.z - WHEEL.leg - u.vz * 0.15) < WHEEL.head : d < WHEEL.r - 10 && Math.abs(foe.z - u.z) < 25 && !foe.low)) i.r = true; else if (!m.raid && ok('e') && foe.venom <= 0) i.e = true; else if (ok('q') && weak) i.q = true; }
+    else if (p && u.cls === 'orc') { if (!guarded && ok('q') && d > 130 && d < 400) i.q = true; else if (!guarded && ok('e') && d > 110 && d < LAKE.range - 20) { i.e = true; i.tx = foe.x + foe.vx * 0.45; i.ty = foe.y + foe.vy * 0.45; } /* A stone goes up in front as cover from someone out of reach, or under someone close. */ else if (ok('r') && d > 300 && (weak || u.calm < 0.5) && m.rnd() < 0.35) { i.r = this.shade = true; i.tx = u.x + ax * 90; i.ty = u.y + ay * 90; } else if (!guarded && ok('r') && d > 90 && d < SLAB.range && !foe.air && m.rnd() < 0.3) { i.r = true; this.shade = false; i.tx = foe.x; i.ty = foe.y; } }
+    else if (p && u.cls === 'elf') { if (!guarded && ok('r') && foe.stun <= 0 && (u.air ? d < WHEEL.r - 25 && Math.abs(foe.z + 58 - u.z - WHEEL.leg - u.vz * 0.15) < WHEEL.head : d < WHEEL.r - 10 && Math.abs(foe.z - u.z) < 25 && !foe.low)) i.r = true; else if (ok('e') && foe.venom <= 0) i.e = true; else if (ok('q') && weak) i.q = true; }
     else if (p && u.cls === 'human') { // Mend whoever is worst off, unless someone is close enough to interrupt it. The blade fills a reload, reaches past the gun or slows an Orc on the way in.
-      const hurt = ok('e') && (d > 200 || m.raid) ? m.units.filter(o => o.team === u.team && o.alive && D(o) < 560 && (o === u ? weak : o.hp < CLASSES[o.cls].hp * 0.6 || /* long enough held for a Mend to be worth it */ Math.max(o.sleep, o.hex, o.broken > 0 ? 0 : o.stun) > 1.8) && sees(u, o)).sort((a, b) => a.hp - b.hp)[0] ?? null : weak && ok('e') ? u : null;
-      if (hurt) { i.e = true; this.mend = hurt.id; i.tx = hurt.x; i.ty = hurt.y; } else if (!m.raid && ok('r') && d < NIGHT - 60 && d > 130 && foe.drN === 0) i.r = true; else if (!guarded && ok('q') && d > 130 && /* It cuts friends too. */ !m.units.some(o => { const l = (o.x - u.x) * ax + (o.y - u.y) * ay; return o !== u && o.team === u.team && o.alive && l > -20 && Math.abs((o.x - u.x) * ay - (o.y - u.y) * ax) < R + 30 + l * 0.05; }) && (u.reload > 0.4 || d > 480 || (foe.cls === 'orc' && foe.slow <= 0 && d < 330))) i.q = true; }
+      const hurt = ok('e') && (d > 200) ? m.units.filter(o => o.team === u.team && o.alive && D(o) < 560 && (o === u ? weak : o.hp < CLASSES[o.cls].hp * 0.6 || /* long enough held for a Mend to be worth it */ Math.max(o.sleep, o.hex, o.broken > 0 ? 0 : o.stun) > 1.8) && sees(u, o)).sort((a, b) => a.hp - b.hp)[0] ?? null : weak && ok('e') ? u : null;
+      if (hurt) { i.e = true; this.mend = hurt.id; i.tx = hurt.x; i.ty = hurt.y; } else if (ok('r') && d < NIGHT - 60 && d > 130 && foe.drN === 0) i.r = true; else if (!guarded && ok('q') && d > 130 && /* It cuts friends too. */ !m.units.some(o => { const l = (o.x - u.x) * ax + (o.y - u.y) * ay; return o !== u && o.team === u.team && o.alive && l > -20 && Math.abs((o.x - u.x) * ay - (o.y - u.y) * ax) < R + 30 + l * 0.05; }) && (u.reload > 0.4 || d > 480 || (foe.cls === 'orc' && foe.slow <= 0 && d < 330))) i.q = true; }
     if (!u.cast && !i.q && !i.e && !i.r && !i.c && !(guarded && foe.stam > 0.4 && m.rnd() < 0.4 + this.skill * 0.6) && Math.abs(turn(u.aim, to)) < 0.3 && d < Math.max(CLASSES[u.cls].gun.range, u.cls === 'orc' ? CLASSES.orc.gun.alt.range * 0.8 : 0) * 0.95) {
       // The gun's other fire, where it does better: Arthur's spear from afar, the Elf's three arrows up close, and the Human's beam through two in a line, or through a foe and a hurt friend.
       const line = u.cls === 'human' && d < 700 && m.units.some(o => { const l = (o.x - u.x) * ax + (o.y - u.y) * ay; return o !== foe && o !== u && (o.team !== u.team || o.hp < CLASSES[o.cls].hp * 0.8) && o.alive && l > 0 && l < 740 && Math.abs((o.x - u.x) * ay - (o.y - u.y) * ax) < R + 8; });
@@ -189,15 +171,7 @@ export class Brain {
     }
     return i;
   }
-  /** Raids: the Elf puts loose demons to sleep and the Human hexes them, whichever nobody is fighting. True while busy with it. */
-  private control(m: Match, u: Unit, i: Input, foe: Unit, foes: Unit[]): boolean {
-    const slot = u.cls === 'elf' ? 'e' : u.cls === 'human' ? 'r' : null; if (!slot || u.melee || u.volley > 0) return false; const kit = CLASSES[u.cls].kit[slot], at = m.units[this.tame], point = (o: Unit) => { i.aim = Math.atan2(o.y - u.y, o.x - u.x); i.slope = (o.z + 35 - muzzle(u)) / Math.max(12, Math.hypot(o.x - u.x, o.y - u.y)); i.tx = o.x; i.ty = o.y; };
-    if (u.cast?.slot === slot && at?.alive) { point(at); return true; } if (u.cast) return false;
-    if (this.aiming > 0) { this.aiming -= 1 / 60; if (at?.alive && u.cd[slot] <= 0) { point(at); if (Math.abs(turn(u.aim, i.aim)) < 0.05) { i[slot] = true; this.aiming = 0; } return true; } this.aiming = 0; }
-    if (u.cd[slot] > 0 || u.gcd > 0 || u.lock > 0 || m.rnd() > 0.06 + 0.1 * this.skill) return false;
-    // Leave alone whoever teammates are on: held demons only stay held while nobody hits them.
-    const order = { brute: 0, warlock: 1, priest: 2, imp: 3, boss: 9 }, o = foes.filter(q => q.foe !== 'boss' && q !== foe && q.judge <= 0 && Math.max(q.hex, q.sleep) < 1.2 && q.calm > 0.25 && Math.hypot(q.x - u.x, q.y - u.y) < 540).sort((a, b) => order[a.foe!] - order[b.foe!])[0]; if (!o) return false; this.tame = o.id; this.aiming = 0.5; return true;
-  }
+  
   /** Step or dash between a teammate and the swing meant for them, with the block held up. */
   private protect(m: Match, u: Unit, i: Input, foes: Unit[], dt: number): boolean {
     const spot = (o: Unit, a: Unit) => { const l = Math.hypot(a.x - o.x, a.y - o.y) || 1, dx = (a.x - o.x) / l, dy = (a.y - o.y) / l, t = Math.max(Math.min(46, l * 0.5), Math.min(l - Math.min(40, l * 0.4), (u.x - o.x) * dx + (u.y - o.y) * dy)), x = o.x + dx * t, y = o.y + dy * t; return { x, y, d: Math.hypot(x - u.x, y - u.y) }; };

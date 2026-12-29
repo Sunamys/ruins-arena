@@ -1,5 +1,5 @@
 import { brush, css, ellipse, gauss, hex, mix, path, reseed, rnd, settle, sheet, smooth, stroke, wash, type Pt, type RGB, type Sheet } from './paint';
-import { H, RIM, STONES, W } from './sim';
+import { H, STONES, W } from './sim';
 export const TEAM = ['#c8552e', '#2f7396'] as const;
 const down = Math.PI / 2;
 const DYE: [RGB[], RGB[]] = [['#4a1f26', '#8e3428', '#cf5f33', '#eda05a', '#fbdba0'].map(hex), ['#1b2947', '#2a5072', '#4488a3', '#8bbfc0', '#dcecd6'].map(hex)];

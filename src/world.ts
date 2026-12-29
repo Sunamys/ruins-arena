@@ -2,9 +2,8 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { INKS, M, cloth, paintGround, rock, mailed, braid, vine, sky, tree, tuft, turf, zenith } from './art';
 import { hoop } from './easel';
-import { buildDemon } from './court';
 import { grow, stretch, hug, FRAME, HIP, LEG, LINK, LINKS, skeleton, type Bones } from './body';
-import { H, RIM, STONES, W, edgeOf, type Cls, type Foe, type Stone } from './sim';
+import { H, RIM, STONES, W, edgeOf, type Cls, type Stone } from './sim';
 export const tex = (c: HTMLCanvasElement, wrap = true) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (wrap) t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
 // Three soft tones instead of smooth shading, like layered washes.
 const ramp = (() => { const d = new Uint8Array([120, 176, 226, 255]), t = new T.DataTexture(d, 4, 1, T.RedFormat); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t; })();
@@ -41,7 +40,7 @@ export function hew(s: Stone, k: number): T.BufferGeometry {
   g.rotateY(-s.a); g.translate(s.x, s.lo + h / 2, s.y); return g;
 }
 
-export interface World { /** The pillars of the pit: how much is left of each, and a knock on one. */ piers?: { set: (left: number[], dt: number) => void; hit: (k: number) => void }; /** Turn the flat trees toward the camera. */ face: (c: T.Vector3) => void; ground: HTMLCanvasElement; /** What its stones are made of. */ stone: T.Material; /** Darken the sky: how far the black sun is out, 0 to 1, and how hard it burns. */ omen?: (out: number, burn: number, t: number) => void }
+export interface World { /** Turn the flat trees toward the camera. */ face: (c: T.Vector3) => void; ground: HTMLCanvasElement; /** What its stones are made of. */ stone: T.Material; /** Darken the sky: how far the black sun is out, 0 to 1, and how hard it burns. */ omen?: (out: number, burn: number, t: number) => void }
 export function buildWorld(scene: T.Object3D): World {
   const ground = paintGround(), gt = tex(ground.c, false), gm = new T.Mesh(new T.PlaneGeometry(W + M * 2, H + M * 2), new T.MeshLambertMaterial({ map: gt })); gm.rotation.x = -Math.PI / 2; gm.position.set(W / 2, 0, H / 2); gm.receiveShadow = true; scene.add(gm);
   const outer = new T.Mesh(new T.CircleGeometry(5200, 40), new T.MeshLambertMaterial({ color: '#8fae72' })); outer.rotation.x = -Math.PI / 2; outer.position.set(W / 2, -3, H / 2); scene.add(outer);
@@ -109,8 +108,7 @@ export function tailor(bones: Bones, o: { top: number; len: number; wd: number; 
   return { sheet, drape, edging };
 }
 /** A fighter about 100 units tall, facing +X with its own materials so it can flash or fade alone. Everything is painted onto the bones of `src/body.ts`: cloth and limbs bend with several of them, and hard things follow one. */
-export function buildFigure(cls: Cls, team: 0 | 1, foe: Foe | null = null): Figure {
-  if (foe) return buildDemon(foe);
+export function buildFigure(cls: Cls, team: 0 | 1): Figure {
   const mats: T.MeshToonMaterial[] = [], paint = (t: (typeof INKS)['hide'], sd: number, rep = 1, along?: number) => { const x = tex(cloth(t, sd, along)); x.repeat.set(rep, rep); const m = toon(x); mats.push(m); return m; };
   /** The Human goes in a clean white robe with a few fine gold chains. */ const robed = cls === 'human', coat = robed ? INKS.silk : cls === 'orc' ? INKS.navy : cls === 'elf' ? INKS.silk : INKS.dye[team], dye = paint(coat, 11 + team, 2), hide = paint(INKS.hide, 21, 1), steel = paint(INKS.steel, 31, 1, 0.5), straw = paint(INKS.straw, 41, 2, 0.2), dark = toon(null, { color: '#2a2030' }); mats.push(dark); const glow = new T.MeshBasicMaterial({ color: cls === 'human' ? '#fff0b0' : cls === 'elf' ? '#c9f2e4' : '#ffc64a' });
   // Arthur's sword and lance are silver edged with gold.
@@ -195,9 +193,7 @@ export function buildFigure(cls: Cls, team: 0 | 1, foe: Foe | null = null): Figu
     const path = new T.CatmullRomCurve3(coil), g = new T.TubeGeometry(path, n * 2, 1, 5), p2 = g.attributes.position!, v = new T.Vector3(); for (let k = 0; k < p2.count; k++) { const t = (k / 6 | 0) / (n * 2), mid = path.getPointAt(t), w = thick * (0.7 + 0.3 * Math.min(1, t * 4)) * (t > 0.82 ? 1 - (t - 0.82) * 4.6 : 1); v.fromBufferAttribute(p2, k).sub(mid).multiplyScalar(w).add(mid); p2.setXYZ(k, v.x, v.y, v.z); } g.computeVertexNormals(); add(head, g, m).userData.hold = (_: number, y: number) => hold(y); };
   // Head
   const ball = (m: T.Material, r: number, x: number, y: number, z: number, sc: [number, number, number] = [1, 1, 1]) => add(head, new T.SphereGeometry(r, 16, 12), m, x, y, z, [0, 0, 0], sc);
-  /** One smooth skin swept along a curve and drawn out to a point: horns, hat tips and hair. Thick bone gets the stepped rings of real horn. */
-  const trail = (m: T.Material, pts: number[][], r0: number, r1: number, N = 14, sc: [number, number, number] = [1, 1, 1], loose = false) => { const c = new T.CatmullRomCurve3(pts.map(([x, y, z]) => new T.Vector3(x, y, z))), L = Math.max(24, N * 3), R = 12, g = new T.TubeGeometry(c, L, 1, R), p = g.attributes.position!, q = new T.Vector3(), rings = !loose && r0 > 3 ? 11 : 0;
-    for (let i = 0; i < p.count; i++) { const t = Math.floor(i / (R + 1)) / L, o = c.getPointAt(t), step = rings && t < 0.72 ? 0.07 * (1 - ((t * rings) % 1)) * (1 - t) : 0, k = (r0 + (r1 - r0) * t) * (1 + step) * (t > 0.86 ? Math.sqrt(Math.max(0, 1 - ((t - 0.86) / 0.14) ** 2)) : 1) * (t < 0.06 ? 0.75 + t * 4.2 : 1); q.fromBufferAttribute(p, i).sub(o).multiplyScalar(k); p.setXYZ(i, o.x + q.x * sc[0], o.y + q.y * sc[1], o.z + q.z * sc[2]); } g.computeVertexNormals(); const o = add(head, g, m); if (loose) o.userData.hold = (_: number, y: number) => mane(y); };
+  
   /** A thin patch laid on the front of the face, so lips and brows follow the skin instead of sitting on it. `at` gives each point's side, height and lift for u and v from 0 to 1. */
   const patch = (m: T.Material, N: number, M: number, at: (u: number, v: number) => [number, number, number]) => {
     const under = head.children.filter((o): o is T.Mesh => o instanceof T.Mesh && (o.material === skin || o.userData.under)).map(o => { const c = new T.Mesh(o.geometry, new T.MeshBasicMaterial({ side: T.DoubleSide })); c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); c.updateMatrixWorld(true); return c; }), ray = new T.Raycaster(), from = new T.Vector3(), way = new T.Vector3(-1, 0, 0);
@@ -218,7 +214,7 @@ export function buildFigure(cls: Cls, team: 0 | 1, foe: Foe | null = null): Figu
   const lash = (d: number, pts: [number, number][], wide: number, ink: string) => { const c = new T.CatmullRomCurve3(pts.map(([z, y]) => new T.Vector3(z, y, 0))); patch(flat(ink), 26, 2, (u, v) => { const q = c.getPoint(u); return [d * q.x, q.y + (v - 0.5) * wide * (0.35 + 0.65 * Math.sin(Math.min(1, u * 1.1) * 2.5)), 0.14]; }); };
   /** A pointed ear: a flattened cone from the side of the head to `tip`. */
   const ear = (d: number, from: number[], tip: number[], w: number, m: T.Material, thin = 0.35) => { const a = new T.Vector3(from[0], from[1], from[2]! * d), v = new T.Vector3(tip[0], tip[1], tip[2]! * d).sub(a), o = add(head, new T.ConeGeometry(w, v.length(), 10), m); o.position.copy(a).addScaledVector(v, 0.5); const y = v.clone().normalize(), z = new T.Vector3(1, 0.15, 0.5 * d).cross(y).normalize(), x = y.clone().cross(z); o.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(z, y, x.negate())); o.scale.set(1, 1, thin); return o; };
-  const JAW: Ring[] = [[2.5, 10.4, 9.9, 0.9], [-1, 10.7, 10, 1.5], [-4, 10.8, 9.9, 2.2], [-7, 10.6, 9.5, 2.9], [-9.6, 9.8, 8.6, 3.5], [-11.6, 8, 6.8, 4.1], [-13, 4.8, 4, 4.7], [-13.5, 0.4, 0.4, 4.8]];
+  
   if (race === 'orc') {
     // Arthur, a young king of about 27, as the owner asked: fresh, smooth skin with no lines, a strong jaw under a short trimmed beard, a straight nose, clear eyes under level brows and chestnut hair. A crown over all of it.
     const hair = paint(INKS.bear, 95, 1, Math.PI / 2), iris = flat('#6f8a86'), white = flat('#f7f1e2'), jawline: Ring[] = [[4, 10.2, 9.7, 0.7], [1, 10.4, 9.7, 0.9], [-2, 10.3, 9.4, 1.2], [-4.6, 9.9, 8.8, 1.7], [-7, 9.1, 7.8, 2.4], [-9, 7.8, 6.4, 3.3], [-10.6, 5.8, 4.8, 4.2], [-11.7, 3.4, 2.8, 4.9], [-12, 0.3, 0.3, 5]];

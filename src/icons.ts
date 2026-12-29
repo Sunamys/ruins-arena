@@ -5,7 +5,7 @@ import { mix, hex, css, reseed, rnd, settle, sheet, smooth, wash, type Pt } from
 type Part = [kind: 'f' | number, color: string, path: string];
 type What = Slot | 'block' | 'dash' | 'air' | 'shot' | 'vault';
 const round = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
-const INK = '#2c2430', IRON = '#454050', GOLD = '#eab036', CREAM = '#fff3cf', BLOOD = '#c4281f', STONE = '#a8977c', SHADE = '#786a5c', WOOD = '#7d4c28';
+const INK = '#2c2430', GOLD = '#eab036', CREAM = '#fff3cf', BLOOD = '#c4281f', STONE = '#a8977c', SHADE = '#786a5c', WOOD = '#7d4c28';
 const SLAB: Part[] = [['f', STONE, 'M-1 17.5h26V25H-1z'], ['f', SHADE, 'M-1 21.500h26V25H-1z']];
 const ART: Record<Cls, Record<Exclude<What, 'block' | 'dash'>, [string, ...Part[]]>> = {
   orc: {

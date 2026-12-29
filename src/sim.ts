@@ -5,8 +5,8 @@ export type Slot = 'q' | 'e' | 'r' | 'c';
 export interface Input { mx: number; my: number; aim: number; tx: number; ty: number; fire: boolean; /** The gun's other way of firing. */ alt: boolean; melee: boolean; light: boolean; block: boolean; dash: boolean; crouch: boolean; jump: boolean; slope: number; reload: boolean; q: boolean; e: boolean; r: boolean; c: boolean }
 export const idle = (): Input => ({ mx: 0, my: 0, aim: 0, tx: 0, ty: 0, fire: false, alt: false, melee: false, light: false, block: false, dash: false, crouch: false, jump: false, slope: 0, reload: false, q: false, e: false, r: false, c: false });
 
-/** Every damage number in the game is written as it was before the owner had it all cut by 35%, times this. The demons keep their old strength (`might`), and their health is cut the same, so a raid is as hard and takes as long as before. */
-export const HARM = 0.65;
+/** Every damage number in the game is written as it was at first, times this. The owner had it all cut by 35%, and later by another 20%. */
+export const HARM = 0.52;
 export const W = 2600, H = 2600, DT = 1 / 60, R = 17, LIMIT = 100, MATCH = 480, TEAM_SIZE = 5;
 /** The arena is round: a grassy bank stands `RIM` from the middle. */
 export const RIM = 1240;
@@ -35,17 +35,10 @@ const HENGE = lay(put => {
   put('sarsen', 0, 1130, 72, 60, 0, 188, { spin: 8 }); // the Heel Stone
   put('blue', 112, 1050, 60, 42, 0, 70); // the two Station Stones that are left
 });
-/** The raid's map: a burnt pit under the henge. Tall basalt fangs stand round the summoning circle to break the sight of casters, with stumps low enough to climb between them and the bank. */
-const PIT = lay(put => {
-  for (const [deg, top] of [[32, 210], [82, 170], [128, 190]] as const) put('basalt', deg, 560, 104, 84, 0, top, { spin: 12 });
-  for (const [deg, r, top] of [[56, 850, 84], [105, 880, 62], [150, 830, 78]] as const) put('basalt', deg, r, 96, 74, 0, top, { spin: -20 });
-  put('basalt', 14, 1010, 88, 70, 0, 236, { spin: 6 }); put('basalt', 166, 420, 120, 60, 0, 40, { spin: 30 });
-});
-export type MapName = 'henge' | 'pit';
+
+
 /** The stones of the map in play. The same list is refilled when the map changes, so nobody has to fetch it again. */
 export const STONES: Stone[] = [...HENGE];
-export let mapNow: MapName = 'henge';
-export function setMap(to: MapName) { if (to === mapNow) return; mapNow = to; STONES.splice(0, STONES.length, ...(to === 'pit' ? PIT : HENGE)); HALF = halves(); FIXED = STONES.length; }
 /** How many of `STONES` belong to the map. Any after those were raised by Orcs and will sink again. */
 export let FIXED = STONES.length;
 /** The nearest point of a stone's outline, seen from above. It is the point itself when that is inside. */
@@ -55,60 +48,37 @@ export const WISP = { reach: 340, touch: 60, gain: 1.25, help: 0.5, speed: 191, 
 /** How well someone stands with the wisp: 0 out of its reach, 1 right beside it. It rises faster the closer they come. */
 export const nearness = (u: Unit, w: { x: number; y: number }) => u.alive && !u.out ? Math.max(0, Math.min(1, 1 - (Math.hypot(dist(u, w), Math.max(0, Math.abs(u.z + 40 - WISP.high) - 60)) - WISP.touch) / (WISP.reach - WISP.touch))) ** 1.5 : 0;
 
-/** `raid` is what an ability does to demons, where that differs from what it does to people. */
-export interface Ability { name: string; text: string; raid?: string; cd: number; cast: number }
-/** What to say about an ability in the match that is being played. */
-export const about = (a: { text: string; raid?: string }, raid: boolean) => (raid && a.raid || a.text).replace('Ultimate. ', '');
-export interface ClassDef { name: string; role: string; hp: number; speed: number; gun: { name: string; dmg: number; n: number; cd: number; range: number; speed: number; spread: number; mag: number; reload: number; /** Full damage up to `near`, then down to the share `least` at the end of its range. */ fade?: { near: number; least: number }; /** The other way it fires: `use` shots from the magazine at once. `size` widens the shot, or is a beam. */ alt: { name: string; text: string; raid?: string; dmg: number; n: number; use: number; cd: number; range: number; speed: number; spread: number; size: number; /** It is a beam: it strikes everyone in line at once, right across the map, and heals allies for this much. */ beam?: number } }; kit: Record<Slot, Ability> }
+export interface Ability { name: string; text: string;  cd: number; cast: number }
+export interface ClassDef { name: string; role: string; hp: number; speed: number; gun: { name: string; dmg: number; n: number; cd: number; range: number; speed: number; spread: number; mag: number; reload: number; /** Full damage up to `near`, then down to the share `least` at the end of its range. */ fade?: { near: number; least: number }; /** The other way it fires: `use` shots from the magazine at once. `size` widens the shot, or is a beam. */ alt: { name: string; text: string;  dmg: number; n: number; use: number; cd: number; range: number; speed: number; spread: number; size: number; /** It is a beam: it strikes everyone in line at once, right across the map, and heals allies for this much. */ beam?: number } }; kit: Record<Slot, Ability> }
 export const CLASSES: Record<Cls, ClassDef> = {
   orc: { name: 'Arthur', role: 'King who leads the charge and holds the line', hp: 510, speed: 260,
-    gun: { name: 'Rhongomyniad', dmg: 10.6 * HARM, n: 7, cd: 0.85, range: 440, speed: 1150, spread: 0.14, mag: 6, reload: 1.6, fade: { near: 240, least: 0.45 }, alt: { name: 'Spear of light', text: 'The whole light of the lance in one long thrust. It flies far and true, and loses no force on the way.', raid: 'The whole light of the lance in one long thrust. It flies far and true, and loses no force on the way: good against the Chancellor and the Bishop at the back.', dmg: 62 * HARM, n: 1, use: 2, cd: 1.15, range: 900, speed: 1500, spread: 0.008, size: 3 } },
-    kit: { q: { name: 'Hengroen', text: 'Call your horse out of the mist and charge, lance down. Look to steer, jump to leap. Everyone in your way is thrown ahead of you, and knocked down if they hit a stone or the bank, if you catch them in the air, or if they fall off something. A block stops you.', raid: 'Call your horse out of the mist and charge, lance down. Look to steer, jump to leap. Every demon in your way is thrown ahead of you, and knocked down for about 4 seconds if they hit a wall, if you catch them in the air, or if they fall off something. The Headsman gets up sooner. Ozrimar is hurt but cannot be moved: you stop against him.', cd: 13, cast: 0 }, e: { name: 'Lady of the Lake', text: 'A pool wells up where you aim, and a moment later her hand rises from it. It drags every enemy there to the middle and holds them, and pulls anyone above it out of the air. The pool stays for 5 seconds and takes whoever steps in later, once each. A block stops it.', raid: 'A pool wells up where you aim, and a moment later her hand rises from it. It drags every demon there to the middle and holds them for about 3 seconds, or 2 for the Headsman, and pulls down any in the air. The pool stays for 5 seconds and takes any that step in later, once each. Ozrimar is only hurt.', cd: 12, cast: 0.25 }, r: { name: 'Sword in the Stone', text: 'Excalibur rises from the earth in a mossy boulder where you aim. It stops shots, can be stood on, and lasts 12 seconds. It throws up everyone close to it, friends too, and knocks down enemies a little further out. Look down to raise it under yourself. Press again to leap to it and draw the sword: the stone bursts, a great blade of light flies where you look, and for 7 seconds your swings throw light.', raid: 'Excalibur rises from the earth in a mossy boulder where you aim. It stops fire, can be stood on, and lasts 12 seconds. It throws up everyone close to it, friends too, and knocks down demons a little further out. Nothing moves Ozrimar. Press again to leap to it and draw the sword: the stone bursts, a great blade of light flies where you look, and for 7 seconds your swings throw light.', cd: 16, cast: 0.3 }, c: { name: 'Round Table', text: 'Ultimate. For 8 seconds, call your knights to stand in a ring round you: a wide, domed block that holds twice as much. Friends inside take no harm and slowly recover. Your melee hits all around you.', raid: 'Ultimate. For 8 seconds, call your knights to stand in a ring round you: a wide block that rises without end and holds twice as much. It covers the whole party from Ozrimar’s blows and quake, and everyone inside slowly recovers. Your melee hits all around you.', cd: 0, cast: 0.5 } } },
+    gun: { name: 'Rhongomyniad', dmg: 10.6 * HARM, n: 7, cd: 0.85, range: 440, speed: 1150, spread: 0.14, mag: 6, reload: 1.6, fade: { near: 240, least: 0.45 }, alt: { name: 'Spear of light', text: 'The whole light of the lance in one long thrust. It flies far and true, and loses no force on the way.', dmg: 62 * HARM, n: 1, use: 2, cd: 1.15, range: 900, speed: 1500, spread: 0.008, size: 3 } },
+    kit: { q: { name: 'Hengroen', text: 'Call your horse out of the mist and charge, lance down. Look to steer, jump to leap. Everyone in your way is thrown ahead of you, and knocked down if they hit a stone or the bank, if you catch them in the air, or if they fall off something. A block stops you.', cd: 13, cast: 0 }, e: { name: 'Lady of the Lake', text: 'A pool wells up where you aim, and a moment later her hand rises from it. It drags every enemy there to the middle and holds them, and pulls anyone above it out of the air. The pool stays for 5 seconds and takes whoever steps in later, once each. A block stops it.', cd: 12, cast: 0.25 }, r: { name: 'Sword in the Stone', text: 'Excalibur rises from the earth in a mossy boulder where you aim. It stops shots, can be stood on, and lasts 12 seconds. It throws up everyone close to it, friends too, and knocks down enemies a little further out. Look down to raise it under yourself. Press again to leap to it and draw the sword: the stone bursts, a great blade of light flies where you look, and for 7 seconds your swings throw light.', cd: 16, cast: 0.3 }, c: { name: 'Round Table', text: 'Ultimate. For 8 seconds, call your knights to stand in a ring round you: a wide, domed block that holds twice as much. Friends inside take no harm and slowly recover. Your melee hits all around you.', cd: 0, cast: 0.5 } } },
   elf: { name: 'Lilith', role: 'Hunter who picks when to fight', hp: 380, speed: 301,
     gun: { name: 'Moonwood bow', dmg: 70.5 * HARM, n: 1, cd: 0.7, range: 980, speed: 2500, spread: 0.012, mag: 8, reload: 1.7, alt: { name: 'Threefold arrow', text: 'Three arrows side by side. Up close all of them can hit one enemy, and further off they spread out.', dmg: 40.5 * HARM, n: 3, use: 2, cd: 0.95, range: 620, speed: 2200, spread: 0.075, size: 0 } },
-    kit: { q: { name: 'Vanish', text: 'Go unseen for 4 seconds. Melee from hiding hits 60% harder.', raid: 'Go unseen for 4 seconds: every demon loses you and turns on someone else. Melee from hiding hits 60% harder.', cd: 16, cast: 0 }, e: { name: 'Venom shot', text: 'Poisons the target for 8 seconds, steals some of their speed and cuts their healing by a quarter. No block can stop it. It also puts them to sleep, long enough for a fully charged melee, unless they are blocking; any other damage wakes them.', raid: 'Poisons a demon for 8 seconds, steals some of its speed and cuts the Bishop’s mending of it by a quarter. It also puts it to sleep for 10 seconds, or 6 for the Headsman. The poison does not wake it, and other damage only shortens the sleep. Ozrimar is poisoned, but never sleeps.', cd: 9, cast: 0 }, r: { name: 'Moonwheel', text: 'Go up on your hands and spin, kicking and stunning everyone around you. Crouch or block to avoid it. In the air it is a spinning kick: it hurts everyone it touches, and stuns those it catches near the head.', raid: 'Go up on your hands and spin, kicking every demon around you and stunning them for about 5 seconds, or 3 for the Headsman. In the air it is a spinning kick: it hurts all it touches, and stuns those it catches near the head. Ozrimar is hurt, but cannot be stunned.', cd: 14, cast: 0.3 }, c: { name: 'Starfall', text: 'Ultimate. Loose a second of rapid bolts that pierce everyone in line and are easier to land than bullets. A block stops them, at half the usual wear. Nothing else hurts one target so much so fast. Raising your block ends it early.', raid: 'Ultimate. Loose a second of rapid bolts that pierce every demon in line and are easier to land than bullets. Nothing else hurts one target so much so fast. Each member of his court still alive shields Ozrimar from a fifth of it. Raising your block ends it early.', cd: 0, cast: 0.4 } } },
+    kit: { q: { name: 'Vanish', text: 'Go unseen for 4 seconds. Melee from hiding hits 60% harder.', cd: 16, cast: 0 }, e: { name: 'Venom shot', text: 'Poisons the target for 8 seconds, steals some of their speed and cuts their healing by a quarter. No block can stop it. It also puts them to sleep, long enough for a fully charged melee, unless they are blocking; any other damage wakes them.', cd: 9, cast: 0 }, r: { name: 'Moonwheel', text: 'Go up on your hands and spin, kicking and stunning everyone around you. Crouch or block to avoid it. In the air it is a spinning kick: it hurts everyone it touches, and stuns those it catches near the head.', cd: 14, cast: 0.3 }, c: { name: 'Starfall', text: 'Ultimate. Loose a second of rapid bolts that pierce everyone in line and are easier to land than bullets. A block stops them, at half the usual wear. Nothing else hurts one target so much so fast. Raising your block ends it early.', cd: 0, cast: 0.4 } } },
   human: { name: 'Magdalene', role: 'Healer who slows and disables enemies', hp: 380, speed: 282,
     gun: { name: 'Shepherd’s Light', dmg: 12.35 * HARM, n: 1, cd: 0.115, range: 620, speed: 6000, spread: 0.055, mag: 32, reload: 1.8, alt: { name: 'Lance of light', text: 'A perfectly straight beam that crosses the whole map at once, through stones and everyone in its way. It burns every enemy a little and heals every ally a little.', dmg: 26 * HARM, n: 1, use: 8, cd: 0.8, range: 3200, speed: 6000, spread: 0, size: 5, beam: 18 } },
-    kit: { q: { name: 'Double-edged Faith', text: 'Send a blade of light, from the ground to the sky, all the way across the arena. It cuts through stones and everyone in its path, at any height: friends as well as enemies. Enemies are also slowed by half. No block stops it.', raid: 'Send a blade of light, from the ground to the sky, all the way across the pit. It cuts through pillars and everyone in its path, at any height: friends as well as demons. Demons are also slowed by half, all but Ozrimar.', cd: 5, cast: 1.1 }, e: { name: 'Pray', text: 'Heal the ally nearest your cursor, or yourself, and lift everything bad from them: stuns, roots, slows, sleep, Dark Night, bleeding and poison.', raid: 'Heal the ally nearest your cursor, or yourself, and lift everything bad from them, such as the stun of a quake or the root of Ozrimar’s trample.', cd: 5, cast: 1.4 }, r: { name: 'Dark Night', text: 'The hour when faith fails. Show an enemy the dark she carries: a black sun hangs over them and they are helpless for 3 seconds. It goes through blocks and drops them, and no block can be raised for a second. Any damage ends the helplessness.', raid: 'The hour when faith fails. Show a demon the dark she carries: a black sun hangs over it and it is helpless for 12 seconds, or about 7 for the Headsman. Damage shortens this but does not end it, so hold one while your party kills another. Ozrimar cannot be held.', cd: 15, cast: 1.2 }, c: { name: 'Final Dawn', text: 'Ultimate. A ring of light takes shape around you, then slowly widens until it has crossed the whole arena, through every stone. It fully heals each friend it reaches and kills each enemy. They can jump over it, or stop it with a block at a heavy cost. Cast it in the air and it sinks slowly to the ground.', raid: 'Ultimate. A ring of light takes shape around you, then slowly widens until it has crossed the whole pit, through every pillar. It fully heals each friend it reaches and judges each demon: a sword of light hangs over it for 6 seconds, drinks in all the harm it suffers, then falls on it. All but Ozrimar hang helpless until it does. Cast it in the air and it sinks slowly to the ground.', cd: 0, cast: 0.9 } } },
+    kit: { q: { name: 'Double-edged Faith', text: 'Send a blade of light, from the ground to the sky, all the way across the arena. It cuts through stones and everyone in its path, at any height: friends as well as enemies. Enemies are also slowed by half. No block stops it.', cd: 5, cast: 1.1 }, e: { name: 'Pray', text: 'Heal the ally nearest your cursor, or yourself, and lift everything bad from them: stuns, roots, slows, sleep, Dark Night, bleeding and poison.', cd: 5, cast: 1.4 }, r: { name: 'Dark Night', text: 'The hour when faith fails. Show an enemy the dark she carries: a black sun hangs over them and they are helpless for 3 seconds. It goes through blocks and drops them, and no block can be raised for a second. Any damage ends the helplessness.', cd: 15, cast: 1.2 }, c: { name: 'Final Dawn', text: 'Ultimate. A ring of light takes shape around you, then slowly widens until it has crossed the whole arena, through every stone. It fully heals each friend it reaches and kills each enemy. They can jump over it, or stop it with a block at a heavy cost. Cast it in the air and it sinks slowly to the ground.', cd: 0, cast: 0.9 } } },
 };
-// ---- The raid: up to five people against a pit lord and his council.
-export type Foe = 'boss' | 'brute' | 'warlock' | 'priest' | 'imp';
-/** A demon borrows the body, swings and hitbox of a class, `size` times as big, and deals `might` times that class's melee damage. `push` is how far blows move it. `tame` is how many times longer stuns, roots, sleep and hexes last on it, with no wearing off; 0 means they never land. */
-export interface FoeDef extends ClassDef { cls: Cls; size: number; might: number; push: number; tame: number }
-const none: Ability = { name: '', text: '', cd: 999, cast: 0 }, demon = (cls: Cls, name: string, role: string, hp: number, speed: number, size: number, might: number, push: number, tame: number, kit: Partial<Record<Slot, Ability>>, gun: Partial<ClassDef['gun']> = {}): FoeDef => ({ ...CLASSES[cls], cls, name, role, hp: Math.round(hp * HARM), speed, size, might, push, tame, kit: { q: none, e: none, r: none, c: none, ...kit }, gun: { ...CLASSES[cls].gun, ...gun } });
-export const FOES: Record<Foe, FoeDef> = {
-  boss: demon('orc', 'Ozrimar', 'King of devils', 15000, 244, 1.75, 1.05, 0.08, 0, { q: { name: 'Trample', text: 'Charges and roots whoever he hits.', cd: 14, cast: 0.7 }, e: { name: 'Quake', text: 'Knocks down everyone in the ring. Jump, block, or get out.', cd: 13, cast: 1.4 }, r: { name: 'Rain of fire', text: 'Fire falls where people stand.', cd: 16, cast: 1 }, c: { name: 'Rite of three wounds', text: 'Three times he stabs the sky, and blood bursts out further each time. Get away, block, or stand behind a rock.', cd: 0, cast: 3.4 } }),
-  brute: demon('orc', 'Headsman', 'Hits hard up close', 2300, 256, 1.25, 1.3, 0.4, 2.5, { e: { name: 'Stomp', text: 'Knocks down everyone close by.', cd: 12, cast: 0.6 } }),
-  warlock: demon('elf', 'Chancellor', 'Writes in fire from afar', 1500, 265, 1.2, 1, 0.8, 4, { r: { name: 'Hellfire', text: 'Fire falls where someone stands.', cd: 9, cast: 1.6 } }, { name: 'Burning quill', dmg: 48 * HARM, cd: 1.1, range: 1000, speed: 820, spread: 0.02, mag: 40 }),
-  priest: demon('human', 'False Bishop', 'Mends the rest of the court', 1400, 265, 1.2, 1, 0.8, 4, { e: { name: 'Dark mending', text: 'Heals the most hurt demon. Any melee hit interrupts it.', cd: 5, cast: 2.4 } }, { name: 'Shadow spark', dmg: 24 * HARM, cd: 0.9, range: 700, speed: 900, mag: 40 }),
-  imp: demon('human', 'Black Hare', 'Swarms the healers', 480, 312, 0.72, 0.7, 1, 4, {}, { speed: 1350 }),
-};
-/** The whole raid party of demons, in the order they take their seats. The imps wait until the boss is enraged. */
-export const COUNCIL: Foe[] = ['boss', 'brute', 'warlock', 'priest', 'imp', 'imp'];
-/** The fight starts when someone comes within `wake` of a demon or hurts one. Each living member of the council (not the imps) takes `ward` off the damage the boss suffers. At `rage` of his health he calls the imps, and from then on hits `anger` times as hard. The fallen come back after `back` seconds, unless everyone is down at once. Percentage wounds count at most `cap` health. A stray hit does not free a held demon at once: every `wakes` damage takes a second off the hold. */
-export const RAID = { wake: 560, ward: 0.2, rage: 0.5, anger: 1.2, back: 20, cap: 600 * HARM, wakes: 25, quake: { r: 270, dmg: 52 * HARM }, fire: { r: 105, dmg: 17 * HARM, time: 7, arm: 1.3, n: 3 }, mend: 420 * HARM };
-/** The boss's Rite of three wounds, after a ritual the owner loves in another game: at each of `at` seconds he stabs his pitchfork into the sky, and blood bursts from the ground round him as far as `r`, further each time. It hurts, opens a wound that bleeds for `cut` of full health, and gives him back `drink` for everyone it touches. Blocks and rocks stop it. The last leaves `pools` of burning blood of radius `pool` for `burn` seconds, and for `gore` seconds more his own blows make people bleed that much harder. Below this share of his health (`from`) he does it about every `every` seconds. */
-export const RITE = { at: [1.2, 2.1, 3], r: [190, 290, 390], high: 130, dmg: 30 * HARM, cut: 0.05, drink: 90 * HARM, pools: 5, pool: 78, far: 235, burn: 6, gore: 12, edge: 0.04, from: 0.85, every: 27 };
-/** Black sun: the moment he is enraged, and every `every` seconds after he lands, Ozrimar takes to the air over the summoning circle, `high` up. At each of `rain` seconds he throws fire at `n` people, which burns for `burn`. At `mark` a ring shows where someone stands, and at `end` he comes down in it, falling for `dive`: `dmg` and a knockdown for everyone within `r` who has not left, jumped, blocked or put a rock between. Shots can reach him the whole time. */
-export const SOAR = { every: 22, high: 280, rain: [2.1, 2.9, 3.7], n: 2, burn: 4, mark: 4.2, end: 5.9, dive: 0.4, r: 330, dmg: 70 * HARM };
-/** What it takes to bring down a pillar of the pit while someone stands on it: `hp` in blows of an ordinary demon. A heavy blow counts `heavy` times, the boss's `boss` times, the small and the frail ones' `small`, and a bolt `bolt`. */
-export const PILLAR = { hp: 13, heavy: 2, boss: 2, small: 0.4, bolt: 0.14 };
-/** Which pillars of the pit lie in ruins in the match being played, a bit for each. */
-export let ruins = 0;
-/** The stone of the map someone stands on top of, out of reach from below, or -1. */
-export const perched = (o: Unit) => o.air || o.z < 60 ? -1 : STONES.findIndex((s, k) => k < FIXED && !s.lo && Math.abs(o.z - s.top) < 3 && inside(s, o.x, o.y, 10));
+
+
+
+
+
+
+
+
+
+
+
 /** How high a slab stands: it comes up quickly, and sinks the same way at the end. */
 /** It bursts out as fast as it throws people, 600 a second, and slows as it settles, so a knock up looks like the stone's doing. Those on top are let go `let` of the way through, while it still moves fast. */
 export const slabTop = (f: { t: number }) => SLAB.top * Math.max(0, Math.min(1 - (1 - Math.min(1, (SLAB.time - f.t) / SLAB.rise)) ** 2, f.t / SLAB.sink));
-/** What a fighter is: a class, or a kind of demon. */
-export const def = (u: { cls: Cls; foe?: Foe | null }): ClassDef => u.foe ? FOES[u.foe] : CLASSES[u.cls];
-/** Radius of a body on the ground. Only demons differ. */
-export const girth = (u: Unit) => u.foe ? R * FOES[u.foe].size : R;
-const gives = (u: Unit) => u.foe ? FOES[u.foe].push : 1;
-/** Held by crowd control that any damage would break. */
-/** A demon held up for judgment. Ozrimar is judged too, but nothing holds him. */
-export const condemned = (u: Unit) => u.judge > 0 && u.foe !== 'boss';
-export const tamed = (u: Unit) => u.hex > 0 || u.sleep > 0;
+/** What a fighter is. */
+export const def = (u: { cls: Cls }): ClassDef => CLASSES[u.cls];
+
+
 export const MELEE = { light: { wind: 0.17, rec: 0.3, dmg: 42 * HARM, reach: 62, arc: 1.4, lunge: 105, speed: 900 }, heavy: { wind: 0.5, rec: 0.55, dmg: 95 * HARM, reach: 70, arc: 0.8, lunge: 185, speed: 980 }, assist: 0.55, stop: 40, hold: 0.2,
   /** Quick strikes chain: one that lands cuts its recovery to `next`, up to `chain` in a row. A press up to `early` seconds too soon still counts. */ chain: 3, next: 0.09, early: 0.28, keep: 0.8 };
 /** Holding a heavy past its wind-up charges it like a smash attack, for up to `time` seconds more. A full charge adds this much to its lunge, speed, recovery, damage and push. `walk` is the share of their speed people keep while charging, and they can jump. The heavy never aims itself: it goes where its owner looks, all the way, bends by up to `steer` radians a second as they turn, and stops on the first body it hits. In the air it also dives or climbs with the look, climbing at `rise` at most, and `lift` is how much further up or down it hits when they look that way. A full charge also takes this much more (`crush`, as a share of its damage) out of a block's charge, unless the block is perfect, and slams anyone it hits in the air to the ground, down for `down` seconds. */
@@ -127,7 +97,7 @@ export const BOUNCE = 0.5;
  *  Elf: heel first, straight down at `down`, with only a little drift the way the keys point (`drift`). She springs off whoever she lands on, `up` high, ready to drop again.
  *  Human: two wings of light carry her where she looks at `speed`, up to `dive` more on the way down and less on the way up, turning at most `keen` radians a second. She passes straight through people: each enemy within `r` takes `dmg` and each friend is healed by `heal`, again after `again` seconds. A tap glides for `len`; held, she goes on for up to `time`. With her second jump still in hand she spends it on a first beat (`up`) and can climb at `climb` a second at most (`power` 1). Without it (`power` 0) she only glides, sinking at `sink` or faster, so she cannot stay up for ever. */
 export const AERIAL = {
-  orc: { name: 'Pendragon', text: 'Hurl yourself where you look with a golden dragon about you, straight through your enemies, and cut everyone in reach. Hold to hang in the air and charge it: you fly further and hit harder. It leaves a deep wound that bleeds and halves their healing.', raid: 'Hurl yourself where you look with a golden dragon about you, straight through the demons, and cut every one in reach. Hold to hang in the air and charge it: you fly further and hit harder. It leaves a deep wound that bleeds and halves the Bishop’s mending.', wind: 0.16, len: 0.26, more: 0.2, rec: 0.32, slow: 0.27, dmg: 56 * HARM, r: 72, below: 80, speed: 760, rush: 1200, lift: 260, push: 210 },
+  orc: { name: 'Pendragon', text: 'Hurl yourself where you look with a golden dragon about you, straight through your enemies, and cut everyone in reach. Hold to hang in the air and charge it: you fly further and hit harder. It leaves a deep wound that bleeds and halves their healing.', wind: 0.16, len: 0.26, more: 0.2, rec: 0.32, slow: 0.27, dmg: 56 * HARM, r: 72, below: 80, speed: 760, rush: 1200, lift: 260, push: 210 },
   elf: { name: 'Heel drop', text: 'Drop heel first, straight down, and spring off whoever you land on, ready to drop again.', wind: 0.09, len: 1.4, rec: 0.2, dmg: 44 * HARM, r: 46, below: 62, down: 900, drift: 110, up: 500, push: 60 },
   human: { name: 'Seraph', text: 'Open two wings of light and glide where you look, straight through everyone in your way: enemies are hurt and friends are healed. Hold to fly on. Flying up takes your second jump; without it you can only glide down.', wind: 0.1, len: 0.5, rec: 0.2, dmg: 34 * HARM, r: 58, below: 95, push: 60, heal: 22, again: 0.9, up: 200, climb: 215, speed: 430, dive: 330, sink: 60, keen: 3.4, time: 1.8 },
 } as const;
@@ -135,12 +105,11 @@ export const AERIAL = {
 export const WHIRL = { name: 'Healing whirl', text: 'Spin, hitting everyone around you and healing the friends you touch. Each hit also heals you and everyone near you a little. Hold to wind up, then let go like a spinning top: the longer you hold, the faster and further you go.', wind: 0.09, len: 0.6, rec: 0.24, dmg: 18 * HARM, r: 74, tick: 0.26, float: 70, heal: 6, mend: 220, push: 40, rush: 900, keen: 3.2, more: 0.5, quick: 1.3, hard: 4 * HARM };
 /** The Orc's axe leaves a bleeding wound: over `time` seconds it costs this share of the victim's full health, more the longer a heavy was charged (`heavy`, plus up to `full`). Wounds stack: a new one adds its share to what the old ones have left to bleed, and the whole takes `time` from then. No block helps once it is open, but a blocked swing opens none. */
 export const BLEED = { time: 4, light: 0.015 * HARM, heavy: 0.03 * HARM, full: 0.06 * HARM, /** The air attack's wound is the worst of all, and healing is worth only `heal` of itself while it bleeds. */ sky: 0.1 * HARM, heal: 0.5 };
-/** The Orc's Charge: he runs through everyone in his way, each once, and flings them ahead of him at `push` for `time` seconds, or until they land if they are off the ground. Hitting a wall faster than `hard`, or landing, knocks them down for `down` seconds. Otherwise they only lose their footing. Ozrimar's Trample still roots the first person it hits. */
+/** The Orc's Charge: he runs through everyone in his way, each once, and flings them ahead of him at `push` for `time` seconds, or until they land if they are off the ground. Hitting a wall faster than `hard`, or landing, knocks them down for `down` seconds. Otherwise they only lose their footing.  */
 export const RAM = { speed: 860, dmg: 28 * HARM, push: 900, drag: 1000, time: 0.5, hard: 240, down: 1 };
 /** Final Dawn, the Human's ultimate. `high` is where the ring settles above the ground, `thick` how far above and below itself it touches enemies (friends within `reach`), `fall` the most it sinks a second and `ease` how long it takes to get there. `toll` is what it costs a block. For `form` seconds it only takes shape round her, at `from`, and touches nobody. */
 export const DAWN = { form: 0.6, from: 45, speed: 240, high: 32, thick: 4, reach: 120, fall: 55, ease: 1.6, wide: 0, toll: 200, /** Those near it are drawn toward it: how near, and how fast on the ground and in the air, where it also adds to their fall. */ pull: { near: 280, ground: 38, air: 120, down: 120 } };
-/** What Final Dawn does to demons in place of killing them: for `time` seconds a sword of light hangs over each one and drinks in what they suffer. All but Ozrimar are held helpless in the air. Then it falls, for `base` and this `share` of what it drank, at most `cap`. */
-export const JUDGE = { time: 6, base: 150 * HARM, share: 0.5, cap: 900 * HARM, lift: 34 };
+
 /** Double-edged Faith: a standing blade that goes straight across the map and cuts friends as well as enemies (only enemies are slowed). No block stops it. `thin` to either side and as high as anyone can be. */
 export const FAITH = { speed: 900, range: 2600, dmg: 72 * HARM, thin: 7, slow: 2.5 };
 /** Arthur's horse, for the time of a charge. He turns at most `keen` radians a second towards where he looks, and can leap once on the way. */
@@ -155,11 +124,10 @@ export const TABLE = { mend: 13, block: 0.12 };
 export const SLAB = { range: 320, w: 132, d: 116, top: 104, rise: 0.42, let: 0.4, sink: 0.25, close: 34, near: 76, down: 0.9, bump: 430, shove: 110, time: 12, dmg: 24 * HARM, toss: 700 };
 /** The Elf's Moonwheel. It spins for `time` seconds and meets everyone within `r` once. On the ground she stands on her hands, and her legs pass from `low` to `high` above it: over anyone crouched or sliding. In the air, where it starts after `quick` and lifts her a little, they pass `leg` above her feet, give or take `thick`; it only stuns someone whose head is within `head` of them. */
 export const WHEEL = { time: 0.48, r: 112, dmg: 34 * HARM, stun: 1.2, low: 50, high: 86, leg: 32, thick: 26, head: 30, quick: 0.1, lift: 190, push: 130, walk: 0.5 };
-/** The Headsman's stomp: it knocks down everyone within `r` whose feet are lower than `over`, so a jump clears it. */
-export const SWEEP = { r: 135, dmg: 24 * HARM, stun: 1.3, over: 16, push: 170 };
+
 /** How far a melee swing lands right now, with every bonus counted. */
 export const meleeLunge = (u: Unit, kind: 'light' | 'heavy') => MELEE[kind].lunge + (kind === 'heavy' ? SMASH.lunge * (u.melee?.power ?? 0) : 0);
-export const meleeReach = (u: Unit, kind: 'light' | 'heavy') => Math.max(MELEE[kind].reach, WEAPON[u.cls].long) * bulk(u) + (u.ultT > 0 ? 55 : 0);
+export const meleeReach = (u: Unit, kind: 'light' | 'heavy') => Math.max(MELEE[kind].reach, WEAPON[u.cls].long) + (u.ultT > 0 ? 55 : 0);
 /** What each class swings, measured from the drawn animation: how far the tip gets from the body's middle, and how high it hits. If the art or the swings change, measure again. */
 export const WEAPON = { orc: { long: 85, high: 90 }, elf: { long: 82, high: 78 }, human: { long: 56, high: 62 } };
 /** How far to each side a swing hits. The third quick strike comes straight down, so it is narrow like a heavy. */
@@ -169,11 +137,11 @@ export const meleeArc = (u: Unit, kind: 'light' | 'heavy') => u.ultT > 0 ? Math.
 /** Whose air attack can be held to charge it. */
 export const winds = (u: Unit) => u.cls !== 'elf';
 /** Whose melee on the ground is the healing whirl. The Bishop and the hares borrow the Human's body, but not this. */
-export const spins = (u: Unit) => u.cls === 'human' && !u.foe;
+export const spins = (u: Unit) => u.cls === 'human';
 /** The Human on her wings. */
 export const soars = (u: Unit) => u.cls === 'human' && !!u.melee?.sky && !u.melee.top;
 export const hangs = (u: Unit) => winds(u) && !!u.melee?.sky && !u.melee.top && u.melee.phase === 'wind' && u.air;
-const inSwing = (u: Unit, o: Unit) => { const lift = u.melee?.kind === 'heavy' ? Math.max(-1, Math.min(1, u.tilt)) * SMASH.lift : 0; return o.z - u.z < WEAPON[u.cls].high * bulk(u) + Math.max(0, lift) && u.z - o.z < (u.melee?.sky ? AERIAL[u.cls].below : 62) + Math.max(0, -lift); };
+const inSwing = (u: Unit, o: Unit) => { const lift = u.melee?.kind === 'heavy' ? Math.max(-1, Math.min(1, u.tilt)) * SMASH.lift : 0; return o.z - u.z < WEAPON[u.cls].high + Math.max(0, lift) && u.z - o.z < (u.melee?.sky ? AERIAL[u.cls].below : 62) + Math.max(0, -lift); };
 /** Crouch halves speed and steadies aim. Crouching out of a dash above `from` slides: it keeps the speed, sheds `drag` a second, steers a little, and ends below `to`. */
 export const SLIDE = { from: 365, to: 214, drag: 850, steer: 1.7, walk: 0.5, late: 0.7 };
 /** How wide shots spread right now: worse on the move, tighter when low. */
@@ -193,7 +161,7 @@ const EDGE = 120;
 /** Mantle: jump at a wall whose top is within `reach` of the feet, about head height, and you climb onto it instead of kicking off. The climb takes `time` seconds behind a small shield that soaks `ward` damage and costs nothing if it breaks. */
 /** The Orc is too heavy for that: he hauls himself up in `slow` seconds, with no shield. */
 export const MANTLE = { reach: 50, time: 0.3, slow: 0.6, ward: 80, in: 23 };
-/** Melee during a climb: a blow that clears the top of the stone as you come over the edge, at the share `at` of the climb. It meets every enemy standing up there within `r` and throws them away from you at `push`, and up at `lift`; if they come down off the stone, they land hard. Each class has its own. The Orc's axe also cuts, the Elf's gives back her dash, and the Human's heals friends up there for `heal`. */
+/** Melee during a climb: a blow that clears the top of the stone as you come over the edge, at the share `at` of the climb. It meets every enemy standing up there within `r` and throws them away from you at `push`, and up at `lift`; if they come down off the stone, they land hard. Each class has its own. Arthur's sword also cuts, the Elf's gives back her dash, and the Human's heals friends up there for `heal`. */
 export const VAULT = { at: 0.5, level: 46, time: 0.42 }, VAULTS: Record<Cls, { name: string; text: string; dmg: number; r: number; push: number; lift: number; heal: number }> = {
   orc: { name: 'Storm the wall', text: 'Come over the edge with your sword swung low across the stone. It throws everyone standing there clean off, and leaves them bleeding.', dmg: 34 * HARM, r: 150, push: 760, lift: 190, heal: 0 },
   elf: { name: 'Crescent sweep', text: 'Come over the edge in a low spin and take their legs from under them. It tosses everyone standing there high into the air, and gives back your dash.', dmg: 26 * HARM, r: 125, push: 430, lift: 400, heal: 0 },
@@ -202,19 +170,17 @@ export const VAULT = { at: 0.5, level: 46, time: 0.42 }, VAULTS: Record<Cls, { n
 export const climbTime = (u: Unit) => u.cls === 'orc' ? MANTLE.slow : MANTLE.time;
 /** Tops of the ruins can be stood on. The outer wall cannot be crossed. */
 export const LEDGE = 26;
-/** Demons whose melee you block keep after you, up to `max` of them, for `time` seconds. It gives nothing else: the owner had the power-up that came with a block removed. */
-export const DARE = { time: 8, max: 3 };
-export const bulk = (u: Unit) => u.foe ? FOES[u.foe].size : 1;
+
 /** How tall a fighter stands right now, which is what bullets have to meet. */
 /** Seconds for which nothing can harm someone who has just come back. Shooting, swinging or casting ends it at once. */
 export const SAFE = 3;
 /** How big everyone is next to the stones: people of about 1.75 meters by uprights of 4, as at the real Stonehenge. A full jump and a grab does not reach the big stones; a second jump or a wall jump does. */
 export const BODY = 0.7;
 export const SIZE: Record<Cls, number> = { orc: BODY, elf: 0.935 * BODY, human: 0.87 * BODY };
-export const tall = (u: Unit) => SIZE[u.cls] * (u.slide > 0 ? 50 : u.low ? 68 : 100) * bulk(u);
+export const tall = (u: Unit) => SIZE[u.cls] * (u.slide > 0 ? 50 : u.low ? 68 : 100);
 /** The shield shrinks as its charge runs down, and covers less for teammates. */
 export const guard = (u: Unit) => u.ward > 0 ? 0.8 : 0.6 + 0.4 * u.stam;
-export const muzzle = (u: Unit) => u.z + SIZE[u.cls] * (u.slide > 0 ? 32 : u.low ? 42 : 57) * bulk(u);
+export const muzzle = (u: Unit) => u.z + SIZE[u.cls] * (u.slide > 0 ? 32 : u.low ? 42 : 57);
 /** Held block, run like a Melee shield: it soaks up `hp` points of damage, one for one, and then breaks. Holding it also leaks slowly (`leak` seconds from full to empty). It recharges only while lowered (`refill` seconds from empty).
  *  Breaking means `stun` seconds helpless, taking `hurt` times the damage, and starting again from the `back` share of the charge. `stam` on a unit is the share left, 0 to 1.
  *  It is a full circle that turns bullets and covers teammates within `cover` of a swing's path. `weak` is the half-angle of the weak spot in the back, which only counts for melee aimed at the blocker. */
@@ -246,24 +212,23 @@ const GCD = 0.7;
 export const ASSIST = 8;
 
 export interface Unit {
-  id: number; team: 0 | 1; cls: Cls; /** Which demon of the raid this is, if any. */ foe: Foe | null; bot: boolean; /** An empty slot: nobody plays it, and it never spawns. */ out: boolean; name: string; x: number; y: number; vx: number; vy: number; aim: number;
-  z: number; vz: number; air: boolean; jumps: number; squat: number; land: number; fast: boolean; climb: { z1: number; t: number; x0: number; y0: number; z0: number; x1: number; y1: number; /** The blow over the edge: 1 when it is on its way, 2 when it has landed. */ cut: number } | null; ward: number; wardHp: number; /** Seconds left of a perfect block. */ perf: number; /** Seconds until a perfect block is possible again. */ rest: number; skim: number; wave: number; /** Skidding along a wall. */ ride: number; /** Seconds left to wavedash after a wall jump. */ off: number; /** Has used up the wall's wavedash. */ rode: boolean; after: number; dashNext: boolean; kicked: number; tilt: number; broken: number; dare: number; dared: number[];
+  id: number; team: 0 | 1; cls: Cls;  bot: boolean; /** An empty slot: nobody plays it, and it never spawns. */ out: boolean; name: string; x: number; y: number; vx: number; vy: number; aim: number;
+  z: number; vz: number; air: boolean; jumps: number; squat: number; land: number; fast: boolean; climb: { z1: number; t: number; x0: number; y0: number; z0: number; x1: number; y1: number; /** The blow over the edge: 1 when it is on its way, 2 when it has landed. */ cut: number } | null; ward: number; wardHp: number; /** Seconds left of a perfect block. */ perf: number; /** Seconds until a perfect block is possible again. */ rest: number; skim: number; wave: number; /** Skidding along a wall. */ ride: number; /** Seconds left to wavedash after a wall jump. */ off: number; /** Has used up the wall's wavedash. */ rode: boolean; after: number; dashNext: boolean; kicked: number; tilt: number; broken: number;  
   hp: number; ult: number; calm: number; alive: boolean; respawn: number; safe: number;
   cd: Record<'q' | 'e' | 'r' | 'dash' | 'air' | 'block', number>; gcd: number; lock: number;
   cast: { slot: Slot; t: number; dur: number; tx: number; ty: number } | null;
   melee: { kind: 'light' | 'heavy'; phase: 'wind' | 'strike' | 'rec'; t: number; hit: number[]; tgt?: number; dir?: number; v?: number; len?: number; /** How far a heavy is charged, 0 to 1. */ power?: number; /** An air attack (`AERIAL`). */ sky?: boolean; /** The Human's whirl, which starts on the ground. It is stepped like an air attack, so `sky` is set too. */ top?: boolean } | null; hold: number; /** Which quick strike of a chain this is (0 to 2), how long the chain stays open, and a press waiting its turn. */ jab: number; jabT: number; want: number; /** Melee was pressed during a swing and is still held. */ pend: boolean;
   /** Arthur is on his way to Excalibur, or pulling it out: how long is left. */ claim: number; /** How long Excalibur's light stays on his sword. */ blade: number;
   block: number; pOn: boolean; pT: number; stam: number; flow: number; low: boolean; slide: number; stun: number; root: number; slow: number; hex: number; /** Seconds left of the Elf's ultimate. */ volley: number; /** Asleep, until hurt by anything but poison. */ sleep: number; stealth: number; trip: number; ultT: number; /** Seconds left of the Moonwheel, and a bit for everyone it has met. */ spin: number; spun: number; rush: number; rushDir: number; dashT: number; airT: number;
-  /** Seconds into the boss's flight, 0 on the ground, and seconds until the next one. */ soar: number; /** Seconds the boss's weapon goes on dripping after his rite. */ gore: number; wings: number;
   /** Thrown by a Charge: seconds left of flying out of control. */ flung: number;
-  /** Seconds of Final Dawn's judgment left, what its sword has drunk in, and whose it is. */ judge: number; verdict: number; judgeBy: number;
+    
   venom: number; venomBy: number; /** Seconds of bleeding left, the share of full health the whole wound costs, and whose it is. */ bleed: number; bleedN: number; bleedBy: number; /** Bleeding from Arthur's air attack, which cuts healing. */ deep: boolean; drN: number; drT: number; ammo: number; reload: number; fireCd: number; /** For the scores: health given back to friends and to oneself by abilities, and damage the raised block took. */ healed: number; barred: number; k: number; d: number; prev: Input;
 }
 export interface Shot { x: number; y: number; z: number; sl: number; vx: number; vy: number; left: number; dmg: number; team: 0 | 1; by: number; kind: 'gun' | 'rime' | 'venom' | 'star' | /** A blade of light off Excalibur; `alt` marks the great one. */ 'wave'; hit: number[]; /** From the gun's other way of firing. */ alt?: boolean }
-export interface Field { kind: 'fire' | /** The ring of Final Dawn: `r` is how far it has come, `a` how fast it sinks (0 to 1), `hit` a bit for everyone it has already met. */ 'dawn' | /** A pool of burning blood, left by the boss's rite. */ 'blood' | /** Where the boss is coming down. */ 'doom' | /** The stone Excalibur stands in. */ 'slab' | /** The Lady's pool. `hit` has a bit for everyone she has already taken, and `CLOSED` once her hand has closed the first time. */ 'lake'; /** Which way a slab is turned. */ a?: number; x: number; y: number; z: number; r: number; t: number; team: 0 | 1; by: number; arm: number; hit?: number }
+export interface Field { kind: /** The ring of Final Dawn: `r` is how far it has come, `a` how fast it sinks (0 to 1), `hit` a bit for everyone it has already met. */ 'dawn' | /** The stone Excalibur stands in. */ 'slab' | /** The Lady's pool. `hit` has a bit for everyone she has already taken, and `CLOSED` once her hand has closed the first time. */ 'lake'; /** Which way a slab is turned. */ a?: number; x: number; y: number; z: number; r: number; t: number; team: 0 | 1; by: number; arm: number; hit?: number }
 /** Where the wisp is and is heading; the place it means to visit, for `t` more seconds; and the side gaining more from it, which cannot change again for `calm` seconds. */
 export interface Wisp { x: number; y: number; vx: number; vy: number; gx: number; gy: number; t: number; think: number; dir: number; owner: -1 | 0 | 1; calm: number }
-export type Ev = { /** Excalibur is drawn. */ type: 'excalibur'; id: number; x: number; y: number } | { type: 'claim'; id: number } | { /** Her hand closes. */ type: 'lake'; id: number; x: number; y: number; z: number; n: number } | { /** The Human's wings open. */ type: 'seraph'; id: number; x: number; y: number; z: number } | { /** The boss tears a wound in the sky, the `n`th of three. */ type: 'rite'; id: number; n: number; r: number } | { /** A demon's blow on a pillar of the pit, and what is left of it. At 0 it falls. */ type: 'chip'; id: number; k: number; x: number; y: number; z: number; left: number } | { /** Final Dawn has reached a demon. */ type: 'judged'; id: number } | { /** The sword of judgment falls. */ type: 'smite'; id: number; n: number } | { /** Thrown into a wall, or to the ground, by a Charge. `nx` and `ny` point away from the wall, both 0 for the ground. */ type: 'crash'; id: number; nx: number; ny: number } | { /** A slab comes up, or has been knocked down. */ type: 'slab'; id: number; x: number; y: number; up: boolean } | { /** The boss takes to the air. */ type: 'soar'; id: number } | { /** He has picked where to come down. */ type: 'doom'; id: number } | { type: 'shot'; id: number; x: number; y: number; aim: number; alt?: boolean } | { type: 'dmg'; id: number; by: number; n: number; x: number; y: number; melee: boolean; gun: boolean; head: boolean } | { type: 'heal'; id: number; n: number; /** From the Human's Pray or Final Dawn. */ holy?: boolean; /** It lifted something bad as well. */ clean?: boolean; /** From her Lance of light. */ beam?: boolean } | { /** The Lance of light: where it starts, which way it goes and how far along the ground. */ type: 'beam'; id: number; x: number; y: number; z: number; dx: number; dy: number; sl: number; len: number } | { type: 'absorb'; id: number; n: number } | { type: 'kill'; id: number; by: number; head: boolean; /** Teammates who helped. */ with: number[] } | { type: 'swing'; id: number; heavy: boolean; sky: boolean } | { type: 'smash'; id: number; power: number } | { type: 'blocked'; id: number; by: number; /** A full charge that wore the shield down. */ crush: boolean; saved: number; x: number; y: number } | { type: 'deflect'; id: number; x: number; y: number } | { type: 'broken'; id: number } | { type: 'perfect'; id: number } | { type: 'jump'; id: number; again: boolean } | { type: 'airdash'; id: number } | { type: 'star'; id: number; /** Which bolt of the volley, from 0. */ n: number } | { type: 'land'; id: number; v: number } | { type: 'wave'; id: number } | { type: 'mantle'; id: number } | { /** Melee over the edge of a stone. */ type: 'vault'; id: number; x: number; y: number; z: number } | { type: 'wardbroke'; id: number } | { type: 'kick'; id: number; nx: number; ny: number } | { type: 'ride'; id: number; nx: number; ny: number } | { type: 'slide'; id: number } | { type: 'cc'; id: number; kind: string } | { type: 'interrupt'; id: number } | { type: 'cast'; id: number; slot: Slot } | { type: 'sweep'; id: number } | { type: 'slam'; x: number; y: number; z: number; r: number } | { type: 'wisp'; team: 0 | 1 } | { type: 'deny'; id: number; why: string } | { type: 'spawn'; id: number } | { type: 'pull' } | { type: 'rage'; id: number } | { type: 'over' };
+export type Ev = { type: 'sweep'; id: number } | { /** Excalibur is drawn. */ type: 'excalibur'; id: number; x: number; y: number } | { type: 'claim'; id: number } | { /** Her hand closes. */ type: 'lake'; id: number; x: number; y: number; z: number; n: number } | { /** The Human's wings open. */ type: 'seraph'; id: number; x: number; y: number; z: number } | { /** Thrown into a wall, or to the ground, by a Charge. `nx` and `ny` point away from the wall, both 0 for the ground. */ type: 'crash'; id: number; nx: number; ny: number } | { /** A slab comes up, or has been knocked down. */ type: 'slab'; id: number; x: number; y: number; up: boolean } | { type: 'shot'; id: number; x: number; y: number; aim: number; alt?: boolean } | { type: 'dmg'; id: number; by: number; n: number; x: number; y: number; melee: boolean; gun: boolean; head: boolean } | { type: 'heal'; id: number; n: number; /** From the Human's Pray or Final Dawn. */ holy?: boolean; /** It lifted something bad as well. */ clean?: boolean; /** From her Lance of light. */ beam?: boolean } | { /** The Lance of light: where it starts, which way it goes and how far along the ground. */ type: 'beam'; id: number; x: number; y: number; z: number; dx: number; dy: number; sl: number; len: number } | { type: 'absorb'; id: number; n: number } | { type: 'kill'; id: number; by: number; head: boolean; /** Teammates who helped. */ with: number[] } | { type: 'swing'; id: number; heavy: boolean; sky: boolean } | { type: 'smash'; id: number; power: number } | { type: 'blocked'; id: number; by: number; /** A full charge that wore the shield down. */ crush: boolean; saved: number; x: number; y: number } | { type: 'deflect'; id: number; x: number; y: number } | { type: 'broken'; id: number } | { type: 'perfect'; id: number } | { type: 'jump'; id: number; again: boolean } | { type: 'airdash'; id: number } | { type: 'star'; id: number; /** Which bolt of the volley, from 0. */ n: number } | { type: 'land'; id: number; v: number } | { type: 'wave'; id: number } | { type: 'mantle'; id: number } | { /** Melee over the edge of a stone. */ type: 'vault'; id: number; x: number; y: number; z: number } | { type: 'wardbroke'; id: number } | { type: 'kick'; id: number; nx: number; ny: number } | { type: 'ride'; id: number; nx: number; ny: number } | { type: 'slide'; id: number } | { type: 'cc'; id: number; kind: string } | { type: 'interrupt'; id: number } | { type: 'cast'; id: number; slot: Slot } | { type: 'wisp'; team: 0 | 1 } | { type: 'deny'; id: number; why: string } | { type: 'spawn'; id: number } | { type: 'over' };
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 export const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -282,12 +247,12 @@ export function ray(x: number, y: number, dx: number, dy: number, max: number, p
 export const STEEP = 50;
 /** Where along a ray (as `ray` takes it) it first touches a fighter, or -1. Works at any angle, straight down included. */
 export function strikes(x: number, y: number, z: number, dx: number, dy: number, sl: number, max: number, o: Unit, size = 0): number {
-  return through(x, y, z, dx, dy, sl, max, o, R * bulk(o) + size, o.z - 6 - size, o.z + tall(o) + 6 + size);
+  return through(x, y, z, dx, dy, sl, max, o, R + size, o.z - 6 - size, o.z + tall(o) + 6 + size);
 }
 /** Gun hits to the head do `times` the damage. The head is an upright drum `r` wide from this share of a class's height up, which matches how they are drawn. */
 export const HEAD = { times: 1.5, r: 15, from: { orc: 0.86, elf: 0.81, human: 0.77 } };
 /** Whether that same ray goes through a fighter's head. */
-export const heads = (x: number, y: number, z: number, dx: number, dy: number, sl: number, max: number, o: Unit) => through(x, y, z, dx, dy, sl, max, o, HEAD.r * SIZE[o.cls] * bulk(o), o.z + tall(o) * HEAD.from[o.cls], o.z + tall(o) + 6) >= 0;
+export const heads = (x: number, y: number, z: number, dx: number, dy: number, sl: number, max: number, o: Unit) => through(x, y, z, dx, dy, sl, max, o, HEAD.r * SIZE[o.cls], o.z + tall(o) * HEAD.from[o.cls], o.z + tall(o) + 6) >= 0;
 function through(x: number, y: number, z: number, dx: number, dy: number, sl: number, max: number, o: Unit, r: number, lo: number, hi: number): number {
   const along = (o.x - x) * dx + (o.y - y) * dy, off = (o.x - x) * dy - (o.y - y) * dx, half = r * r - off * off; if (half <= 0) return -1;
   let a = Math.max(0, along - Math.sqrt(half)), b = Math.min(max, along + Math.sqrt(half));
@@ -299,7 +264,6 @@ export const weakSide = (o: Unit, from: { x: number; y: number }) => o.ward <= 0
 export function sees(a: { x: number; y: number; z?: number }, b: { x: number; y: number; z?: number }) { const d = dist(a, b), z = (a.z ?? 0) + 52; return d < 1 || ray(a.x, a.y, (b.x - a.x) / d, (b.y - a.y) / d, d, 0, z, ((b.z ?? 0) + 44 - z) / d) >= d - 0.01; }
 /** Close enough in height for a swing or a charge to connect. */
 /** How near a lunge brings two bodies. */
-const close = (a: Unit, b: Unit) => MELEE.stop + girth(a) + girth(b) - R * 2;
 const level2 = (a: Unit, b: Unit) => Math.abs(a.z - b.z) < 62;
 const inside = (s: Stone, x: number, y: number, m = 0) => { const c = Math.cos(s.a), n = Math.sin(s.a), ox = x - s.x, oy = y - s.y; return Math.abs(ox) < 200 && Math.abs(oy) < 200 && Math.abs(ox * c + oy * n) < s.w / 2 + m && Math.abs(oy * c - ox * n) < s.d / 2 + m; };
 /** Height of what is underfoot, given how high you are now. Reaching the lip of a ledge is enough to step onto it. */
@@ -311,12 +275,11 @@ export function roofAt(x: number, y: number, z: number) { let r = Infinity; for 
 
 export class Match {
   units: Unit[] = []; shots: Shot[] = []; fields: Field[] = []; wisp: Wisp = { x: W / 2, y: H / 2, vx: 0, vy: 0, gx: W / 2, gy: H / 2, t: 0, think: 0, dir: 0, owner: -1, calm: 0 }; score: [number, number] = [0, 0]; time = 0; over = false; events: Ev[] = []; seed: number; /** When each fighter was last hurt (or mended) by each other one, for assists. Only the host's copy matters, so it is not sent to guests. */ private harm: number[][] = []; private aid: number[][] = [];
-  /** A raid: team 0 are people, team 1 are demons, and there is no wisp or score. */ raid: boolean; /** The fight has begun. */ pulled = false; /** The boss is past half and furious. */ rage = false; /** How much is left of each pillar of the pit, 0 to 1. */ piers: number[] = []; /** How hard the demons hit, from the chosen difficulty. Only the host's copy matters. */ fierce = 1;
-  constructor(seed = 1, raid = false) { this.seed = seed; this.raid = raid; setMap(raid ? 'pit' : 'henge'); if (raid) this.piers = PIT.map(() => 1); }
+  constructor(seed = 1) { this.seed = seed; }
   rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
 
-  add(team: 0 | 1, cls: Cls, name: string, bot: boolean, foe: Foe | null = null): Unit {
-    const u = { id: this.units.length, team, cls, foe, bot, out: false, name, k: 0, d: 0, healed: 0, barred: 0, ult: 0 } as Unit; this.units.push(u); this.spawn(u); return u;
+  add(team: 0 | 1, cls: Cls, name: string, bot: boolean): Unit {
+    const u = { id: this.units.length, team, cls, bot, out: false, name, k: 0, d: 0, healed: 0, barred: 0, ult: 0 } as Unit; this.units.push(u); this.spawn(u); return u;
   }
   /** Hand a fighter to someone else, starting fresh from their own side. */
   seat(u: Unit, cls: Cls, name: string, bot: boolean) { Object.assign(u, { cls, name, bot, out: false, ult: 0 }); this.next[u.id] = undefined; this.spawn(u); }
@@ -328,50 +291,30 @@ export class Match {
   spawn(u: Unit) {
     const want = this.next[u.id]; if (want && want !== u.cls) { u.cls = want; u.ult = 0; }
     const c = def(u), i = this.units.filter(o => o.team === u.team).indexOf(u), x0 = 300 + i % 3 * 80; let x = u.team ? W - x0 : x0, y = 780 + (i / 3 | 0) * 95 - i % 3 * 40; // team 1 lines up as the reflection of team 0
-    // The party comes in at the bottom of the pit. The council stands at the far side of the summoning circle, the boss in the middle.
-    if (this.raid) [x, y] = u.team ? [[W / 2, 900], [W / 2 - 170, 1010], [W / 2 + 190, 980], [W / 2 + 20, 730], [W / 2 - 130, 760], [W / 2 + 150, 760]][i]! as [number, number] : [W / 2 + (i - 2) * 80, 2290 - Math.abs(i - 2) * 26];
-    Object.assign(u, { judge: 0, verdict: 0, judgeBy: 0 }); Object.assign(u, { x, y, vx: 0, vy: 0, aim: this.raid ? u.team ? Math.PI / 2 : -Math.PI / 2 : Math.atan2(H / 2 - y, W / 2 - x), hp: c.hp, calm: 9, alive: true, respawn: 0, safe: SAFE, flung: 0, spin: 0, spun: 0, claim: 0, blade: 0, soar: 0, wings: 0, cd: { q: 0, e: 0, r: 0, dash: 0, air: 0, block: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, jab: 0, jabT: 0, want: 0, pend: false, block: 0, pOn: false, pT: 9, stam: 1, z: 0, vz: 0, air: false, jumps: 1, squat: 0, land: 0, fast: false, climb: null, ward: 0, wardHp: 0, perf: 0, rest: 0, skim: 0, wave: 0, ride: 0, off: 0, rode: false, after: 0, dashNext: false, kicked: -1, tilt: 0, broken: 0, dare: 0, dared: [], gore: 0, flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, volley: 0, sleep: 0, stealth: 0, trip: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, airT: 0, venom: 0, venomBy: -1, bleed: 0, bleedN: 0, bleedBy: -1, deep: false, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
+    Object.assign(u, { x, y, vx: 0, vy: 0, aim: Math.atan2(H / 2 - y, W / 2 - x), hp: c.hp, calm: 9, alive: true, respawn: 0, safe: SAFE, flung: 0, spin: 0, spun: 0, claim: 0, blade: 0, cd: { q: 0, e: 0, r: 0, dash: 0, air: 0, block: 0 }, gcd: 0, lock: 0, cast: null, melee: null, hold: 0, jab: 0, jabT: 0, want: 0, pend: false, block: 0, pOn: false, pT: 9, stam: 1, z: 0, vz: 0, air: false, jumps: 1, squat: 0, land: 0, fast: false, climb: null, ward: 0, wardHp: 0, perf: 0, rest: 0, skim: 0, wave: 0, ride: 0, off: 0, rode: false, after: 0, dashNext: false, kicked: -1, tilt: 0, broken: 0, flow: 0, low: false, slide: 0, stun: 0, root: 0, slow: 0, hex: 0, volley: 0, sleep: 0, stealth: 0, trip: 0, ultT: 0, rush: 0, rushDir: 0, dashT: 0, airT: 0, venom: 0, venomBy: -1, bleed: 0, bleedN: 0, bleedBy: -1, deep: false, drN: 0, drT: 0, ammo: c.gun.mag, reload: 0, fireCd: 0, prev: idle() } satisfies Partial<Unit>);
     // Somebody may have raised a standing stone on the spot: then they come back on top of it.
     for (const f of this.fields) if (f.kind === 'slab' && inside({ kind: 'sarsen', lo: 0, top: SLAB.top, capped: false, x: f.x, y: f.y, w: SLAB.w, d: SLAB.d, a: f.a ?? 0 }, x, y, 10)) u.z = Math.max(u.z, slabTop(f));
     this.events.push({ type: 'spawn', id: u.id });
   }
 
   step(inputs: Input[]) {
-    if (this.over) return; setMap(this.raid ? 'pit' : 'henge'); this.stand(); this.time += DT;
+    if (this.over) return; this.stand(); this.time += DT;
     const order = Math.round(this.time / DT) % 2 ? this.units : [...this.units].reverse(); // take turns going first, so neither team gets an edge
-    for (const u of order) { const i = inputs[u.id] ?? u.prev; if (u.out) continue; if (!u.alive) { if (!u.foe && (u.respawn -= DT) <= 0) this.spawn(u); u.prev = { ...i }; continue; } this.tick(u, i); u.prev = { ...i }; }
-    this.stepShots(); this.stepFields(); if (this.raid) { this.stepRaid(); return; } this.stepWisp();
+    for (const u of order) { const i = inputs[u.id] ?? u.prev; if (u.out) continue; if (!u.alive) { if ((u.respawn -= DT) <= 0) this.spawn(u); u.prev = { ...i }; continue; } this.tick(u, i); u.prev = { ...i }; }
+    this.stepShots(); this.stepFields();  this.stepWisp();
     if (this.score[0] >= LIMIT || this.score[1] >= LIMIT || this.time >= MATCH) { this.over = true; this.events.push({ type: 'over' }); }
   }
-  /** Somewhere to land near `o`: where they stand, or as near to it as a big body fits, on the way to the middle. */
-  private landing(o: { x: number; y: number }) {
-    for (let k = 0; k < 1; k += 0.1) { const x = o.x + (W / 2 - o.x) * k, y = o.y + (H / 2 - o.y) * k; if (Math.hypot(x - W / 2, y - H / 2) < RIM - 90 && STONES.every(s => { const e = edgeOf(s, x, y); return Math.hypot(e.x - x, e.y - y) > 62; })) return { x, y }; } return { x: W / 2, y: H / 2 };
-  }
-  private takeOff(u: Unit) { Object.assign(u, { soar: DT, wings: SOAR.every, cast: null, melee: null, volley: 0, hold: 0, rush: 0, lock: 0, climb: null, block: 0, pOn: false, root: 0, slow: 0, air: true, fast: false }); this.events.push({ type: 'soar', id: u.id }); }
-  /** The boss in flight: up over the circle, fire on the people below, and down on top of one of them. */
-  private fly(u: Unit) {
-    const was = u.soar, now = u.soar += DT, at = (t: number) => was < t && now >= t, party = () => this.units.filter(o => o.team !== u.team && o.alive), x = u.x, y = u.y, z = u.z, doom = this.fields.find(f => f.kind === 'doom' && f.by === u.id);
-    if (SOAR.rain.some(at)) { const who = party(); for (let n = 0; n < SOAR.n && who.length; n++) { const o = who.splice(Math.floor(this.rnd() * who.length), 1)[0]!; this.burn(u, o.x + (this.rnd() - 0.5) * 60, o.y + (this.rnd() - 0.5) * 60, SOAR.burn); } }
-    if (at(SOAR.mark)) { const who = party().filter(o => o.stealth <= 0), o = who[Math.floor(this.rnd() * who.length)] ?? { x: W / 2, y: H / 2 }; this.fields.push({ kind: 'doom', ...this.landing(o), z: 0, r: SOAR.r, t: SOAR.end - SOAR.mark, team: u.team, by: u.id, arm: SOAR.end - SOAR.mark }); this.events.push({ type: 'doom', id: u.id }); }
-    const left = SOAR.end - now, to = doom ?? { x: W / 2, y: H / 2 };
-    if (left <= DT / 2) { u.x = to.x; u.y = to.y; u.z = floorAt(u.x, u.y, 0); u.vx = u.vy = u.vz = u.soar = 0; u.air = false; u.land = 0.12; this.fields = this.fields.filter(f => f !== doom); this.events.push({ type: 'slam', x: u.x, y: u.y, z: u.z, r: SOAR.r }); this.sweep(u, SOAR.r, SOAR.dmg); return; }
-    if (left < SOAR.dive) { const k = Math.min(1, DT / (left + DT)); u.x += (to.x - u.x) * k; u.y += (to.y - u.y) * k; u.z -= u.z * k; }
-    else { const k = 1 - Math.exp(-2.4 * DT * Math.min(1, now)); u.x += (W / 2 - u.x) * k; u.y += (H / 2 - u.y) * k; u.z += (SOAR.high + 10 * Math.sin(now * 3) - u.z) * k; }
-    u.vx = (u.x - x) / DT; u.vy = (u.y - y) / DT; u.vz = (u.z - z) / DT; u.air = true; const see = doom ?? party().sort((a, b) => dist(a, u) - dist(b, u))[0]; if (see && dist(see, u) > 5) u.aim += turn(u.aim, Math.atan2(see.y - u.y, see.x - u.x)) * 0.05;
-  }
-  private burn(u: Unit, x: number, y: number, time = RAID.fire.time) { this.fields.push({ kind: 'fire', x, y, z: floorAt(x, y, 0), r: RAID.fire.r, t: time + RAID.fire.arm, team: u.team, by: u.id, arm: RAID.fire.arm }); }
+  
+  
+  
+  
   /** Put the raised slabs among the map's stones, at the height they have reached, so everything that knows about stones knows about them. */
   private stand() {
-    ruins = 0; this.piers.forEach((left, k) => { const down = left <= 0; if (down) ruins |= 1 << k; if ((STONES[k]!.top === 0) !== down) STONES[k] = down ? { ...PIT[k]!, top: 0 } : PIT[k]!; });
     const up = this.fields.filter(f => f.kind === 'slab'); if (!up.length && STONES.length === FIXED) return;
     STONES.splice(FIXED, STONES.length, ...up.map(f => ({ kind: 'sarsen' as const, x: f.x, y: f.y, w: SLAB.w, d: SLAB.d, a: f.a ?? 0, lo: 0, top: slabTop(f), capped: false }))); HALF = halves();
   }
-  /** A demon's blow lands on a pillar. When nothing is left of it, it comes down, and so does whoever is on it. */
-  private chip(u: Unit, k: number, n: number) {
-    const s = STONES[k]!, left = this.piers[k]!; if (left <= 0) return; const e = edgeOf(s, u.x, u.y), now = this.piers[k] = Math.max(0, left - n / PILLAR.hp); this.events.push({ type: 'chip', id: u.id, k, x: e.x, y: e.y, z: u.z + 40, left: now }); if (now <= 0) this.stand();
-  }
-  /** Is a living enemy of the demons on top of this pillar? */
-  private haven(k: number) { return this.units.some(o => !o.team && o.alive && perched(o) === k); }
+  
+  
   /** Where a slab aimed at (tx, ty) would stand: there, or as near as there is room on the way back to Arthur. */
   private plot(u: Unit, tx: number, ty: number) {
     const far = Math.min(SLAB.range, Math.hypot(tx - u.x, ty - u.y)), b = far > 1 ? Math.atan2(ty - u.y, tx - u.x) : u.aim, a = b + Math.PI / 2, c = Math.cos(a), n = Math.sin(a);
@@ -379,44 +322,36 @@ export class Match {
   }
   private raise(u: Unit, at: { x: number; y: number; a: number }) {
     this.fields = this.fields.filter(f => f.kind !== 'slab' || f.by !== u.id); this.fields.push({ kind: 'slab', ...at, z: 0, r: SLAB.w / 2, t: SLAB.time, team: u.team, by: u.id, arm: 0 }); this.stand(); this.events.push({ type: 'slab', id: u.id, x: at.x, y: at.y, up: true });
-    const s = STONES[STONES.length - 1]!; for (const o of this.units) { if (o === u || !o.alive || o.out || o.z >= 60 || o.climb) continue; const e = edgeOf(s, o.x, o.y), d = Math.hypot(o.x - e.x, o.y - e.y), over = inside(s, o.x, o.y, 10), foe = o.team !== u.team; if (!over && d > SLAB.near + girth(o) - R) continue;
-      if (foe) { if (o.safe > 0 || this.stops(o, u, SLAB.dmg)) continue; this.hurt(o, u.id, SLAB.dmg, false); if (!o.alive) continue; } if (over || o.block > 0 || (o.foe && !FOES[o.foe].tame)) continue; // the stone carries those on top of it, and throws them once it is up
-      const l = d || 1; if (foe && d > SLAB.close + girth(o) - R) { const was = o.stun; this.cc(o, 'stun', SLAB.down, 'Knocked down'); if (o.stun > was) o.trip = o.stun; continue; } o.vx += (o.x - e.x) / l * SLAB.shove; o.vy += (o.y - e.y) / l * SLAB.shove; this.toss(o, SLAB.bump, foe); }
+    const s = STONES[STONES.length - 1]!; for (const o of this.units) { if (o === u || !o.alive || o.out || o.z >= 60 || o.climb) continue; const e = edgeOf(s, o.x, o.y), d = Math.hypot(o.x - e.x, o.y - e.y), over = inside(s, o.x, o.y, 10), foe = o.team !== u.team; if (!over && d > SLAB.near) continue;
+      if (foe) { if (o.safe > 0 || this.stops(o, u, SLAB.dmg)) continue; this.hurt(o, u.id, SLAB.dmg, false); if (!o.alive) continue; } if (over || o.block > 0) continue; // the stone carries those on top of it, and throws them once it is up
+      const l = d || 1; if (foe && d > SLAB.close) { const was = o.stun; this.cc(o, 'stun', SLAB.down, 'Knocked down'); if (o.stun > was) o.trip = o.stun; continue; } o.vx += (o.x - e.x) / l * SLAB.shove; o.vy += (o.y - e.y) / l * SLAB.shove; this.toss(o, SLAB.bump, foe); }
   }
   /** Off the ground, straight up. An enemy's cast is lost with it. */
-  private toss(o: Unit, v: number, foe: boolean) { o.vz = v * gives(o); o.air = true; o.fast = false; if (foe) { o.cast = null; o.hold = 0; } o.squat = o.slide = o.wave = 0; o.airT = o.ride = o.skim = 0; }
-  private stepRaid() {
-    const party = this.units.filter(u => !u.team && !u.out), foes = this.units.filter(u => u.team && !u.out), boss = foes.find(u => u.foe === 'boss');
-    if (!this.pulled && foes.some(f => f.hp < def(f).hp || party.some(p => p.alive && p.stealth <= 0 && dist(p, f) < RAID.wake && sees(p, f)))) { this.pulled = true; this.events.push({ type: 'pull' }); }
-    if (boss?.alive && !this.rage && boss.hp < def(boss).hp * RAID.rage) { this.rage = true; this.events.push({ type: 'rage', id: boss.id }); for (const u of this.units) if (u.foe === 'imp') { u.out = false; this.spawn(u); } }
-    if (boss?.alive && this.rage && !boss.soar) { boss.wings = Math.max(0, boss.wings - DT); if (!boss.wings && this.free(boss) && !boss.rush) this.takeOff(boss); }
-    const won = !boss?.alive; if (won || party.every(u => !u.alive)) { this.score = won ? [1, 0] : [0, 1]; this.over = true; this.events.push({ type: 'over' }); }
-  }
-  /** The demons who still shield the boss. */
-  council() { return this.units.filter(u => u.foe && u.foe !== 'boss' && u.foe !== 'imp' && u.alive).length; }
-  /** How many times its usual damage a fighter deals. */
-  might(u: Unit) { return u.foe ? FOES[u.foe].might / HARM * this.fierce * (this.rage && u.foe === 'boss' ? RAID.anger : 1) : 1; }
+  private toss(o: Unit, v: number, foe: boolean) { o.vz = v; o.air = true; o.fast = false; if (foe) { o.cast = null; o.hold = 0; } o.squat = o.slide = o.wave = 0; o.airT = o.ride = o.skim = 0; }
+  
+  
+  
   /** Can this unit act at all right now? */
-  free(u: Unit) { return u.flung <= 0 && u.stun <= 0 && u.hex <= 0 && u.sleep <= 0 && !condemned(u); }
+  free(u: Unit) { return u.flung <= 0 && u.stun <= 0 && u.hex <= 0 && u.sleep <= 0; }
 
   private tick(u: Unit, i: Input) {
     const c = def(u), down = (v: number) => Math.max(0, v - DT);
     for (const k of ['q', 'e', 'r', 'dash', 'air', 'block'] as const) u.cd[k] = down(u.cd[k]);
-    const was = u.ultT; for (const k of ['gcd', 'lock', 'stun', 'root', 'slow', 'hex', 'sleep', 'stealth', 'trip', 'ultT', 'fireCd', 'dashT', 'airT', 'block', 'safe', 'broken', 'dare', 'land', 'skim', 'after', 'ward', 'off', 'perf', 'rest', 'gore', 'blade'] as const) u[k] = down(u[k]);
+    const was = u.ultT; for (const k of ['gcd', 'lock', 'stun', 'root', 'slow', 'hex', 'sleep', 'stealth', 'trip', 'ultT', 'fireCd', 'dashT', 'airT', 'block', 'safe', 'broken', 'land', 'skim', 'after', 'ward', 'off', 'perf', 'rest', 'blade'] as const) u[k] = down(u[k]);
     if (was > 0 && !u.ultT) u.stam = Math.min(1, u.stam * GREAT.hp / BLOCK.hp); // what is left carries over
-    if ((u.drT = down(u.drT)) === 0) u.drN = 0; if (u.dare <= 0 && u.dared.length) u.dared = [];
-    u.calm += DT; if (u.calm > 8 && !u.foe) u.hp = Math.min(c.hp, u.hp + this.cure(u, 12) * DT);
+    if ((u.drT = down(u.drT)) === 0) u.drN = 0;
+    u.calm += DT; if (u.calm > 8) u.hp = Math.min(c.hp, u.hp + this.cure(u, 12) * DT);
     u.ult = Math.min(100, u.ult + 0.85 * DT);
-    if (u.judge > 0) { u.judge = down(u.judge); if (!u.judge) { const n = Math.min(JUDGE.cap, JUDGE.base + JUDGE.share * u.verdict), s = this.units[u.judgeBy]!, ult = s.ult; u.verdict = 0; this.events.push({ type: 'smite', id: u.id, n: Math.round(n) }); this.hurt(u, u.judgeBy, n, false, false, false, false, false, true); s.ult = Math.min(100, ult); if (!u.alive) return; } }
-    if (u.bleed > 0) { const was = Math.ceil(u.bleed); u.bleed = down(u.bleed); if (Math.ceil(u.bleed) < was) { this.hurt(u, u.bleedBy, Math.min(u.foe ? RAID.cap : Infinity, def(u).hp) * u.bleedN / BLEED.time, false, true, false, false, false, true); if (!u.alive) return; } }
+    
+    if (u.bleed > 0) { const was = Math.ceil(u.bleed); u.bleed = down(u.bleed); if (Math.ceil(u.bleed) < was) { this.hurt(u, u.bleedBy, Math.min(Infinity, def(u).hp) * u.bleedN / BLEED.time, false, true, false, false, false, true); if (!u.alive) return; } }
     if (u.venom > 0) { const was = Math.floor(u.venom); u.venom = down(u.venom); if (Math.floor(u.venom) < was) { this.hurt(u, u.venomBy, VENOM.bite, false, true); if (!u.alive) return; } }
     const free = this.free(u), edge = (k: keyof Input) => !!i[k] && !u.prev[k];
     if (free) u.tilt = Math.max(-STEEP, Math.min(STEEP, i.slope || 0)); if (free) u.aim += turn(u.aim, i.aim) * (u.melee && u.melee.phase !== 'wind' ? 0.04 : u.cast ? 0.3 : 0.55);
     if (!free) { u.pOn = false; u.block = u.airT = u.perf = 0; u.flow = 0; u.cast = null; u.hold = 0; if (u.melee) u.melee = null; }
     if (u.climb) { if (free) { this.climb(u, i.melee); return; } u.climb = null; u.ward = 0; }
     if (u.claim > 0) { if (free) { this.claim(u); return; } u.claim = 0; u.air = true; }
-    if (u.soar > 0) { this.fly(u); return; }
-    if (great(u) && !u.foe) for (const o of this.units) if (o.team === u.team && o.alive && dist(o, u) < GREAT.r && o.z - u.z > -GREAT.down && o.z - u.z < GREAT.up - 20) { const n = Math.min(this.cure(o, TABLE.mend) * DT, def(o).hp - o.hp); o.hp += n; if (o !== u) { u.healed += n; o.stam = Math.min(1, o.stam + TABLE.block * DT); } }
+    
+    if (great(u)) for (const o of this.units) if (o.team === u.team && o.alive && dist(o, u) < GREAT.r && o.z - u.z > -GREAT.down && o.z - u.z < GREAT.up - 20) { const n = Math.min(this.cure(o, TABLE.mend) * DT, def(o).hp - o.hp); o.hp += n; if (o !== u) { u.healed += n; o.stam = Math.min(1, o.stam + TABLE.block * DT); } }
     if (free) this.act(u, i, edge);
     this.leap(u, i, free, edge); this.move(u, i, free); this.fall(u);
     if (u.melee) this.stepMelee(u, i);
@@ -424,9 +359,9 @@ export class Match {
 
   /** Everyone the charging Orc runs into is thrown ahead of him, a little to whichever side of him they were on. */
   private ram(u: Unit) {
-    for (const o of this.units) { if (u.rush <= 0) return; if (o.team === u.team || !o.alive || o.safe > 0 || o.flung > 0 || o.trip > 0 || u.spun & 1 << o.id || dist(o, u) >= girth(o) + girth(u) + 14 || !level2(o, u)) continue; u.spun |= 1 << o.id;
-      if (this.stops(o, u, RAM.dmg)) { u.rush = 0; u.vx *= 0.1; u.vy *= 0.1; return; } this.hurt(o, u.id, RAM.dmg, false); if (!o.alive) continue; if (o.foe && !FOES[o.foe].tame) { u.rush = 0; u.vx *= 0.1; u.vy *= 0.1; return; }
-      const a = u.rushDir + Math.max(-0.35, Math.min(0.35, turn(u.rushDir, Math.atan2(o.y - u.y, o.x - u.x)) * 0.35)), v = RAM.push * Math.min(1, 0.4 + gives(o)); if (o.climb) { o.climb = null; o.ward = 0; o.air = true; } o.flung = RAM.time; o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v; if (o.air) o.vz = Math.min(o.vz, 60); o.squat = o.slide = o.wave = o.ride = o.airT = o.dashT = o.skim = o.rush = 0; o.fast = false; }
+    for (const o of this.units) { if (u.rush <= 0) return; if (o.team === u.team || !o.alive || o.safe > 0 || o.flung > 0 || o.trip > 0 || u.spun & 1 << o.id || dist(o, u) >= R + R + 14 || !level2(o, u)) continue; u.spun |= 1 << o.id;
+      if (this.stops(o, u, RAM.dmg)) { u.rush = 0; u.vx *= 0.1; u.vy *= 0.1; return; } this.hurt(o, u.id, RAM.dmg, false); if (!o.alive) continue; 
+      const a = u.rushDir + Math.max(-0.35, Math.min(0.35, turn(u.rushDir, Math.atan2(o.y - u.y, o.x - u.x)) * 0.35)), v = RAM.push; if (o.climb) { o.climb = null; o.ward = 0; o.air = true; } o.flung = RAM.time; o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v; if (o.air) o.vz = Math.min(o.vz, 60); o.squat = o.slide = o.wave = o.ride = o.airT = o.dashT = o.skim = o.rush = 0; o.fast = false; }
   }
   /** Thrown into something hard: down they go. */
   private crash(u: Unit, nx: number, ny: number) { const was = u.stun; u.flung = 0; u.vx = nx * 90; u.vy = ny * 90; this.events.push({ type: 'crash', id: u.id, nx, ny }); this.cc(u, 'stun', RAM.down, 'Knocked down'); if (u.stun > was) u.trip = u.stun; }
@@ -454,7 +389,7 @@ export class Match {
     // Melee: tap for light, hold for heavy. The light key strikes at once, and again for as long as it is held.
     u.jabT = Math.max(0, u.jabT - DT); u.want = Math.max(0, u.want - DT); if (edge('light') || (u.melee?.kind === 'light' && !(u.melee.sky && winds(u)) && !i.melee && u.prev.melee)) u.want = MELEE.early; u.pend = i.melee && (u.pend || (!!u.melee && edge('melee')));
     // The Human's whirl is there the moment her feet leave the ground: a press during the squat of a jump waits for it, and one held through it turns into it.
-    const off = u.cls === 'human' && !u.foe && u.squat > 0; if (off && edge('melee')) u.want = MELEE.early;
+    const off = u.cls === 'human' && u.squat > 0; if (off && edge('melee')) u.want = MELEE.early;
     if (u.spin > 0) this.wheel(u);
     if (!off && !u.melee && !u.spin && !u.pOn && !u.rush && u.volley <= 0) {
       if (((u.want > 0 || i.light) && !u.hold) || (winds(u) && (u.air || spins(u)) && i.melee && (u.hold ? u.cls === 'human' : u.pend || edge('melee')))) { u.cast = null; u.pend = false; this.swing(u, 'light'); }
@@ -464,11 +399,11 @@ export class Match {
     if (u.volley > 0) { const left = (v: number) => Math.ceil(v / STAR.gap - 0.01), was = left(u.volley); if (u.pOn) u.volley = 0; else { u.volley = Math.max(0, u.volley - DT); if (left(u.volley) < was) { this.shoot(u, 'star', 0, STAR.speed, STAR.range, STAR.dmg); this.events.push({ type: 'star', id: u.id, n: STAR.n - was }); } } }
     const busy = !!u.melee || u.pOn || u.rush > 0 || u.hold > 0 || u.volley > 0 || u.spin > 0;
     if (!busy) for (const s of ['q', 'e', 'r', 'c'] as const) if (edge(s)) { this.begin(u, s, i); break; }
-    if (u.cast) { u.cast.t += DT; if (u.foe === 'boss' && u.cast.slot === 'c') { const now = u.cast.t; RITE.at.forEach((t, n) => { if (now >= t && now - DT < t) this.rite(u, n); }); } u.cast.tx = i.tx; u.cast.ty = i.ty; if (u.cast.t >= u.cast.dur) { const k = u.cast; u.cast = null; this.resolve(u, k.slot, k.tx, k.ty); } }
+    if (u.cast) { u.cast.t += DT;  u.cast.tx = i.tx; u.cast.ty = i.ty; if (u.cast.t >= u.cast.dur) { const k = u.cast; u.cast = null; this.resolve(u, k.slot, k.tx, k.ty); } }
     // Gun
     if (u.reload > 0) { u.reload -= DT; if (u.reload <= 0) { u.reload = 0; u.ammo = c.gun.mag; } }
-    else if ((edge('reload') && u.ammo < c.gun.mag) || u.ammo <= 0 || (edge('alt') && !u.foe && u.ammo < c.gun.alt.use)) u.reload = c.gun.reload;
-    if (i.alt && !i.fire && !u.foe && !busy && !u.cast && !u.melee && u.reload <= 0 && u.fireCd <= 0 && u.ammo >= c.gun.alt.use) {
+    else if ((edge('reload') && u.ammo < c.gun.mag) || u.ammo <= 0 || (edge('alt') && u.ammo < c.gun.alt.use)) u.reload = c.gun.reload;
+    if (i.alt && !i.fire && !busy && !u.cast && !u.melee && u.reload <= 0 && u.fireCd <= 0 && u.ammo >= c.gun.alt.use) {
       const g = c.gun.alt; u.ammo -= g.use; u.fireCd = g.cd; u.stealth = 0; u.safe = 0;
       if (g.beam) this.lance(u, g.dmg, g.beam, g.range, g.size); else for (let n = 0; n < g.n; n++) this.shoot(u, 'gun', (n - (g.n - 1) / 2) * g.spread + (this.rnd() + this.rnd() - 1) * (g.n > 1 ? 0.01 : g.spread * bloom(u)), g.speed, g.range, g.dmg, (this.rnd() - 0.5) * 0.008, true);
       const back = u.cls === 'orc' ? 150 : u.cls === 'elf' ? 80 : 40; u.vx -= Math.cos(u.aim) * back; u.vy -= Math.sin(u.aim) * back;
@@ -496,7 +431,7 @@ export class Match {
 
   private leap(u: Unit, i: Input, free: boolean, edge: (k: keyof Input) => boolean) {
     const can = free && u.root <= 0 && u.rush <= 0 && (!u.melee || (u.melee.kind === 'heavy' && u.melee.phase === 'wind')), up = (v: number, again: boolean) => { u.vz = v; u.air = true; u.fast = false; u.slide = u.airT = u.ride = 0; this.events.push({ type: 'jump', id: u.id, again }); };
-    if (u.rush > 0 && !u.foe && !u.air && free && edge('jump')) { up(RIDE.jump, false); return; }
+    if (u.rush > 0 && !u.air && free && edge('jump')) { up(RIDE.jump, false); return; }
     if (u.squat > 0) { u.squat = Math.max(0, u.squat - DT); if (!can) u.squat = 0; else if (!u.squat) up(i.jump ? JUMP.full : JUMP.short, false); return; }
     if (edge('jump') && can) { if (!u.air) u.squat = JUMP.squat;
       else if (!u.melee && (this.mantle(u, i) || this.kick(u, i))) u.slide = 0;
@@ -508,14 +443,14 @@ export class Match {
   /** Start climbing if a wall top is near enough to grab. Holding away from the wall means a kick is wanted. */
   private mantle(u: Unit, i: Input, most = 0.3) {
     const l = Math.hypot(i.mx, i.my) || 1;
-    for (const w of STONES) { if (w.capped || u.z >= w.top || w.top - u.z > MANTLE.reach * bulk(u)) continue; const e = edgeOf(w, u.x, u.y), ox = u.x - e.x, oy = u.y - e.y, d = Math.hypot(ox, oy); if (d < 0.001 || d > R + KICK.near || (i.mx * ox + i.my * oy) / l / d > most) continue;
+    for (const w of STONES) { if (w.capped || u.z >= w.top || w.top - u.z > MANTLE.reach) continue; const e = edgeOf(w, u.x, u.y), ox = u.x - e.x, oy = u.y - e.y, d = Math.hypot(ox, oy); if (d < 0.001 || d > R + KICK.near || (i.mx * ox + i.my * oy) / l / d > most) continue;
       const { x: x1, y: y1 } = edgeOf(w, u.x, u.y, MANTLE.in); u.climb = { t: 0, x0: u.x, y0: u.y, z0: u.z, z1: w.top, x1, y1, cut: 0 }; if (u.cls !== 'orc') { u.ward = MANTLE.time; u.wardHp = MANTLE.ward; u.block = 0.05; } u.cast = null; u.hold = 0; u.vx = u.vy = u.vz = 0; u.fast = false; u.skim = u.airT = u.ride = 0; this.events.push({ type: 'mantle', id: u.id }); return true; }
     return false;
   }
   /** Up first, then over the edge. */
   private climb(u: Unit, strike: boolean) {
     const c = u.climb!, ease = (v: number) => { const q = Math.max(0, Math.min(1, v)); return q * q * (3 - 2 * q); }; c.t += DT; for (const w of STONES.slice(FIXED)) if (inside(w, c.x1, c.y1, 5)) c.z1 = Math.max(c.z1, w.top); /* a stone still rising takes its climber along */ const q = c.t / climbTime(u), a = ease(q / 0.75), b = ease((q - 0.45) / 0.55); u.x = c.x0 + (c.x1 - c.x0) * b; u.y = c.y0 + (c.y1 - c.y0) * b; u.z = c.z0 + (c.z1 - c.z0) * a; u.vx = u.vy = u.vz = 0; u.block = u.ward > 0 || u.perf > 0 ? 0.05 : 0;
-    if (strike && !c.cut && !u.foe) c.cut = 1; if (c.cut === 1 && q >= VAULT.at) { c.cut = 2; this.vault(u, c); }
+    if (strike && !c.cut) c.cut = 1; if (c.cut === 1 && q >= VAULT.at) { c.cut = 2; this.vault(u, c); }
     if (q >= 0.999) { if (c.cut) { u.melee = { kind: 'light', phase: 'rec', t: 0, hit: [] }; u.jab = 0; } u.climb = null; u.z = c.z1; u.air = false; u.jumps = 1; u.kicked = -1; u.rode = false; u.land = 0.12; u.ward = 0; u.block = u.perf > 0 ? 0.05 : 0; this.events.push({ type: 'land', id: u.id, v: 200 }); }
   }
   /** The nearest stone face within `reach` that is level with the body, and which way it faces. */
@@ -560,22 +495,22 @@ export class Match {
   private lance(u: Unit, dmg: number, heal: number, range: number, size: number) {
     this.shoot(u, 'gun', 0, 1000, range, dmg); const s = this.shots.pop()!, v = Math.hypot(s.vx, s.vy), dx = s.vx / v, dy = s.vy / v, ex = s.x - W / 2, ey = s.y - H / 2, b = ex * dx + ey * dy, rim = RIM + 60, end = Math.min(s.left, -b + Math.sqrt(Math.max(0, b * b - ex * ex - ey * ey + rim * rim)), s.sl < 0 ? -s.z / s.sl : Infinity);
     this.events.push({ type: 'beam', id: u.id, x: s.x, y: s.y, z: s.z, dx, dy, sl: s.sl, len: end });
-    for (const o of this.units) { if (o === u || !o.alive || o.out || o.soar > 0) continue; const t = strikes(s.x, s.y, s.z, dx, dy, s.sl, end, o, size); if (t < 0) continue;
+    for (const o of this.units) { if (o === u || !o.alive || o.out) continue; const t = strikes(s.x, s.y, s.z, dx, dy, s.sl, end, o, size); if (t < 0) continue;
       if (o.team === u.team) { const n = Math.min(this.cure(o, heal), def(o).hp - o.hp); if (n < 0.5) continue; o.hp += n; u.healed += n; (this.aid[o.id] ??= [])[u.id] = this.time; this.events.push({ type: 'heal', id: o.id, n: Math.round(n), beam: true }); }
-      else if (o.safe <= 0 && !this.stops(o, u, dmg, true)) { const head = heads(s.x, s.y, s.z, dx, dy, s.sl, t + R * 2 * bulk(o), o); this.hurt(o, u.id, dmg * (head ? HEAD.times : 1), false, false, true, head); } }
+      else if (o.safe <= 0 && !this.stops(o, u, dmg, true)) { const head = heads(s.x, s.y, s.z, dx, dy, s.sl, t + R * 2, o); this.hurt(o, u.id, dmg * (head ? HEAD.times : 1), false, false, true, head); } }
   }
 
   private begin(u: Unit, s: Slot, i: Input) {
     const a = def(u).kit[s]; const stone = s === 'r' ? this.waiting(u) : null; if (stone) { this.reach(u); return; }
     if (u.lock > 0) return this.deny(u, 'Interrupted'); if (u.cast || u.gcd > 0) return;
-    if (s === 'c') { if (u.ult < 100 && !u.foe) return this.deny(u, 'Ultimate not ready'); } else if (u.cd[s] > 0) return this.deny(u, `${a.name} not ready`);
+    if (s === 'c') { if (u.ult < 100) return this.deny(u, 'Ultimate not ready'); } else if (u.cd[s] > 0) return this.deny(u, `${a.name} not ready`);
     if (s === 'q' && u.cls === 'orc' && u.root > 0) return this.deny(u, 'Rooted');
     if (s === 'r' && u.cls === 'human' && !this.pick(u, i.tx, i.ty)) return this.deny(u, 'Aim at an enemy');
-    if (s === 'r' && u.cls === 'orc' && !u.foe && !this.plot(u, i.tx, i.ty)) return this.deny(u, 'No room here');
-    u.gcd = GCD; if (a.cast) { u.cast = { slot: s, t: 0, dur: s === 'r' && u.cls === 'elf' && !u.foe && u.air ? WHEEL.quick : a.cast, tx: i.tx, ty: i.ty }; u.stealth = 0; } else this.resolve(u, s, i.tx, i.ty);
+    if (s === 'r' && u.cls === 'orc' && !this.plot(u, i.tx, i.ty)) return this.deny(u, 'No room here');
+    u.gcd = GCD; if (a.cast) { u.cast = { slot: s, t: 0, dur: s === 'r' && u.cls === 'elf' && u.air ? WHEEL.quick : a.cast, tx: i.tx, ty: i.ty }; u.stealth = 0; } else this.resolve(u, s, i.tx, i.ty);
   }
   /** The stone Arthur has raised, once it is up and while he can still get to the sword. */
-  waiting(u: Unit): Field | null { return u.cls !== 'orc' || u.foe ? null : this.fields.find(f => f.kind === 'slab' && f.by === u.id && SLAB.time - f.t >= SLAB.rise && f.t > SLAB.sink + 0.1 && dist(f, u) <= CLAIM.range) ?? null; }
+  waiting(u: Unit): Field | null { return u.cls !== 'orc' ? null : this.fields.find(f => f.kind === 'slab' && f.by === u.id && SLAB.time - f.t >= SLAB.rise && f.t > SLAB.sink + 0.1 && dist(f, u) <= CLAIM.range) ?? null; }
   private reach(u: Unit) { if (u.root > 0) return this.deny(u, 'Rooted'); if (roofAt(u.x, u.y, u.z) < 900) return this.deny(u, 'No room above you'); if (u.pOn) this.lower(u); Object.assign(u, { claim: CLAIM.fly + CLAIM.draw, cast: null, melee: null, hold: 0, rush: 0, squat: 0, slide: 0, wave: 0, ride: 0, airT: 0, dashT: 0, safe: 0, stealth: 0, reload: 0, air: true, fast: false }); this.events.push({ type: 'claim', id: u.id }); }
   /** On his way to the sword, over whatever stands between, and pulling it out. */
   private crest(u: Unit, f: Field) { let high = SLAB.top + 30; const n = Math.ceil(dist(u, f) / 14) || 1; for (const w of STONES) for (let i = 0; i <= n; i++) { const x = u.x + (f.x - u.x) * i / n, y = u.y + (f.y - u.y) * i / n, e = edgeOf(w, x, y, -R); if (e.x === x && e.y === y) { high = Math.max(high, w.top + 6); break; } } return high; }
@@ -583,19 +518,19 @@ export class Match {
     const f = this.fields.find(q => q.kind === 'slab' && q.by === u.id && q.t > DT); u.vx = u.vy = u.vz = 0; u.air = true; if (!f) { u.claim = 0; return; } f.t = Math.max(f.t, SLAB.sink + 0.1); u.claim = Math.max(0, u.claim - DT); const left = u.claim - CLAIM.draw;
     if (left > 0) { /* Up first, clear of every stone on the way, and only then across. */ const k = Math.min(1, DT / left), high = this.crest(u, f); if (u.z < high - 1) u.z = Math.min(high, u.z + Math.max(1400 * DT, (high - u.z) * 0.22)); if (u.z > high - 24) { u.x += (f.x - u.x) * k; u.y += (f.y - u.y) * k; } } else { u.x = f.x; u.y = f.y; u.z += (SLAB.top - u.z) * 0.35; }
     if (u.claim > 0) return; f.t = 0; this.fields = this.fields.filter(q => q !== f); this.stand(); Object.assign(u, { blade: CLAIM.time, vz: 240, jumps: 1, kicked: -1 }); this.events.push({ type: 'excalibur', id: u.id, x: f.x, y: f.y });
-    for (const o of this.units) { if (o.team === u.team || !o.alive || o.out || o.safe > 0 || o.soar > 0 || dist(o, f) > CLAIM.r + girth(o) || o.z > SLAB.top + 110 || this.stops(o, u, CLAIM.dmg, false, f)) continue; this.hurt(o, u.id, CLAIM.dmg, false); if (!o.alive || !gives(o)) continue; const a = Math.atan2(o.y - f.y, o.x - f.x); o.climb = null; o.ward = 0; o.vx += Math.cos(a) * CLAIM.push * gives(o); o.vy += Math.sin(a) * CLAIM.push * gives(o); this.toss(o, CLAIM.lift, true); }
+    for (const o of this.units) { if (o.team === u.team || !o.alive || o.out || o.safe > 0 || dist(o, f) > CLAIM.r + R || o.z > SLAB.top + 110 || this.stops(o, u, CLAIM.dmg, false, f)) continue; this.hurt(o, u.id, CLAIM.dmg, false); if (!o.alive) continue; const a = Math.atan2(o.y - f.y, o.x - f.x); o.climb = null; o.ward = 0; o.vx += Math.cos(a) * CLAIM.push; o.vy += Math.sin(a) * CLAIM.push; this.toss(o, CLAIM.lift, true); }
     this.shoot(u, 'wave', 0, CLAIM.great.speed, CLAIM.great.range, CLAIM.great.dmg, 0, true);
   }
   /** While the light of Excalibur is on his sword, every swing throws some of it. */
-  private flash(u: Unit, power: number) { if (u.cls !== 'orc' || u.foe || u.blade <= 0) return; const c = CLAIM.cut; this.shoot(u, 'wave', 0, c.speed, c.range * (1 + 0.6 * power), c.dmg + (c.heavy - c.dmg) * power); }
+  private flash(u: Unit, power: number) { if (u.cls !== 'orc' || u.blade <= 0) return; const c = CLAIM.cut; this.shoot(u, 'wave', 0, c.speed, c.range * (1 + 0.6 * power), c.dmg + (c.heavy - c.dmg) * power); }
   /** Enemy closest to the cursor, in range and in sight. */
   private pick(u: Unit, x: number, y: number) { return this.units.filter(o => o.team !== u.team && o.alive && o.stealth <= 0 && dist(o, { x, y }) < 130 && dist(o, u) < NIGHT && sees(u, o)).sort((a, b) => dist(a, { x, y }) - dist(b, { x, y }))[0]; }
 
   private resolve(u: Unit, s: Slot, tx: number, ty: number) {
     const a = def(u).kit[s]; let hexed: Unit | undefined;
     if (u.cls === 'human' && s === 'r' && !(hexed = this.pick(u, tx, ty))) return this.deny(u, 'Target lost');
-    const spot = u.cls === 'orc' && s === 'r' && !u.foe ? this.plot(u, tx, ty) : null; if (u.cls === 'orc' && s === 'r' && !u.foe && !spot) return this.deny(u, 'No room here');
-    if (s === 'c') u.ult = 0; else u.cd[s] = a.cd; u.safe = 0; this.events.push({ type: 'cast', id: u.id, slot: s }); if (u.foe) { this.wicked(u, s, tx, ty); return; } this.mend(u, RESTORE.hp); u.stam = Math.min(1, u.stam + RESTORE.block / room(u));
+    const spot = u.cls === 'orc' && s === 'r' ? this.plot(u, tx, ty) : null; if (u.cls === 'orc' && s === 'r' && !spot) return this.deny(u, 'No room here');
+    if (s === 'c') u.ult = 0; else u.cd[s] = a.cd; u.safe = 0; this.events.push({ type: 'cast', id: u.id, slot: s });  this.mend(u, RESTORE.hp); u.stam = Math.min(1, u.stam + RESTORE.block / room(u));
     if (u.cls === 'orc') {
       if (s === 'q') { u.rush = RIDE.time; u.rushDir = u.aim; u.squat = u.spun = 0; } else if (s === 'e') this.well(u, tx, ty); else if (s === 'c') { u.ultT = GREAT.time; u.stam = 1; } else this.raise(u, spot!);
     } else if (u.cls === 'elf') {
@@ -615,58 +550,37 @@ export class Match {
   }
   /** Her hand closes on everyone in or over the pool, and then on whoever comes into it, each of them once. */
   private grasp(f: Field) {
-    const first = !f.hit; f.hit = (f.hit ?? 0) | CLOSED; const u = this.units[f.by]!; let n = 0, met = first; for (const o of this.units) { if (o.team === f.team || f.hit & 1 << o.id || !o.alive || o.out || o.safe > 0 || o.soar > 0 || dist(o, f) > f.r + girth(o) * 0.6 || o.z - f.z > LAKE.high || o.z - f.z < -40) continue; f.hit |= 1 << o.id; met = true; if (this.stops(o, u, LAKE.dmg, false, null)) continue; this.hurt(o, f.by, LAKE.dmg, false); if (!o.alive) continue; n++; const g = gives(o), up = o.air || !!o.climb; o.climb = null; o.ward = 0; o.rush = 0; o.vx = (f.x - o.x) * LAKE.drag * g; o.vy = (f.y - o.y) * LAKE.drag * g; if (up && (!o.foe || FOES[o.foe].tame)) { o.air = true; this.slam(o, LAKE.down); } else this.cc(o, 'root', LAKE.root); }
+    const first = !f.hit; f.hit = (f.hit ?? 0) | CLOSED; const u = this.units[f.by]!; let n = 0, met = first; for (const o of this.units) { if (o.team === f.team || f.hit & 1 << o.id || !o.alive || o.out || o.safe > 0 || dist(o, f) > f.r + R * 0.6 || o.z - f.z > LAKE.high || o.z - f.z < -40) continue; f.hit |= 1 << o.id; met = true; if (this.stops(o, u, LAKE.dmg, false, null)) continue; this.hurt(o, f.by, LAKE.dmg, false); if (!o.alive) continue; n++; const up = o.air || !!o.climb; o.climb = null; o.ward = 0; o.rush = 0; o.vx = (f.x - o.x) * LAKE.drag; o.vy = (f.y - o.y) * LAKE.drag; if (up) { o.air = true; this.slam(o, LAKE.down); } else this.cc(o, 'root', LAKE.root); }
     if (met) this.events.push({ type: 'lake', id: f.by, x: f.x, y: f.y, z: f.z, n });
   }
   /** Lift everything bad that enemies have put on someone: knockdowns, stuns, roots, slows, sleep, Dark Night, bleeding and poison. Not the daze of their own broken block. */
   private cleanse(o: Unit) {
     const held = o.broken <= 0 && (o.stun > 0 || o.trip > 0), bad = held || o.root > 0 || o.slow > 0 || o.hex > 0 || o.sleep > 0 || o.bleed > 0 || o.venom > 0 || o.cd.block > BLOCK.spam; if (held) o.stun = o.trip = 0; o.root = o.slow = o.hex = o.sleep = o.bleed = o.bleedN = o.venom = 0; o.deep = false; o.cd.block = Math.min(o.cd.block, BLOCK.spam); return bad;
   }
-  /** One stab of the boss's rite. */
-  private rite(u: Unit, n: number) {
-    const r = RITE.r[n]!; this.events.push({ type: 'rite', id: u.id, n, r }); let fed = 0;
-    for (const o of this.units) { if (o.team === u.team || !o.alive || o.safe > 0 || dist(o, u) >= r + R || Math.abs(o.z - u.z) > RITE.high || !sees(u, o) || this.stops(o, u, RITE.dmg)) continue; fed++; this.hurt(o, u.id, RITE.dmg, false); this.wound(o, u, RITE.cut); }
-    if (fed && u.alive) { const h = Math.min(this.cure(u, RITE.drink * fed), def(u).hp - u.hp); u.hp += h; }
-    if (n === RITE.at.length - 1) { u.gore = RITE.gore; const turned = this.rnd() * 6.283; for (let k = 0; k < RITE.pools; k++) { const a = turned + k / RITE.pools * 6.283, x = u.x + Math.cos(a) * RITE.far, y = u.y + Math.sin(a) * RITE.far; if (Math.hypot(x - W / 2, y - H / 2) < RIM - 40) this.fields.push({ kind: 'blood', x, y, z: floorAt(x, y, 0), r: RITE.pool, t: RITE.burn + 0.5, team: u.team, by: u.id, arm: 0.5 }); } }
-  }
-  /** What the demons' abilities do. */
-  private wicked(u: Unit, s: Slot, tx: number, ty: number) {
-    const fire = (x: number, y: number) => this.burn(u, x, y);
-    if (u.foe === 'boss' && s === 'q') { u.rush = 0.6; u.rushDir = u.aim; }
-    else if (u.foe === 'boss' && s === 'e') { this.events.push({ type: 'slam', x: u.x, y: u.y, z: u.z, r: RAID.quake.r }); this.sweep(u, RAID.quake.r, RAID.quake.dmg); }
-    else if (u.foe === 'boss' && s === 'c') return;
-    else if (u.foe === 'boss') { const at = this.units.filter(o => o.team !== u.team && o.alive); for (let n = 0; n < RAID.fire.n && at.length; n++) { const o = at.splice(Math.floor(this.rnd() * at.length), 1)[0]!; fire(o.x + (this.rnd() - 0.5) * 60, o.y + (this.rnd() - 0.5) * 60); } }
-    else if (u.foe === 'warlock') fire(tx, ty); else if (u.foe === 'brute') this.sweep(u);
-    else if (u.foe === 'priest') { const o = this.units.filter(q => q.team === u.team && q.alive && dist(q, u) < 900 && sees(u, q)).sort((a, b) => a.hp / def(a).hp - b.hp / def(b).hp)[0]; if (o) { const h = Math.min(this.cure(o, RAID.mend), def(o).hp - o.hp); o.hp += h; this.events.push({ type: 'heal', id: o.id, n: Math.round(h) }); } }
-  }
+  
+  
 
-  /** How far below the feet a blow around the body reaches. In the air it carries down to the floor, so it works from a jump. */
-  private under(u: Unit, near: number) { return near + (u.air ? Math.max(0, u.z - floorAt(u.x, u.y, u.z)) : 0); }
+  
   /** The blow over the edge: it clears the top of the stone `u` is climbing. */
   private vault(u: Unit, c: { x1: number; y1: number; z1: number }) {
     const v = VAULTS[u.cls]; u.safe = 0; u.stealth = 0; if (u.cls === 'elf') u.cd.dash = u.cd.air = 0; this.events.push({ type: 'vault', id: u.id, x: c.x1, y: c.y1, z: c.z1 });
-    for (const o of this.units) { if (o === u || !o.alive || o.out || o.safe > 0 || o.soar > 0 || o.climb || Math.abs(o.z - c.z1) > VAULT.level || Math.hypot(o.x - c.x1, o.y - c.y1) > v.r + girth(o)) continue;
+    for (const o of this.units) { if (o === u || !o.alive || o.out || o.safe > 0 || o.climb || Math.abs(o.z - c.z1) > VAULT.level || Math.hypot(o.x - c.x1, o.y - c.y1) > v.r + R) continue;
       if (o.team === u.team) { const n = Math.min(this.cure(o, v.heal), def(o).hp - o.hp); if (n >= 0.5) { o.hp += n; u.healed += n; (this.aid[o.id] ??= [])[u.id] = this.time; this.events.push({ type: 'heal', id: o.id, n: Math.round(n), beam: true }); } continue; }
       if (this.stops(o, u, v.dmg)) continue; this.hurt(o, u.id, v.dmg, true); if (!o.alive) continue; if (u.cls === 'orc') this.wound(o, u, BLEED.light);
-      const k = Math.min(1, gives(o)); if (!k) continue; const a = Math.atan2(o.y - u.y, o.x - u.x); o.flung = RAM.time; o.vx = Math.cos(a) * v.push * k; o.vy = Math.sin(a) * v.push * k; o.vz = v.lift * k; o.air = true; o.fast = false; o.cast = null; o.hold = 0; o.squat = o.slide = o.wave = o.ride = o.airT = o.dashT = o.skim = o.rush = 0; }
+      const a = Math.atan2(o.y - u.y, o.x - u.x); o.flung = RAM.time; o.vx = Math.cos(a) * v.push; o.vy = Math.sin(a) * v.push; o.vz = v.lift; o.air = true; o.fast = false; o.cast = null; o.hold = 0; o.squat = o.slide = o.wave = o.ride = o.airT = o.dashT = o.skim = o.rush = 0; }
   }
   /** The Moonwheel meets everyone in reach of her legs, each once. */
   private wheel(u: Unit) {
     if (u.stun > 0 || u.trip > 0 || u.climb || u.pOn) { u.spin = 0; return; } u.spin = Math.max(0, u.spin - DT); const leg = u.z + WHEEL.leg, lo = u.air ? leg - WHEEL.thick : u.z + WHEEL.low, hi = u.air ? leg + WHEEL.thick : u.z + WHEEL.high;
-    for (const o of this.units) { if (o.team === u.team || !o.alive || o.safe > 0 || o.soar > 0 || u.spun & 1 << o.id || dist(o, u) >= WHEEL.r + girth(o) || o.z > hi || o.z + tall(o) < lo || !sees(u, o)) continue;
-      u.spun |= 1 << o.id; if (this.stops(o, u, WHEEL.dmg)) continue; const a = Math.atan2(o.y - u.y, o.x - u.x), near = !u.air || Math.abs(o.z + tall(o) * 0.9 - leg) < WHEEL.head * bulk(o); this.hurt(o, u.id, WHEEL.dmg, false); if (!o.alive) continue; if (near) this.cc(o, 'stun', WHEEL.stun); o.vx += Math.cos(a) * WHEEL.push * gives(o); o.vy += Math.sin(a) * WHEEL.push * gives(o); }
+    for (const o of this.units) { if (o.team === u.team || !o.alive || o.safe > 0 || u.spun & 1 << o.id || dist(o, u) >= WHEEL.r + R || o.z > hi || o.z + tall(o) < lo || !sees(u, o)) continue;
+      u.spun |= 1 << o.id; if (this.stops(o, u, WHEEL.dmg)) continue; const a = Math.atan2(o.y - u.y, o.x - u.x), near = !u.air || Math.abs(o.z + tall(o) * 0.9 - leg) < WHEEL.head; this.hurt(o, u.id, WHEEL.dmg, false); if (!o.alive) continue; if (near) this.cc(o, 'stun', WHEEL.stun); o.vx += Math.cos(a) * WHEEL.push; o.vy += Math.sin(a) * WHEEL.push; }
   }
-  private sweep(u: Unit, r = SWEEP.r, dmg = SWEEP.dmg) {
-    if (u.foe !== 'boss') this.events.push({ type: 'sweep', id: u.id });
-    for (const o of this.units) { if (o.team === u.team || !o.alive || o.safe > 0 || dist(o, u) >= r + R || o.z - u.z > SWEEP.over || u.z - o.z > this.under(u, 40) || !sees(u, o)) continue; if (this.stops(o, u, dmg)) continue; const a = Math.atan2(o.y - u.y, o.x - u.x); this.hurt(o, u.id, dmg, false); if (!o.alive) continue; const was = o.stun; this.cc(o, 'stun', SWEEP.stun, 'Knocked down'); if (o.stun > was) { o.trip = o.stun; o.vx = Math.cos(a) * SWEEP.push; o.vy = Math.sin(a) * SWEEP.push; } }
-  }
+  
 
   /** Crowd control wears off faster each time it lands within 12 seconds, so nobody is locked down forever. */
-  /** Demons of the council are the exception: it lasts longer on them and never wears off, so a party can hold some while it kills others. */
   private cc(u: Unit, kind: 'stun' | 'root' | 'slow' | 'hex' | 'sleep', dur: number, label?: string) {
     if (u.safe > 0) return;
-    if (u.foe) { const t = FOES[u.foe].tame; if (!t) { this.events.push({ type: 'cc', id: u.id, kind: 'Immune' }); return; } if (kind !== 'slow') dur *= t; }
-    else if (kind !== 'slow') { const m = [1, 0.5, 0.25, 0][Math.min(3, u.drN)]!; u.drN++; u.drT = 12; dur *= m; if (!dur) { this.events.push({ type: 'cc', id: u.id, kind: 'Immune' }); return; } }
+    if (kind !== 'slow') { const m = [1, 0.5, 0.25, 0][Math.min(3, u.drN)]!; u.drN++; u.drT = 12; dur *= m; if (!dur) { this.events.push({ type: 'cc', id: u.id, kind: 'Immune' }); return; } }
     u[kind] = Math.max(u[kind], dur); if (kind === 'stun' || kind === 'hex' || kind === 'sleep') { u.cast = null; u.volley = 0; u.melee = null; u.hold = 0; u.rush = 0; } if (kind === 'hex') u.cd.block = FORSAKEN; u.stealth = 0;
     this.events.push({ type: 'cc', id: u.id, kind: label ?? { stun: 'Stunned', root: 'Rooted', slow: 'Slowed', hex: 'Forsaken', sleep: 'Asleep' }[kind] });
   }
@@ -674,19 +588,19 @@ export class Match {
   /** Abilities stop at a raised block, their holder's or that of a teammate they stand in: it soaks the damage, and the slow, root, knockdown or hex never lands. Only the Elf's poison goes through. `soft` is for storms, which hit over and over. */
   private stops(o: Unit, by: Unit, n: number, soft = false, /** Where it comes from, or null if it has no direction, like fire underfoot. */ from: { x: number; y: number } | null = by) {
     const p = o.safe > 0 ? null : o.block > 0 ? from && weakSide(o, from) ? null : o : this.sheltered(o, from); if (!p) return false;
-    this.soak(p, n * (by.team !== o.team ? this.might(by) : 1)); const a = Math.atan2(by.y - o.y, by.x - o.x), x = o.x + Math.cos(a) * 40, y = o.y + Math.sin(a) * 40;
+    this.soak(p, n); const a = Math.atan2(by.y - o.y, by.x - o.x), x = o.x + Math.cos(a) * 40, y = o.y + Math.sin(a) * 40;
     this.events.push(soft ? { type: 'deflect', id: p.id, x, y } : { type: 'blocked', id: p.id, by: p.id, crush: false, saved: p === o ? -1 : o.id, x, y }); return true;
   }
   private hurt(o: Unit, by: number, n: number, melee: boolean, tick = false, gun = false, head = false, poison = tick, pierce = poison, fatal = false) {
     if (!o.alive || o.safe > 0) return; const s = this.units[by]!;
-    if (s.team !== o.team) n *= this.might(s); if (o.foe === 'boss') n *= 1 - RAID.ward * this.council(); if (o.broken > 0) n *= BLOCK.hurt; if (o.ultT > 0) n *= 0.65; if (fatal) n = o.hp;
+    if (o.broken > 0) n *= BLOCK.hurt; if (o.ultT > 0) n *= 0.65; if (fatal) n = o.hp;
     // Inside a teammate's block, the block takes it. The Elf's poison goes past every block, straight to health.
     const mate = s.team !== o.team && !pierce ? this.sheltered(o, s) : null; if (mate) { this.soak(mate, n); this.events.push({ type: 'deflect', id: mate.id, x: o.x, y: o.y }); return; }
-    o.calm = 0; o.stealth = 0; if (o.foe) { const off = poison ? 0 : n / RAID.wakes; o.hex = Math.max(0, o.hex - off); o.sleep = Math.max(0, o.sleep - off); } else { o.hex = 0; if (!poison) o.sleep = 0; } o.hp -= n; if (o.judge > 0) o.verdict += n;
+    o.calm = 0; o.stealth = 0; o.hex = 0; if (!poison) o.sleep = 0; o.hp -= n; 
     if (s.team !== o.team) { (this.harm[o.id] ??= [])[by] = this.time; s.ult = Math.min(100, s.ult + n * 0.045); }
-    if (melee && o.cast && o.foe !== 'boss') { o.cast = null; o.lock = 2; this.events.push({ type: 'interrupt', id: o.id }); }
+    if (melee && o.cast) { o.cast = null; o.lock = 2; this.events.push({ type: 'interrupt', id: o.id }); }
     this.events.push({ type: 'dmg', id: o.id, by, n: Math.max(1, Math.round(n)), x: o.x, y: o.y, melee: melee && !tick, gun, head });
-    if (o.hp <= 0) { o.hp = 0; o.alive = false; o.climb = null; o.respawn = this.raid ? RAID.back : 4.5; o.d++; /* Killing a friend earns nothing, and gives the other side one percent. Other kills score nothing: they only clear the way to the wisp. */ const own = s.team === o.team, side = o.team === 0 ? 1 : 0; if (!own) { s.k++; s.ult = Math.min(100, s.ult + 10); } if (own && !this.raid) this.score[side]++; const late = (t?: number) => t !== undefined && this.time - t <= ASSIST; this.events.push({ type: 'kill', id: o.id, by, head, with: own ? [] : this.units.filter(q => q !== s && q.team === s.team && !q.out && (late(this.harm[o.id]?.[q.id]) || late(this.aid[s.id]?.[q.id]))).map(q => q.id) }); this.harm[o.id] = []; this.aid[o.id] = []; }
+    if (o.hp <= 0) { o.hp = 0; o.alive = false; o.climb = null; o.respawn = 4.5; o.d++; /* Killing a friend earns nothing, and gives the other side one percent. Other kills score nothing: they only clear the way to the wisp. */ const own = s.team === o.team, side = o.team === 0 ? 1 : 0; if (!own) { s.k++; s.ult = Math.min(100, s.ult + 10); } if (own) this.score[side]++; const late = (t?: number) => t !== undefined && this.time - t <= ASSIST; this.events.push({ type: 'kill', id: o.id, by, head, with: own ? [] : this.units.filter(q => q !== s && q.team === s.team && !q.out && (late(this.harm[o.id]?.[q.id]) || late(this.aid[s.id]?.[q.id]))).map(q => q.id) }); this.harm[o.id] = []; this.aid[o.id] = []; }
   }
 
   private swing(u: Unit, kind: 'light' | 'heavy') { u.safe = 0; u.hold = u.want = 0; u.jab = kind === 'light' && u.jabT > 0 && u.jab < MELEE.chain - 1 ? u.jab + 1 : 0; u.jabT = 0; u.melee = { kind, phase: 'wind', t: 0, hit: [] }; if (kind === 'light' && (u.air || spins(u))) { u.melee.sky = true; if (!u.air) u.melee.top = true; u.jab = 0; if (u.air) { u.fast = false; u.airT = 0; } } else u.melee.tgt = this.foeAhead(u, 90); u.reload = 0; this.events.push({ type: 'swing', id: u.id, heavy: kind === 'heavy', sky: !!u.melee.sky }); }
@@ -738,10 +652,10 @@ export class Match {
   }
   /** An air attack touches everyone within `r` it has not hit yet. True when it landed on somebody, false when a block stopped it. */
   private skyHit(u: Unit, r: number, dmg: number, push: number): boolean {
-    const m = u.melee!, near = this.units.filter(o => o.team !== u.team && o.alive && !m.hit.includes(o.id) && dist(o, u) <= r * bulk(u) + girth(o) && inSwing(u, o) && sees(u, o)); if (!near.length) return false;
+    const m = u.melee!, near = this.units.filter(o => o.team !== u.team && o.alive && !m.hit.includes(o.id) && dist(o, u) <= r + R && inSwing(u, o) && sees(u, o)); if (!near.length) return false;
     const by = near.map(o => this.blocker(u, o)).find(p => p); if (by) { this.blocked(u, by, dmg); return false; } if (u.cls === 'orc') dmg += SMASH.dmg * (m.power ?? 0);
     for (const o of near) {
-      m.hit.push(o.id); const a = Math.atan2(o.y - u.y, o.x - u.x); o.vx += Math.cos(a) * push * gives(o); o.vy += Math.sin(a) * push * gives(o); if (u.cls === 'orc' && o.air) o.vz = Math.min(o.vz, -500);
+      m.hit.push(o.id); const a = Math.atan2(o.y - u.y, o.x - u.x); o.vx += Math.cos(a) * push; o.vy += Math.sin(a) * push; if (u.cls === 'orc' && o.air) o.vz = Math.min(o.vz, -500);
       this.hurt(o, u.id, dmg * (u.stealth > 0 ? 1.6 : 1), true); if (u.cls === 'orc') { if (m.power === 1 && o.air && o.alive && o.safe <= 0) this.slam(o); this.wound(o, u, BLEED.sky, true); }
     }
     if (!m.top) { u.jumps = 1; u.kicked = -1; u.cd.dash = u.cd.air = 0; } return true;
@@ -766,7 +680,7 @@ export class Match {
   meant(u: Unit): Unit | null { const m = u.melee!, id = (m.tgt === undefined ? undefined : this.foeAhead(u, 0, m.tgt)) ?? this.foeAhead(u, 0); return id === undefined ? null : this.units[id]!; }
   /** The ground a swing let go now would cover: it carries `go` along `dir`, and hits every body it touches within `r` and `arc` to each side on the way. */
   swath(u: Unit, o: Unit | null) {
-    const m = u.melee!, max = u.root > 0 ? 0 : meleeLunge(u, m.kind); if (m.kind === 'heavy') return { dir: u.aim, go: max * (0.8 + 0.2 * (m.power ?? 0)), r: meleeReach(u, m.kind), arc: meleeArc(u, m.kind) }; return { dir: o ? Math.atan2(o.y - u.y, o.x - u.x) : u.aim, go: o ? Math.max(0, Math.min(max, dist(o, u) - close(u, o))) : max * 0.5, r: meleeReach(u, m.kind), arc: meleeArc(u, m.kind) };
+    const m = u.melee!, max = u.root > 0 ? 0 : meleeLunge(u, m.kind); if (m.kind === 'heavy') return { dir: u.aim, go: max * (0.8 + 0.2 * (m.power ?? 0)), r: meleeReach(u, m.kind), arc: meleeArc(u, m.kind) }; return { dir: o ? Math.atan2(o.y - u.y, o.x - u.x) : u.aim, go: o ? Math.max(0, Math.min(max, dist(o, u) - MELEE.stop)) : max * 0.5, r: meleeReach(u, m.kind), arc: meleeArc(u, m.kind) };
   }
   /** The teammate whose raised block this fighter is standing in, the nearest if there are several. */
   private sheltered(o: Unit, from: { x: number; y: number } | null): Unit | null {
@@ -781,20 +695,20 @@ export class Match {
   private strike(u: Unit) {
     const m = u.melee!, d = MELEE[m.kind], arc = meleeArc(u, m.kind), reach = meleeReach(u, m.kind) + R, dir = m.dir ?? u.aim;
     // Checked along the ground covered since the last step too, so nobody at the edge slips between two steps.
-    const touches = (o: Unit, back: number) => { const x = o.x - u.x + u.vx * DT * back, y = o.y - u.y + u.vy * DT * back, l = Math.hypot(x, y); return l <= reach + girth(o) - R && Math.abs(turn(dir, Math.atan2(y, x))) <= arc + Math.asin(Math.min(1, R / Math.max(1, l))); };
-    if (u.foe) for (let k = 0; k < this.piers.length; k++) { const s = STONES[k]!; if (s.top < 60 || m.hit.includes(200 + k)) continue; const e = edgeOf(s, u.x, u.y); if (Math.hypot(e.x - u.x, e.y - u.y) > reach + girth(u) - R || Math.abs(turn(dir, Math.atan2(e.y - u.y, e.x - u.x))) > 1 || !this.haven(k)) continue; m.hit.push(200 + k); this.chip(u, k, (m.kind === 'heavy' ? PILLAR.heavy : 1) * (u.foe === 'boss' ? PILLAR.boss : u.foe === 'brute' ? 1 : PILLAR.small)); }
+    const touches = (o: Unit, back: number) => { const x = o.x - u.x + u.vx * DT * back, y = o.y - u.y + u.vy * DT * back, l = Math.hypot(x, y); return l <= reach && Math.abs(turn(dir, Math.atan2(y, x))) <= arc + Math.asin(Math.min(1, R / Math.max(1, l))); };
+    
     if (m.power === 1) for (const f of this.fields) if (f.kind === 'slab' && f.t > SLAB.sink && u.z < SLAB.top) { const s = STONES.find((q, k) => k >= FIXED && q.x === f.x && q.y === f.y), e = s && edgeOf(s, u.x, u.y); if (e && Math.hypot(e.x - u.x, e.y - u.y) < reach && Math.abs(turn(dir, Math.atan2(e.y - u.y, e.x - u.x))) < 1) { f.t = SLAB.sink; this.events.push({ type: 'slab', id: u.id, x: f.x, y: f.y, up: false }); } }
     const near = this.units.filter(o => o.team !== u.team && o.alive && !m.hit.includes(o.id) && inSwing(u, o) && sees(u, o) && (touches(o, 0) || touches(o, 0.5) || touches(o, 1)));
     // Settle every block before any damage. The lunge itself also stops on a shield standing in front of its target.
     const tgt = m.tgt === undefined ? null : this.units[m.tgt]!, aimed = m.kind === 'light' && tgt?.alive && !m.hit.includes(tgt.id) && !near.includes(tgt) ? this.blocker(u, tgt) : null;
     const by = (aimed && aimed !== tgt && dist(aimed, u) <= reach ? aimed : null) ?? near.map(o => this.blocker(u, o)).find(p => p); if (by) { this.blocked(u, by); return; }
     for (const o of near) {
-      m.hit.push(o.id); const back = m.kind === 'heavy' ? 420 + SMASH.push * (m.power ?? 0) : 150, a = Math.atan2(o.y - u.y, o.x - u.x), hid = u.stealth > 0; o.vx += Math.cos(a) * back * gives(o); o.vy += Math.sin(a) * back * gives(o); this.hurt(o, u.id, (d.dmg + SMASH.dmg * (m.power ?? 0)) * (hid ? 1.6 : 1), true); if (m.power === 1 && o.air && o.alive && o.safe <= 0) this.slam(o);
-      if (u.gore > 0) this.wound(o, u, RITE.edge); if (u.cls === 'orc') this.wound(o, u, m.kind === 'heavy' ? BLEED.heavy + BLEED.full * (m.power ?? 0) : BLEED.light);
+      m.hit.push(o.id); const back = m.kind === 'heavy' ? 420 + SMASH.push * (m.power ?? 0) : 150, a = Math.atan2(o.y - u.y, o.x - u.x), hid = u.stealth > 0; o.vx += Math.cos(a) * back; o.vy += Math.sin(a) * back; this.hurt(o, u.id, (d.dmg + SMASH.dmg * (m.power ?? 0)) * (hid ? 1.6 : 1), true); if (m.power === 1 && o.air && o.alive && o.safe <= 0) this.slam(o);
+       if (u.cls === 'orc') this.wound(o, u, m.kind === 'heavy' ? BLEED.heavy + BLEED.full * (m.power ?? 0) : BLEED.light);
       // A heavy carries on only as far as the first body it struck stood, unless that finished them.
-      if (m.kind === 'heavy' && m.v && o.alive && Math.abs(turn(dir, a)) < 1.2) m.len = Math.min(m.len!, m.t + Math.max(0, dist(o, u) - close(u, o)) / m.v);
+      if (m.kind === 'heavy' && m.v && o.alive && Math.abs(turn(dir, a)) < 1.2) m.len = Math.min(m.len!, m.t + Math.max(0, dist(o, u) - MELEE.stop) / m.v);
     }
-    if (m.kind === 'light' && tgt && m.v && dist(tgt, u) <= close(u, tgt)) { m.v = 0; u.vx *= 0.3; u.vy *= 0.3; }
+    if (m.kind === 'light' && tgt && m.v && dist(tgt, u) <= MELEE.stop) { m.v = 0; u.vx *= 0.3; u.vy *= 0.3; }
     if (m.t >= (m.len ?? 0.08) - 0.001) { m.phase = 'rec'; m.t = 0; m.v = 0; u.vx *= 0.35; u.vy *= 0.35; u.stealth = 0; }
   }
   /** A heavy in flight follows its owner's look: it bends a little to the side, and in the air it dives or climbs. It pays no attention to where anyone else is. */
@@ -806,10 +720,10 @@ export class Match {
   private slam(o: Unit, secs = SMASH.down) { const was = o.stun; o.vz = -JUMP.fast; o.fast = true; o.skim = o.airT = o.ride = 0; o.vx *= 0.4; o.vy *= 0.4; this.cc(o, 'stun', secs, 'Knocked down'); if (o.stun > was) o.trip = o.stun; }
   /** A swing that meets a shield bounces off. It costs the shield charge, and powers up whoever held it. */
   private blocked(u: Unit, o: Unit, dmg = MELEE[u.melee!.kind].dmg) {
-    const m = u.melee!, t = m.tgt, a = Math.atan2(u.y - o.y, u.x - o.x); const hit = (dmg + (soars(u) ? 0 : SMASH.dmg * (m.power ?? 0))) * (u.stealth > 0 ? 1.6 : 1) * this.might(u), full = m.power === 1 && !soars(u), held = this.soak(o, hit, full ? hit * SMASH.crush : 0); this.events.push({ type: 'blocked', id: u.id, by: o.id, crush: full && o.perf <= 0, saved: t === undefined || t === o.id ? -1 : t, x: (u.x + o.x) / 2, y: (u.y + o.y) / 2 });
-    const sky = m.sky; m.phase = 'rec'; m.t = 0; m.v = 0; u.stealth = 0; u.vx = Math.cos(a) * 300 * gives(u); u.vy = Math.sin(a) * 300 * gives(u); o.vx -= Math.cos(a) * 110; o.vy -= Math.sin(a) * 110; if (!held) return;
-    if (sky && !m.top && (!u.foe || FOES[u.foe].tame)) { u.trip = u.stun = Math.max(u.stun, BOUNCE); u.vz = -JUMP.fast; u.fast = true; u.skim = u.airT = u.ride = 0; u.melee = null; u.hold = 0; this.events.push({ type: 'cc', id: u.id, kind: 'Knocked down' }); }
-    o.ult = Math.min(100, o.ult + 5); if (!o.dared.includes(u.id) && o.dared.length < DARE.max) o.dared.push(u.id); o.dare = DARE.time;
+    const m = u.melee!, t = m.tgt, a = Math.atan2(u.y - o.y, u.x - o.x); const hit = (dmg + (soars(u) ? 0 : SMASH.dmg * (m.power ?? 0))) * (u.stealth > 0 ? 1.6 : 1), full = m.power === 1 && !soars(u), held = this.soak(o, hit, full ? hit * SMASH.crush : 0); this.events.push({ type: 'blocked', id: u.id, by: o.id, crush: full && o.perf <= 0, saved: t === undefined || t === o.id ? -1 : t, x: (u.x + o.x) / 2, y: (u.y + o.y) / 2 });
+    const sky = m.sky; m.phase = 'rec'; m.t = 0; m.v = 0; u.stealth = 0; u.vx = Math.cos(a) * 300; u.vy = Math.sin(a) * 300; o.vx -= Math.cos(a) * 110; o.vy -= Math.sin(a) * 110; if (!held) return;
+    if (sky && !m.top) { u.trip = u.stun = Math.max(u.stun, BOUNCE); u.vz = -JUMP.fast; u.fast = true; u.skim = u.airT = u.ride = 0; u.melee = null; u.hold = 0; this.events.push({ type: 'cc', id: u.id, kind: 'Knocked down' }); }
+    o.ult = Math.min(100, o.ult + 5);
   }
 
   private move(u: Unit, i: Input, free: boolean) {
@@ -821,8 +735,8 @@ export class Match {
     else if (u.slide <= 0 && u.low && !u.pOn && !u.melee && pace > SLIDE.from && u.dashT <= 0.1 && !u.squat && (u.land > 0 || u.cd.dash > FLOW.dashCd - SLIDE.late)) { u.slide = DT; u.wave = 0; this.events.push({ type: 'slide', id: u.id }); }
     if (u.flung > 0) { const v = Math.max(0, pace - RAM.drag * DT) / (pace || 1); u.vx *= v; u.vy *= v; u.flung = Math.max(u.air ? DT : 0, u.flung - DT); }
     else if (u.rush > 0) {
-      u.rush -= DT; const pace = u.foe ? RAM.speed : RIDE.speed; if (!u.foe) u.rushDir += Math.max(-RIDE.keen * DT, Math.min(RIDE.keen * DT, turn(u.rushDir, u.aim))); u.vx = Math.cos(u.rushDir) * pace; u.vy = Math.sin(u.rushDir) * pace; if (u.rush <= 0) { u.rush = 0; u.vx *= 0.3; u.vy *= 0.3; }
-      if (!u.foe) this.ram(u); const o = u.foe && this.units.find(q => q.team !== u.team && q.alive && dist(q, u) < girth(q) + girth(u) + 14 && level2(q, u)); if (o && u.rush > 0) { u.rush = 0; u.vx *= 0.1; u.vy *= 0.1; if (!this.stops(o, u, RAM.dmg)) { this.hurt(o, u.id, RAM.dmg, false); if (o.alive) this.cc(o, 'root', 1.2); } }
+      u.rush -= DT; const pace = RIDE.speed; u.rushDir += Math.max(-RIDE.keen * DT, Math.min(RIDE.keen * DT, turn(u.rushDir, u.aim))); u.vx = Math.cos(u.rushDir) * pace; u.vy = Math.sin(u.rushDir) * pace; if (u.rush <= 0) { u.rush = 0; u.vx *= 0.3; u.vy *= 0.3; }
+      this.ram(u);
     } else if (u.melee?.phase === 'strike' && u.melee.v) { u.vx = Math.cos(u.melee.dir!) * u.melee.v; u.vy = Math.sin(u.melee.dir!) * u.melee.v; } else if (hangs(u)) { u.vx *= 0.72; u.vy *= 0.72; }
     else if (u.wave > 0) { const v = pace - WAVE.drag * DT, k = v / (pace || 1); u.vx *= k; u.vy *= k; u.flow = 1; }
     else if (u.slide > 0) { const a = Math.atan2(u.vy, u.vx), t = l > 0.1 ? turn(a, Math.atan2(dy, dx)) : 0, b = a + Math.max(-SLIDE.steer * DT, Math.min(SLIDE.steer * DT, t)), v = Math.hypot(u.vx, u.vy) - SLIDE.drag * DT; u.vx = Math.cos(b) * v; u.vy = Math.sin(b) * v; u.slide += DT; u.flow = 1; }
@@ -839,7 +753,7 @@ export class Match {
         rate = u.pOn && v > sp + 30 && (u.dashT <= 0 || dx * u.vx + dy * u.vy < -0.3 * v) ? BLOCK.brake : u.dashT > 0 ? 300 : v > sp + 30 ? (sp && u.flow > 0.3 ? FLOW.carry : FLOW.spill) : sp ? FLOW.start : FLOW.stop, tx = dx * sp, ty = dy * sp, ex = tx - u.vx, ey = ty - u.vy, e = Math.hypot(ex, ey), k = Math.min(1, rate * DT / (e || 1)); u.vx += ex * k; u.vy += ey * k;
     }
     u.x += u.vx * DT; u.y += u.vy * DT;
-    /* On her wings the Human goes through people. */ if (!soars(u) || u.melee!.phase !== 'strike') for (const o of this.units) if (o !== u && o.alive && Math.abs(o.z - u.z) < 90 && !(soars(o) && o.melee!.phase === 'strike')) { const d = dist(o, u) || 1, g = girth(u) + girth(o) - 6 - d; if (g > 0) { u.x += (u.x - o.x) / d * g * 0.3 * Math.max(0.15, gives(u)); u.y += (u.y - o.y) / d * g * 0.3 * Math.max(0.15, gives(u)); } }
+    /* On her wings the Human goes through people. */ if (!soars(u) || u.melee!.phase !== 'strike') for (const o of this.units) if (o !== u && o.alive && Math.abs(o.z - u.z) < 90 && !(soars(o) && o.melee!.phase === 'strike')) { const d = dist(o, u) || 1, g = R + R - 6 - d; if (g > 0) { u.x += (u.x - o.x) / d * g * 0.3; u.y += (u.y - o.y) / d * g * 0.3; } }
     const stop = (nx: number, ny: number) => { const vn = u.vx * nx + u.vy * ny; if (vn < 0) { u.vx -= vn * nx; u.vy -= vn * ny; if (u.rush > 0 && vn < -500) u.rush = 0; if (u.flung > 0 && vn < -RAM.hard) this.crash(u, nx, ny); } };
     // A stone is a wall only to someone whose body is level with it, so people walk under lintels and along the tops.
     for (const w of STONES) { if (u.z >= w.top - (w.capped ? 0 : LEDGE) || (w.lo && u.z + tall(u) <= w.lo + 1) || Math.abs(u.x - w.x) > 160 || Math.abs(u.y - w.y) > 160) continue; const e = edgeOf(w, u.x, u.y), ox = u.x - e.x, oy = u.y - e.y, d = Math.hypot(ox, oy); if (d >= R) continue;
@@ -850,7 +764,7 @@ export class Match {
 
   /** Where a shot meets a fighter, or the edge of a great barrier it comes at from outside. */
   private meets(s: Shot, o: Unit, dx: number, dy: number, max: number, size: number) {
-    if (s.kind === 'rime') return through(s.x, s.y, 0, dx, dy, 0, max, o, R * bulk(o) + size, -1e4, 1e4);
+    if (s.kind === 'rime') return through(s.x, s.y, 0, dx, dy, 0, max, o, R + size, -1e4, 1e4);
     const r = (s.kind === 'gun' || s.kind === 'star') && o.safe <= 0 && !weakSide(o, { x: o.x - dx * 100, y: o.y - dy * 100 }) ? great(o) : 0; if (r && (dist(s, o) > r || s.z > o.z + GREAT.up)) { const t = through(s.x, s.y, s.z, dx, dy, s.sl, max, o, r, o.z - GREAT.down, o.z + GREAT.up); return t >= 0 && sees(o, { x: s.x + dx * t, y: s.y + dy * t, z: s.z + s.sl * t - 44 }) ? t : -1; }
     return strikes(s.x, s.y, s.z, dx, dy, s.sl, max, o, size);
   }
@@ -864,31 +778,30 @@ export class Match {
         // Bullets that meet a block fly back at the shooter, or where the defender is looking if that is elsewhere. The Elf's go through.
         // Fading guns lose force on the way. A bullet turned back keeps what it had, and has a name in `hit` already.
         if (s.kind === 'gun' && !s.hit.length) { const g = def(this.units[s.by]!).gun; if (g.fade && !s.alt) s.dmg *= 1 - (1 - g.fade.least) * Math.min(1, Math.max(0, (g.range - (s.left - t) * Math.hypot(1, s.sl) - g.fade.near) / (g.range - g.fade.near))); }
-        if (s.kind === 'gun' && o.block > 0 && o.safe <= 0 && !weakSide(o, came(o))) { const hx = s.x + dx * t, hy = s.y + dy * t, from = this.units[s.by]!, back = Math.atan2(from.y - o.y, from.x - o.x), home = from.alive && from.stealth <= 0 && Math.abs(turn(o.aim, back)) < 0.5 && sees(o, from), a = (home ? back : o.aim) + (this.rnd() - 0.5) * 0.06; const works = o.ward > 0 || mate ? 1 : BLOCK.bullets, dmg = s.dmg, by = s.by; this.soak(o, dmg * works * this.might(from)); const back2 = !home ? o.tilt : Math.max(-STEEP, Math.min(STEEP, (from.z + 35 - o.z - 39) / (dist(from, o) || 1))), k = 1 / Math.hypot(1, back2), v3 = v * Math.hypot(1, s.sl); Object.assign(s, { z: o.z + 39, sl: back2, x: o.x + Math.cos(a) * 20, y: o.y + Math.sin(a) * 20, vx: Math.cos(a) * v3 * k, vy: Math.sin(a) * v3 * k, left: 760 * k, dmg: s.dmg * BLOCK.bounce, team: o.team, by: o.id, hit: [o.id] }); if (ray(o.x, o.y, Math.cos(a), Math.sin(a), 21, 0, o.z + 39) < 20.9) s.left = 0; o.ult = Math.min(100, o.ult + 0.3 * works); this.events.push({ type: 'deflect', id: o.id, x: mate || great(o) ? hx : o.x - dx * 40, y: mate || great(o) ? hy : o.y - dy * 40 }); if (works < 1) this.hurt(o, by, dmg * (1 - works), false, false, true); continue next; }
+        if (s.kind === 'gun' && o.block > 0 && o.safe <= 0 && !weakSide(o, came(o))) { const hx = s.x + dx * t, hy = s.y + dy * t, from = this.units[s.by]!, back = Math.atan2(from.y - o.y, from.x - o.x), home = from.alive && from.stealth <= 0 && Math.abs(turn(o.aim, back)) < 0.5 && sees(o, from), a = (home ? back : o.aim) + (this.rnd() - 0.5) * 0.06; const works = o.ward > 0 || mate ? 1 : BLOCK.bullets, dmg = s.dmg, by = s.by; this.soak(o, dmg * works); const back2 = !home ? o.tilt : Math.max(-STEEP, Math.min(STEEP, (from.z + 35 - o.z - 39) / (dist(from, o) || 1))), k = 1 / Math.hypot(1, back2), v3 = v * Math.hypot(1, s.sl); Object.assign(s, { z: o.z + 39, sl: back2, x: o.x + Math.cos(a) * 20, y: o.y + Math.sin(a) * 20, vx: Math.cos(a) * v3 * k, vy: Math.sin(a) * v3 * k, left: 760 * k, dmg: s.dmg * BLOCK.bounce, team: o.team, by: o.id, hit: [o.id] }); if (ray(o.x, o.y, Math.cos(a), Math.sin(a), 21, 0, o.z + 39) < 20.9) s.left = 0; o.ult = Math.min(100, o.ult + 0.3 * works); this.events.push({ type: 'deflect', id: o.id, x: mate || great(o) ? hx : o.x - dx * 40, y: mate || great(o) ? hy : o.y - dy * 40 }); if (works < 1) this.hurt(o, by, dmg * (1 - works), false, false, true); continue next; }
         if (s.kind === 'rime') { s.hit.push(o.id); if (o.safe <= 0) { this.hurt(o, s.by, s.dmg, false, false, false, false, false, true); if (o.alive && o.team !== s.team) this.cc(o, 'slow', FAITH.slow); } continue; }
         if (s.kind === 'star' && this.stops(o, this.units[s.by]!, s.dmg * STAR.block, true, came(o))) { s.left = 0; continue next; }
         if (s.kind === 'wave' && this.stops(o, this.units[s.by]!, s.dmg, false, came(o))) { s.x += dx * t; s.y += dy * t; s.z += s.sl * t; stop = true; s.left = 0; break; }
-        s.hit.push(o.id); /* A little past this step, so a hit just inside the body still finds the head behind it. */ const head = s.kind === 'gun' && heads(s.x, s.y, s.z, dx, dy, s.sl, t + R * 2 * bulk(o), o); this.hurt(o, s.by, s.dmg * (head ? HEAD.times : 1), false, false, s.kind === 'gun', head, s.kind === 'venom'); if (o.alive && s.kind === 'venom' && o.safe <= 0) { o.venom = VENOM.time; o.venomBy = s.by; if ((o.block <= 0 || weakSide(o, came(o))) && !this.sheltered(o, came(o))) this.cc(o, 'sleep', VENOM.sleep); } if (s.kind !== 'star' && s.kind !== 'wave') { s.x += dx * t; s.y += dy * t; s.z += s.sl * t; stop = true; s.left = 0; break; } }
-      if (s.kind === 'gun' && s.team && this.piers.length && wall < go - 0.001 && s.left > 0) { const x = s.x + dx * wall, y = s.y + dy * wall, k = STONES.findIndex((q, n) => n < FIXED && q.top >= 60 && Math.hypot(edgeOf(q, x, y).x - x, edgeOf(q, x, y).y - y) < 3); if (k >= 0 && this.haven(k)) this.chip(this.units[s.by]!, k, PILLAR.bolt); }
+        s.hit.push(o.id); /* A little past this step, so a hit just inside the body still finds the head behind it. */ const head = s.kind === 'gun' && heads(s.x, s.y, s.z, dx, dy, s.sl, t + R * 2, o); this.hurt(o, s.by, s.dmg * (head ? HEAD.times : 1), false, false, s.kind === 'gun', head, s.kind === 'venom'); if (o.alive && s.kind === 'venom' && o.safe <= 0) { o.venom = VENOM.time; o.venomBy = s.by; if ((o.block <= 0 || weakSide(o, came(o))) && !this.sheltered(o, came(o))) this.cc(o, 'sleep', VENOM.sleep); } if (s.kind !== 'star' && s.kind !== 'wave') { s.x += dx * t; s.y += dy * t; s.z += s.sl * t; stop = true; s.left = 0; break; } }
+      
       if (s.left > 0) { s.x += dx * wall; s.y += dy * wall; s.z += s.sl * wall; s.left -= go; } if (stop) s.left = 0;
     }
     this.shots = this.shots.filter(s => s.left > 0);
   }
   private stepFields() {
-    for (const f of this.fields) { const was = Math.floor(f.t * 2); f.t -= DT; f.arm = Math.max(0, f.arm - DT); if (f.arm > 0 || f.kind === 'doom') continue;
+    for (const f of this.fields) { f.t -= DT; f.arm = Math.max(0, f.arm - DT); if (f.arm > 0) continue;
       if (f.kind === 'dawn') { this.sunrise(f); continue; } if (f.kind === 'lake') { this.grasp(f); continue; }
       if (f.kind === 'slab') { // The moment it is fully up, whoever it caught goes on up without it.
-        const old = SLAB.time - f.t, s = STONES.find((q, k) => k >= FIXED && q.x === f.x && q.y === f.y); /* It rises faster than people jump, so whoever is over it is carried, not swallowed. */ if (s && old <= SLAB.rise + DT) for (const o of this.units) if (o.alive && o.air && !o.climb && o.z < s.top && o.z > s.top - 45 && inside(s, o.x, o.y)) o.z = s.top; const go = SLAB.rise * SLAB.let; if (s && old >= go && old - DT < go) for (const o of this.units) if (o.alive && o.id !== f.by && o.block <= 0 && (o.team === f.team || o.safe <= 0) && (!o.foe || FOES[o.foe].tame) && !o.climb && Math.abs(o.z - s.top) < 40 && inside(s, o.x, o.y, 10)) this.toss(o, SLAB.toss, o.team !== f.team); continue; }
-      const within = this.units.filter(o => o.alive && o.team !== f.team && dist(o, f) < f.r + R * 0.6 && o.z - f.z < 60 && o.z - f.z > -40);
-      const n = RAID.fire.dmg; if (Math.floor(f.t * 2) < was) for (const o of within) if (sees(f, o) && !this.stops(o, this.units[f.by]!, n, true, null)) { this.hurt(o, f.by, n, false); } }
+        const old = SLAB.time - f.t, s = STONES.find((q, k) => k >= FIXED && q.x === f.x && q.y === f.y); /* It rises faster than people jump, so whoever is over it is carried, not swallowed. */ if (s && old <= SLAB.rise + DT) for (const o of this.units) if (o.alive && o.air && !o.climb && o.z < s.top && o.z > s.top - 45 && inside(s, o.x, o.y)) o.z = s.top; const go = SLAB.rise * SLAB.let; if (s && old >= go && old - DT < go) for (const o of this.units) if (o.alive && o.id !== f.by && o.block <= 0 && (o.team === f.team || o.safe <= 0) && !o.climb && Math.abs(o.z - s.top) < 40 && inside(s, o.x, o.y, 10)) this.toss(o, SLAB.toss, o.team !== f.team); }
+    }
     this.fields = this.fields.filter(f => f.t > 0);
   }
-  /** Final Dawn widens and sinks. Whoever it passes through is healed whole or killed, once each. Demons are judged instead (`JUDGE`). */
+  /** Final Dawn widens and sinks. Whoever it passes through is healed whole or killed, once each. */
   private sunrise(f: Field) {
     const first = f.r <= DAWN.from; f.r += DAWN.speed * DT; if (f.z > DAWN.high) { f.a = Math.min(1, (f.a ?? 0) + DT / DAWN.ease); f.z = Math.max(DAWN.high, f.z - DAWN.fall * f.a * DT); }
-    const s = this.units[f.by]!; for (const o of this.units) { const bit = 1 << o.id, met = f.hit ?? 0; if (o.alive && !(met & bit) && o !== s && o.safe <= 0 && !o.climb && !o.soar) { const P = DAWN.pull, d = dist(o, f) || 1, gap = f.r - d, k = Math.max(0, 1 - Math.abs(gap) / P.near) * gives(o) * DT, v = Math.sign(gap) * Math.min(Math.abs(gap), (o.air ? P.air : P.ground) * k) / d; o.x += (o.x - f.x) * v; o.y += (o.y - f.y) * v; if (o.air && o.z > f.z) o.vz -= P.down * k; } if (!o.alive || met & bit || (dist(o, f) - f.r > girth(o) + DAWN.wide || (!first && f.r - dist(o, f) > girth(o) + DAWN.wide)) && !(first && o === s)) continue; const mate = o.team === f.team, slack = o === s ? 1e4 : mate ? DAWN.reach : DAWN.thick; if (f.z + slack < o.z || f.z - slack > o.z + tall(o)) continue;
+    const s = this.units[f.by]!; for (const o of this.units) { const bit = 1 << o.id, met = f.hit ?? 0; if (o.alive && !(met & bit) && o !== s && o.safe <= 0 && !o.climb) { const P = DAWN.pull, d = dist(o, f) || 1, gap = f.r - d, k = Math.max(0, 1 - Math.abs(gap) / P.near) * DT, v = Math.sign(gap) * Math.min(Math.abs(gap), (o.air ? P.air : P.ground) * k) / d; o.x += (o.x - f.x) * v; o.y += (o.y - f.y) * v; if (o.air && o.z > f.z) o.vz -= P.down * k; } if (!o.alive || met & bit || (dist(o, f) - f.r > R + DAWN.wide || (!first && f.r - dist(o, f) > R + DAWN.wide)) && !(first && o === s)) continue; const mate = o.team === f.team, slack = o === s ? 1e4 : mate ? DAWN.reach : DAWN.thick; if (f.z + slack < o.z || f.z - slack > o.z + tall(o)) continue;
       if (mate) { f.hit = met | bit; o.bleed = o.venom = 0; const h = def(o).hp - o.hp; if (h < 0.5) continue; o.hp += h; s.healed += h; if (o !== s) (this.aid[o.id] ??= [])[s.id] = this.time; this.events.push({ type: 'heal', id: o.id, n: Math.round(h), holy: true }); continue; }
-      if (o.safe > 0 || o.soar > 0) continue; f.hit = met | bit; if (this.stops(o, s, DAWN.toll, false, f)) continue; if (o.foe) { if (!this.pulled) { this.pulled = true; this.events.push({ type: 'pull' }); } Object.assign(o, { judge: JUDGE.time, verdict: 0, judgeBy: s.id }); if (o.foe !== 'boss') { o.cast = null; o.melee = null; o.rush = 0; } (this.harm[o.id] ??= [])[s.id] = this.time; this.events.push({ type: 'judged', id: o.id }); continue; } const ult = s.ult; this.hurt(o, f.by, o.hp, false, false, false, false, false, true, true); /* It does not pay for the next one. */ s.ult = ult; }
+      if (o.safe > 0) continue; f.hit = met | bit; if (this.stops(o, s, DAWN.toll, false, f)) continue;  const ult = s.ult; this.hurt(o, f.by, o.hp, false, false, false, false, false, true, true); /* It does not pay for the next one. */ s.ult = ult; }
   }
   private stepWisp() {
     const w = this.wisp, walls = STONES.filter(s => !s.lo && s.top > LEDGE), gap = (x: number, y: number) => { let d = RIM - 40 - Math.hypot(x - W / 2, y - H / 2); for (const s of walls) { const e = edgeOf(s, x, y); d = Math.min(d, Math.hypot(e.x - x, e.y - y)); } return d; };

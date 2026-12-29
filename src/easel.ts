@@ -1,4 +1,4 @@
-import { brush, css, hex, mix, path, reseed, rnd, settle, sheet, smooth, wash, type Pt, type RGB } from './paint';
+import { brush, css, hex, mix, path, reseed, rnd, settle, sheet, wash, type Pt, type RGB } from './paint';
 import { wobble } from './icons';
 /** The interface as a book made for a king: vellum, gold leaf, ultramarine and vermilion, painted once with the brushes the world is painted with, and handed to the style sheet as pictures. */
 const VELLUM = ['#cdb07c', '#e6cf9f', '#f3e2bb', '#faeed0', '#fff8e4'].map(hex), GOLD = ['#8a5a14', '#bb8322', '#e0ab38', '#f6d469', '#fff2b4'].map(hex), BLUE = hex('#28519a'), RED = hex('#bb3322'), GREEN = hex('#4f7f43'), INK = hex('#38241c');
@@ -7,8 +7,7 @@ const box = (x: number, y: number, w: number, h: number, r = 0): Pt[] => { const
 type G = CanvasRenderingContext2D;
 const vellum = (s: ReturnType<typeof sheet>, p: Pt[], w: number, h: number, tone = 0) => { const g = s.g; wash(g, p, mix(VELLUM[3]!, VELLUM[1]!, tone), 0.985, 9, 0.035); g.save(); g.clip(path(p)); for (let i = 0; i < 14; i++) { const x = rnd() * w, y = rnd() * h, r = 20 + rnd() * w * 0.2; wash(g, Array.from({ length: 9 }, (_, k) => [x + Math.cos(k * 0.7) * r, y + Math.sin(k * 0.7) * r * 0.7] as Pt), VELLUM[i % 3 ? 4 : 1]!, 0.22, 6, 0.4); } g.restore(); };
 const line = (g: G, p: Pt[], w: number, c: string) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.stroke(); };
-/** A band of leaf: brushed gold between two inked edges. */
-const leaf = (s: ReturnType<typeof sheet>, outer: Pt[], inner: Pt[], size: number) => { const q = path(outer); q.addPath(path([...inner].reverse())); const g = s.g; g.fillStyle = css(GOLD[2]!); g.fill(q, 'evenodd'); g.save(); g.clip(q, 'evenodd'); brush(s, path(outer), [0, 0, size, size], { n: size * 7, len: 13, w: 3.4, a: 0.5, tones: GOLD, flow: () => 0.7, light: (x, y) => 0.55 + 0.35 * Math.sin((x + y) * 0.09) }); g.restore(); };
+
 /** A curl of vine with leaves, for the borders. It starts at (x, y), runs `l` along `a` and winds in. */
 const curl = (g: G, x: number, y: number, a: number, l: number, turn: number, c: RGB, w: number) => { g.save(); g.translate(x, y); g.rotate(a); g.scale(1, turn); const p: Pt[] = []; for (let k = 0; k <= 60; k++) { const t = k / 60; if (t < 0.45) p.push([l * t * 1.5, Math.sin(t / 0.45 * Math.PI * 0.5) * -l * 0.14]); else { const q = (t - 0.45) / 0.55 * 6.2, r = l * 0.26 * (1 - (t - 0.45) * 1.3); p.push([l * 0.675 + Math.sin(q) * r, -l * 0.14 + l * 0.26 - Math.cos(q) * r]); } }
   p.forEach(([u, v], k) => { g.fillStyle = css(mix(c, [255, 245, 210], k % 9 / 40)); g.beginPath(); g.arc(u, v, w * (1 - 0.45 * k / 60), 0, 7); g.fill(); }); for (const [t, d] of [[8, -1], [16, 1], [25, -1]] as const) { const [u, v] = p[t]!; g.fillStyle = css(mix(GREEN, c, t % 2 * 0.3)); g.beginPath(); g.moveTo(u, v); g.quadraticCurveTo(u + l * 0.02, v + d * l * 0.16, u + l * 0.16, v + d * l * 0.17); g.quadraticCurveTo(u + l * 0.13, v + d * l * 0.02, u, v); g.fill(); } g.restore(); };
