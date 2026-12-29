@@ -1,4 +1,4 @@
-# Puts this copy of the game on the web after every push to main: https://sunamys.github.io/ruins-arena-next/
+# Puts this copy of the game on the web after every push to main: https://sunamys.github.io/ruins-arena/
 # Needs one setting, once: repository Settings, Pages, Source: "GitHub Actions".
 name: Web version
 on:

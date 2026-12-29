@@ -2,16 +2,16 @@
 
 A third-person 5v5 PvP arena game against bots or online with friends, for the browser now and Steam later. See `README.md` for controls and the file map. The owner also keeps a private "Ruins arena: game note" document, which holds the play link; ask them for its link if you don't have it.
 
-## This is a separate copy
+## Which repository this is
 
-This repository, `ruins-arena-next`, was copied from `Sunamys/ruins-arena` at commit 5316bc4 for a new round of edits. The original is the live game. Until the owner says otherwise, work here must not touch it: do not push to `ruins-arena`, and skip steps 5 and 6 of "After every change", because that play link and the game note belong to the original. This copy has its own web version for playing with friends, https://sunamys.github.io/ruins-arena-next/, which the owner asked for. This copy has its own private play link, https://claude.ai/artifact/1dpvW2ybS31cDyxxhVkL6N, made of `dist/index.html`: update that one after every change. The owner also asked for this repository to be updated (committed and pushed) at the end of every task, without being asked again.
+This is `Sunamys/ruins-arena`, the main game. On 29 December 2026 the owner had everything made in the copy `Sunamys/ruins-arena-next` (up to its commit 3c96d33) put here. Large changes are now tried in `ruins-arena-next` first. Do not bring them here until the owner asks. The web version of this repository is https://sunamys.github.io/ruins-arena/.
 
 ## Where things stand (29 December 2026)
 
 Everything asked for so far is done, pushed and live; nothing is half built. Read this file first, then `README.md`. The last round: the raid removed, damage down 20%, Arthur with Excalibur alone, a nearer camera, every sound and the match song made anew, the big-studio staging, longer matches with a score to win, abilities that no hit interrupts, Arthur's melee changing with Excalibur drawn, Deadlock's momentum, lower and slower jumps, a golden aura on Arthur's block with Excalibur drawn, melee by direction for Arthur, free for all, no cooldowns, melee on the right mouse button in place of the other fire, Magdalene's beam as her shot, and Arthur's flying cuts.
 
 - **Waiting for the owner's ear and eye:** the song and all the new sounds (nobody has heard them, only measured), the camera's distance (set by eye, because Deadlock's numbers could not be found), the feel of the new momentum, and speed on a real graphics card.
-- **To update the play link:** `publish_files` of the `claude-artifacts` server, slug `05244f18-3426-4361-90c8-78334411c39b`, `index.html` from `dist/index.html`, with the version that `list_files` gives as `base_version`. Call it updated, not published: it is private.
+- The play link and the game note of this repository are the owner's older ones: ask them for the links.
 - Work may be asked for while other work is running. Finish both, and answer for all of it at the end.
 - They/them for the owner, who prefers short, plain answers.
 
@@ -104,7 +104,7 @@ Everything asked for so far is done, pushed and live; nothing is half built. Rea
 1. `npx tsc --noEmit`, `npm test` and `npm run build`.
 2. Look at it and measure it with the scripts below. You cannot hear sounds, so say so and ask the owner to listen.
 3. Commit and push to `main`. The owner asked for no pull requests.
-4. The web version, https://sunamys.github.io/ruins-arena-next/, deploys itself from `main`. Check that the page is about 1 MB; about 5 KB means the raw source was published, because the Pages source was set to a branch instead of GitHub Actions.
+4. The web version, https://sunamys.github.io/ruins-arena/, deploys itself from `main`. Check that the page is about 1 MB; about 5 KB means the raw source was published, because the Pages source was set to a branch instead of GitHub Actions.
 5. Update the play link (a private Claude artifact made of the single file `dist/index.html`). It does not follow GitHub by itself.
 6. Update the game note without being asked, and tell the owner what changed.
 
