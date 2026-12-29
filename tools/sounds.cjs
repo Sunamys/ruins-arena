@@ -1,13 +1,14 @@
 // Records the game's own sounds to dist/checks/*.wav and prints peak, loudness and balance: node tools/sounds.cjs orc-gun human-light elf-heavy orc-block ...
-// Kinds: gun (shots and hits), only (shots alone), alt (the other fire), light, heavy, smash, cue, block, crush (a full charge on a block), star (the Elf's ultimate), ting (bullets on a block), head, perfect, faith, mend, night, dawn, judged and smite (Magdalene's), kill (three in a row), assist, crowd. A peak of 1.00 with many clipped samples is too loud.
+// Kinds: gun (shots and hits), only (shots alone), alt (the other fire), light, heavy, smash, cue, block, crush (a full charge on a block), star (the Elf's ultimate), ting (bullets on a block), head, perfect, faith, mend, night, dawn (Magdalene's), kill (three in a row), assist, crowd. A peak of 1.00 with many clipped samples is too loud.
 const { open, out } = require('./page.cjs'), fs = require('node:fs');
 (async () => {
-  for (const mode of process.argv.slice(2)) {
-    const { b, p } = await open({ width: 400, height: 260 }, () => { const O = OfflineAudioContext; window.AudioContext = function () { const c = new O(1, 48000 * 4, 48000); (window.ctxs ??= []).push(c); return c; }; localStorage.setItem('arena.music', '1'); });
+  // One page and one long recording for them all, five seconds each, because opening the game takes far longer than any sound.
+  const modes = process.argv.slice(2), { b, p } = await open({ width: 400, height: 260 }, `(${() => { const O = OfflineAudioContext; window.AudioContext = function () { const c = new O(1, 48000 * 5 * COUNT, 48000); (window.ctxs ??= []).push(c); return c; }; localStorage.setItem('arena.music', '1'); }})()`.replace('COUNT', String(process.argv.length - 2)));
     await p.evaluate(() => document.querySelector('#play').click());
-    const d = await p.evaluate(async mode => {
-      const { me, match: m, view } = game(), [k, a] = mode.split('-'), c = ctxs[0], o = m.units[5]; m.step = () => {}; m.events = []; Object.assign(o, { x: me.x + 60, y: me.y }); me.cls = o.cls = k;
-      const ev = e => view.event({ x: me.x, y: me.y, aim: 0, ...e }, m, me), at = (t, f) => c.suspend(t).then(() => { f(); c.resume(); }), swing = (u, kind, tgt) => { u.melee = { kind, phase: 'wind', t: 0, hit: [], tgt }; ev({ type: 'swing', id: u.id, heavy: kind === 'heavy' }); };
+    const all = await p.evaluate(async modes => {
+      const { me, match: m, view } = game(), c = ctxs[0], o = m.units[5]; m.step = () => {}; m.events = []; Object.assign(o, { x: me.x + 60, y: me.y });
+      modes.forEach((mode, turn) => { const [k, a] = mode.split('-');
+      const ev = e => view.event({ x: me.x, y: me.y, aim: 0, ...e }, m, me), at = (t, f) => c.suspend(turn * 5 + t).then(() => { me.cls = o.cls = k; f(); c.resume(); }), swing = (u, kind, tgt) => { u.melee = { kind, phase: 'wind', t: 0, hit: [], tgt }; ev({ type: 'swing', id: u.id, heavy: kind === 'heavy' }); };
       if (a === 'gun') { const [gap, n] = { orc: [0.85, 4], elf: [0.7, 4], human: [0.115, 24] }[k]; for (let i = 0; i < n; i++) at(0.1 + i * gap, () => { ev({ type: 'shot', id: 0 }); for (let j = 0; j < (k === 'orc' ? 7 : 1); j++) ev({ type: 'dmg', id: 5, by: 0, n: k === 'elf' ? 41 : 9, melee: false, gun: true }); }); }
       if (a === 'only') for (let i = 0; i < (k === 'human' ? 12 : 1); i++) at(0.1 + i * 0.115, () => ev({ type: 'shot', id: 0 }));
       if (a === 'alt') at(0.1, () => ev({ type: 'shot', id: 0, alt: true }));
@@ -18,13 +19,15 @@ const { open, out } = require('./page.cjs'), fs = require('node:fs');
       if (a === 'lake') { at(0.1, () => ev({ type: 'cast', id: 0, slot: 'e' })); at(0.6, () => ev({ type: 'lake', id: 0, x: me.x, y: me.y, z: 0, n: 1 })); } if (a === 'horse') at(0.1, () => ev({ type: 'cast', id: 0, slot: 'q' })); if (a === 'table') at(0.1, () => ev({ type: 'cast', id: 0, slot: 'c' })); if (a === 'excalibur') { at(0.1, () => ev({ type: 'claim', id: 0 })); at(0.88, () => ev({ type: 'excalibur', id: 0, x: me.x, y: me.y })); } if (a === 'crash') at(0.1, () => ev({ type: 'crash', id: 5, nx: 1, ny: 0 })); if (a === 'stone') at(0.1, () => ev({ type: 'slab', id: 0, x: me.x, y: me.y, up: true })); if (a === 'cue') at(0.1, () => swing(o, 'heavy', me.id)); if (a === 'block') at(0.1, () => ev({ type: 'blocked', id: 0, by: 5, saved: -1 }));
       if (a === 'star') for (let k = 0; k < 12; k++) at(0.1 + k * 0.09, () => ev({ type: 'star', id: 0, n: k }));
       if (a === 'crush') at(0.1, () => ev({ type: 'blocked', id: 0, by: 5, saved: -1, crush: true }));
-      if (a === 'faith' || a === 'night' || a === 'dawn') at(0.1, () => ev({ type: 'cast', id: 0, slot: { faith: 'q', night: 'r', dawn: 'c' }[a] })); if (a === 'mend') at(0.1, () => ev({ type: 'heal', id: 0, n: 200, holy: true })); if (a === 'judged' || a === 'smite') [5, 6, 7, 8].forEach(id => { Object.assign(m.units[id], { x: me.x + 60, y: me.y }); at(0.1 + id * 0.05, () => ev({ type: a, id, n: 300, x: me.x, y: me.y })); });
+      if (a === 'faith' || a === 'night' || a === 'dawn') at(0.1, () => ev({ type: 'cast', id: 0, slot: { faith: 'q', night: 'r', dawn: 'c' }[a] })); if (a === 'mend') at(0.1, () => ev({ type: 'heal', id: 0, n: 200, holy: true }));
       if (a === 'perfect') at(0.1, () => ev({ type: 'perfect', id: 0 }));
       if (a === 'ting') [0.1, 0.8, 1.5].forEach(t => at(t, () => { for (let j = 0; j < (k === 'orc' ? 7 : 1); j++) ev({ type: 'deflect', id: 0 }); }));
       if (a === 'kill') [0.1, 1.2, 2.3].forEach(t => at(t, () => ev({ type: 'kill', id: 5, by: 0, with: [] }))); if (a === 'assist') at(0.1, () => ev({ type: 'kill', id: 5, by: 1, with: [0] }));
       if (a === 'crowd') for (let i = 0; i < 36; i++) at(0.1 + i * 0.09, () => { const u = m.units[i % 10]; ev({ type: 'shot', id: u.id }); ev({ type: 'dmg', id: (i + 5) % 10, by: u.id, n: 20, melee: i % 5 === 0, gun: i % 5 !== 0 }); });
+      });
       return Array.from((await c.startRendering()).getChannelData(0));
-    }, mode); await b.close();
+    }, modes); await b.close();
+  for (const [turn, mode] of modes.entries()) { const d = all.slice(turn * 240000, (turn + 1) * 240000);
     const f = Buffer.alloc(44 + d.length * 2); f.write('RIFF'); f.writeUInt32LE(36 + d.length * 2, 4); f.write('WAVEfmt ', 8); f.writeUInt32LE(16, 16); f.writeUInt16LE(1, 20); f.writeUInt16LE(1, 22); f.writeUInt32LE(48000, 24); f.writeUInt32LE(96000, 28); f.writeUInt16LE(2, 32); f.writeUInt16LE(16, 34); f.write('data', 36); f.writeUInt32LE(d.length * 2, 40); d.forEach((v, i) => f.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(v * 32767))), 44 + i * 2)); fs.writeFileSync(`${out}/${mode}.wav`, f);
     let peak = 0, clip = 0, loud = 0, sum = 0; for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); peak = Math.max(peak, v); if (v > 0.999) clip++; sum += v * v - (i >= 2400 ? d[i - 2400] ** 2 : 0); loud = Math.max(loud, Math.sqrt(Math.max(0, sum) / 2400)); }
     console.log(mode.padEnd(16), 'peak', peak.toFixed(2), 'clipped', clip, 'loudest 50 ms', loud.toFixed(3)); if (!peak) process.exitCode = 1;

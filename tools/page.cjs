@@ -4,7 +4,7 @@ const out = path.join(__dirname, '..', 'dist', 'checks'); fs.mkdirSync(out, { re
 exports.out = out;
 exports.open = async (size = { width: 1000, height: 620 }, before) => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: size }); p.setDefaultTimeout(50000);
-  p.on('pageerror', e => { console.log('PAGE ERROR', e.message); process.exitCode = 1; }); if (before) await p.addInitScript(before);
+  p.on('pageerror', e => { console.log('PAGE ERROR', e.message); process.exitCode = 1; }); if (before) await p.addInitScript(typeof before === 'string' ? { content: before } : before);
   await p.goto('file://' + path.join(__dirname, '..', 'dist', 'index.html')); await p.waitForSelector('#play:not(:disabled)'); return { b, p };
 };
 exports.png = (name, url) => fs.writeFileSync(path.join(out, name), Buffer.from(url.split(',')[1], 'base64'));

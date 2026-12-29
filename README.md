@@ -59,7 +59,7 @@ These are the usual keys. **Key bindings**, on the start screen and in the Esc m
 - `src/avalon.ts`: Arthur's legend: Excalibur in its stone, his horse, the Lady of the Lake, the Round Table.
 - `src/view.ts`: effects, aiming and radar.
 - `src/camera.ts`: the follow camera.
-- `src/audio.ts`: sounds, all generated in code.
+- `src/foley.ts`: every sound, modelled from struck, blown, plucked and dripping things; `src/bake.ts` makes them in a worker, and `src/audio.ts` mixes them.
 - `src/music.ts`: the match tune, mixed in code.
 - `src/keys.ts`: which key does what, saved in the browser.
 - `src/icons.ts`: the ability miniatures.
