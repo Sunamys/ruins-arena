@@ -4,7 +4,7 @@ import '@fontsource/alegreya/latin-800.css';
 import './style.css';
 import './book.css';
 
-import { VAULTS, nearness, AERIAL, AIRDASH, STEEP, CLASSES, DT, FLOW, MATCH, Match, BLOCK, FORSAKEN, TEAM_SIZE, idle, room as holds, type Cls, type Ev, type Input, type Slot, type Unit } from './sim';
+import { VAULTS, nearness, AERIAL, AIRDASH, STEEP, CLASSES, DT, FLOW, LIMIT, clock, Match, BLOCK, FORSAKEN, TEAM_SIZE, idle, room as holds, type Cls, type Ev, type Input, type Slot, type Unit } from './sim';
 import { Brain } from './bots';
 import { EVERY, GuestGame, HostGame, NAMES, PROTO, cleanName, fill, isCls, lean, type Bots, type Player, type Seat } from './net';
 import { canPlay, host, inviteCode, inviteLink, join, newCode, type Wire } from './link';
@@ -63,7 +63,7 @@ function stop() { go(false); if (locked()) document.exitPointerLock(); $('board'
 function setup(player: boolean) {
   const skill = +$<HTMLSelectElement>('skill').value, m = new Match(1 + Math.floor(Math.random() * 2e9)); brains = []; let n = 0;
   const [ally, enemy] = player ? limits() : [TEAM_SIZE, TEAM_SIZE]; [pick, ...fill([pick], Math.min(TEAM_SIZE, 1 + ally))].forEach((c, i) => { const you = player && !i; m.add(0, c, you ? 'You' : NAMES[n++]!, !you); brains.push(you ? null : new Brain(player ? 0.45 : 0.6)); }); fill([], enemy).forEach(c => { m.add(1, c, NAMES[n++]!, true); brains.push(new Brain(player ? skill : 0.6)); });
-  match = m; me = m.units[0]!; prev = []; view.reset(); m.events = []; attract = !player;
+  if (player) m.goal = goal(); match = m; me = m.units[0]!; prev = []; view.reset(); m.events = []; attract = !player;
 }
 // ---- Staging: the title, washes of ink between scenes, the flight into a match and its ending.
 /** Tests and people who asked for less motion get none of it. */ const plainly = navigator.webdriver && !location.search.includes('show') || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -136,7 +136,7 @@ function marks() {
 }
 function hud(dt: number) {
   if (docked !== me.cls) dock();
-  meter(match!, dt); const m = match!;  const c = CLASSES[me.cls], left = Math.max(0, MATCH - m.time); text($('s0'), `${Math.floor(m.score[0])}%`); text($('s1'), `${Math.floor(m.score[1])}%`); text($('clock'), `${left / 60 | 0}:${String(left % 60 | 0).padStart(2, '0')}`); { const o = m.wisp.owner; $('wisp').className = o < 0 ? '' : 't' + o; $('wisp').style.setProperty('--n', `${Math.round(nearness(me, m.wisp) * 100)}%`); }
+  meter(match!, dt); const m = match!;  const c = CLASSES[me.cls], left = Math.max(0, clock(m.goal) - m.time); text($('s0'), String(Math.floor(m.score[0]))); text($('s1'), String(Math.floor(m.score[1]))); text($('clock'), `To ${m.goal} · ${left / 60 | 0}:${String(left % 60 | 0).padStart(2, '0')}`); { const o = m.wisp.owner; $('wisp').className = o < 0 ? '' : 't' + o; $('wisp').style.setProperty('--n', `${Math.round(nearness(me, m.wisp) * 100)}%`); }
   life(c.hp);
   const drawn = !!m.waiting(me); boxes.forEach((b, i) => { const [l, t, ok] = b.get(), ult = i === 3; if (i === 2) b.el.classList.toggle('again', drawn); b.shade.style.transform = `scaleY(${ult ? 1 - me.ult / 100 : i === 4 ? 1 - me.stam : Math.min(1, l / t)})`; text(b.num, i === 4 ? me.broken > 0 ? String(Math.ceil(me.broken)) : '' : ult ? (me.ult < 100 ? `${Math.floor(me.ult)}%` : '') : l > 0 ? (l < 1 ? l.toFixed(1) : String(Math.ceil(l))) : ''); b.el.classList.toggle('no', !ok && l <= 0 && !ult); b.el.classList.toggle('up', ult && ok); if (i === 4) b.el.classList.toggle('low', me.stam < 0.3); });
 
@@ -161,7 +161,7 @@ function events(m: Match) {
     if (e.type === 'dmg' && e.melee && e.by === me.id) rumble(0.8, 0.4, 90); if (e.type === 'dmg' && e.id === me.id) rumble(Math.min(1, e.n / 60), 0.3, 120); if (e.type === 'kill' && e.id === me.id && e.by !== me.id) slayer = m.units[e.by]!;
     if (e.type === 'kill') { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('span'), k = m.units[e.by]!, v = m.units[e.id]!; a.className = 't' + k.team; a.textContent = k.name; b.className = 't' + v.team; b.textContent = v.name; d.append(a, e.head ? ' headshot ' : ' beat ', b); $('feed').append(d); setTimeout(() => d.remove(), 5000); while ($('feed').children.length > 5) $('feed').firstChild!.remove(); if (e.by === me.id && v.team !== me.team) pop('kill', ['Kill', 'Double kill', 'Triple kill', 'Quadruple kill', 'Rampage'][Math.min(5, view.streak) - 1] ?? 'Kill', e.head ? `${v.name}, headshot` : v.name); else if (e.with.includes(me.id)) pop('assist', 'Assist', v.name); }
     else if (e.type === 'deny') { if (e.id === me.id) say(e.why, 0.8); }
-    else if (e.type === 'over') { go(false); if (locked()) document.exitPointerLock(); const [a, b] = (me.team ? [m.score[1], m.score[0]] : m.score).map(n => Math.round(n * 10) / 10) as [number, number], guest = net?.kind === 'guest'; $('again').hidden = guest; $('back').textContent = net ? 'Back to lobby' : 'Change class'; const head = a === b ? 'Draw' : a > b ? 'Victory' : 'Defeat', tail = `${Math.floor(a)}% to ${Math.floor(b)}%`; sfx.finale(a >= b); curtain(head, tail, a >= b, () => { board(a === b ? 'Draw' : a > b ? `Victory, ${Math.floor(a)}% to ${Math.floor(b)}%` : `Defeat, ${Math.floor(a)}% to ${Math.floor(b)}%`, true); (guest ? $('back') : $('again')).focus(); }); }
+    else if (e.type === 'over') { go(false); if (locked()) document.exitPointerLock(); const [a, b] = (me.team ? [m.score[1], m.score[0]] : m.score).map(n => Math.round(n * 10) / 10) as [number, number], guest = net?.kind === 'guest'; $('again').hidden = guest; $('back').textContent = net ? 'Back to lobby' : 'Change class'; const head = a === b ? 'Draw' : a > b ? 'Victory' : 'Defeat', tail = `${Math.floor(a)} to ${Math.floor(b)}`; sfx.finale(a >= b); curtain(head, tail, a >= b, () => { board(a === b ? 'Draw' : a > b ? `Victory, ${Math.floor(a)} to ${Math.floor(b)}` : `Defeat, ${Math.floor(a)} to ${Math.floor(b)}`, true); (guest ? $('back') : $('again')).focus(); }); }
   }
   m.events = [];
 }
@@ -205,18 +205,20 @@ function frame(now: number) {
 }
 // ---- Online: one browser hosts the match, the others connect to it with an invite link.
 interface Hosting { kind: 'host'; code: string; stop: () => void; wires: Map<string, { w: Wire; at: number }>; players: Player[]; game: HostGame | null; heard: Ev[] }
-interface Visiting { kind: 'guest'; wire: Wire; id: string; players: Player[]; bots: Bots; playing: boolean; game: GuestGame | null; heard: number }
+interface Visiting { kind: 'guest'; wire: Wire; id: string; players: Player[]; bots: Bots; goal: number; playing: boolean; game: GuestGame | null; heard: number }
 let net: Hosting | Visiting | null = null, last2 = 0;
 const nameBox = $<HTMLInputElement>('name'), myName = () => cleanName(nameBox.value), note = (s: string) => { $('netmsg').textContent = s; };
 const tell = (m: unknown) => { if (net?.kind === 'host') for (const { w } of net.wires.values()) w.send(m); };
 /** How many bots each team may have, from the two menus. */
 const limits = (): Bots => [+$<HTMLSelectElement>('bots0').value, +$<HTMLSelectElement>('bots1').value];
+/** Points that win, from the menu beside the bots' skill. */
+const goal = () => +$<HTMLSelectElement>('goal').value || LIMIT;
 /** The options under the opening page. In a lobby they are always out. */ let opened = false;
 /** Show who is in the lobby, and pass it on to the guests when we are the host. */
 function room() {
-  text($('lead'), 'Two teams of wish seekers chase the Holy Grail. Stay close to it to fill your wish: first to 100% wins.'); q1('#bots span').textContent = 'Bot skill'; q1('#teams h3').textContent = 'Red team'; $('blue').hidden = $('to0').hidden = false;
-  $('lobby').classList.toggle('together', !!net); $('offline').hidden = !!net; $('teams').hidden = !net; $('invite').hidden = net?.kind !== 'host'; $('how').hidden = $('skills').hidden = !!net; $('more').hidden = !net && !opened; for (const k of ['bots', 'fill0', 'fill1']) $(k).hidden = net?.kind === 'guest'; q1('#fill0 span').textContent = net ? 'Red bots' : 'Ally bots'; q1('#fill1 span').textContent = net ? 'Blue bots' : 'Enemy bots'; $('quit').textContent = net?.kind === 'host' ? 'Close lobby' : 'Leave lobby'; const p = $<HTMLButtonElement>('play'); p.disabled = false; p.textContent = 'Start match'; if (!net) return;
-  if (net.kind === 'host') { $<HTMLInputElement>('url').value = inviteLink(net.code); for (const [id, { w }] of net.wires) w.send({ t: 'room', you: id, players: net.players, bots: limits(), playing: !!net.game && !net.game.match.over }); } else { p.disabled = !net.playing; p.textContent = net.playing ? 'Join match' : 'Waiting for the host'; }
+  text($('lead'), 'Two teams of wish seekers chase the Holy Grail. Stay close to it to fill your wish: first to ' + (net?.kind === 'guest' ? net.goal : goal()) + ' points wins.'); q1('#bots span').textContent = 'Bot skill'; q1('#teams h3').textContent = 'Red team'; $('blue').hidden = $('to0').hidden = false;
+  $('lobby').classList.toggle('together', !!net); $('offline').hidden = !!net; $('teams').hidden = !net; $('invite').hidden = net?.kind !== 'host'; $('how').hidden = $('skills').hidden = !!net; $('more').hidden = !net && !opened; for (const k of ['bots', 'fill0', 'fill1', 'aims']) $(k).hidden = net?.kind === 'guest'; q1('#fill0 span').textContent = net ? 'Red bots' : 'Ally bots'; q1('#fill1 span').textContent = net ? 'Blue bots' : 'Enemy bots'; $('quit').textContent = net?.kind === 'host' ? 'Close lobby' : 'Leave lobby'; const p = $<HTMLButtonElement>('play'); p.disabled = false; p.textContent = 'Start match'; if (!net) return;
+  if (net.kind === 'host') { $<HTMLInputElement>('url').value = inviteLink(net.code); for (const [id, { w }] of net.wires) w.send({ t: 'room', you: id, players: net.players, bots: limits(), goal: goal(), playing: !!net.game && !net.game.match.over }); } else { p.disabled = !net.playing; p.textContent = net.playing ? 'Join match' : 'Waiting for the host'; }
   const id = net.kind === 'host' ? 'host' : net.id, mine = net.players.find(q => q.id === id)?.team, bots = net.kind === 'host' ? limits() : net.bots;
   for (const t of [0, 1] as const) { const on = net.players.filter(q => q.team === t); $('team' + t).replaceChildren(...Array.from({ length: TEAM_SIZE }, (_, i) => { const li = document.createElement('li'), q = on[i]; li.textContent = q ? `${q.name}${q.id === id ? ' (you)' : q.id === 'host' ? ' (host)' : ''}, ${i < TEAM_SIZE ? CLASSES[q.cls].name : 'waiting for a place'}` : i < on.length + bots[t] ? 'Bot' : 'Empty'; if (!q) li.className = 'bot'; return li; })); const b = $<HTMLButtonElement>('to' + t); b.disabled = mine === t || on.length >= TEAM_SIZE; b.textContent = mine === t ? 'Your team' : on.length >= TEAM_SIZE ? 'Full' : 'Join this team'; }
 }
@@ -252,16 +254,16 @@ function greet(w: Wire) {
   w.onPacket = b => { const g = h.wires.get(w.id); if (g) { g.at = performance.now(); h.game?.receive(w.id, b); } };
   w.onClose = () => { if (!h.wires.delete(w.id)) return; h.players = h.players.filter(q => q.id !== w.id); h.game?.leave(w.id); if (net === h) { if (h.game) tell({ t: 'seats', seats: h.game.seats() }); room(); } };
 }
-function startOnline() { const h = net as Hosting; h.game = new HostGame(h.players, +$<HTMLSelectElement>('skill').value, 1 + Math.floor(Math.random() * 2e9), limits()); h.heard = []; const seats = h.game.seats(); for (const [id, g] of h.wires) { g.at = performance.now(); if (h.game.who.indexOf(id) < 0) g.w.send({ t: 'note', why: 'The match is full. You are next if someone leaves.' }); else g.w.send({ t: 'start', you: h.game.who.indexOf(id), seats }); } room(); seat(h.game.match, h.game.who.indexOf('host')); }
+function startOnline() { const h = net as Hosting; h.game = new HostGame(h.players, +$<HTMLSelectElement>('skill').value, 1 + Math.floor(Math.random() * 2e9), limits()); h.game.match.goal = goal(); h.heard = []; const seats = h.game.seats(); for (const [id, g] of h.wires) { g.at = performance.now(); if (h.game.who.indexOf(id) < 0) g.w.send({ t: 'note', why: 'The match is full. You are next if someone leaves.' }); else g.w.send({ t: 'start', you: h.game.who.indexOf(id), seats }); } room(); seat(h.game.match, h.game.who.indexOf('host')); }
 function seat(m: Match, you: number) { match = m; me = m.units[you]!; prev = []; acc = 0; last2 = performance.now(); view.reset(); attract = false; enter(); setTimeout(() => { if (live && !locked()) say('Click to look around', 3); }, 600); }
 let joining = false, rest = 0;
 async function visit(code: string) {
   if (joining) return; joining = true; $('retry').hidden = true; busy('Joining your friend’s game…');
   try {
-    const wire = await join(code, n => note(`Still trying to join your friend’s game (try ${n} of 3)…`)), g: Visiting = net = { kind: 'guest', wire, id: '', players: [], bots: [TEAM_SIZE, TEAM_SIZE], playing: false, game: null, heard: performance.now() };
+    const wire = await join(code, n => note(`Still trying to join your friend’s game (try ${n} of 3)…`)), g: Visiting = net = { kind: 'guest', wire, id: '', players: [], bots: [TEAM_SIZE, TEAM_SIZE], goal: LIMIT, playing: false, game: null, heard: performance.now() };
     wire.onClose = () => { if (net === g) quit('The host closed the game, or the connection was lost.'); }; wire.onPacket = b => { g.heard = performance.now(); g.game?.receive(b); };
-    wire.onMessage = raw => { const m = raw as { t: string; why: string; you: string & number; players: Player[]; bots: Bots; playing: boolean; seats: Seat[]; e: Ev[]; s: [number, number] }; if (net !== g || !m) return; if (!g.game || g.game.match.over) g.heard = performance.now();
-      if (m.t === 'room') { g.id = m.you; g.players = m.players; g.bots = m.bots; g.playing = m.playing; room(); if (!g.game) note(m.playing ? 'The match has started. Pick a team and jump in.' : 'You are in. Pick a class and a team.'); }
+    wire.onMessage = raw => { const m = raw as { t: string; why: string; you: string & number; players: Player[]; bots: Bots; goal: number; playing: boolean; seats: Seat[]; e: Ev[]; s: [number, number] }; if (net !== g || !m) return; if (!g.game || g.game.match.over) g.heard = performance.now();
+      if (m.t === 'room') { g.id = m.you; g.players = m.players; g.bots = m.bots; g.goal = m.goal; g.playing = m.playing; room(); if (!g.game) note(m.playing ? 'The match has started. Pick a team and jump in.' : 'You are in. Pick a class and a team.'); }
       else if (m.t === 'start') { g.game = new GuestGame(m.seats, m.you); g.heard = performance.now(); seat(g.game.match, m.you); }
       else if (m.t === 'seats') g.game?.roster(m.seats); else if (m.t === 'ev') { if (g.game) { g.game.hear(document.hidden ? m.e.filter(e => e.type === 'over') : m.e); if (m.e.some(e => e.type === 'over')) g.game.match.score = m.s; } }
       else if (m.t === 'stop') { g.game = null; lobby(); note('The host ended the match.'); } else if (m.t === 'note') note(m.why); else if (m.t === 'no') quit(m.why); else if (m.t === 'bye') quit('The host closed the lobby.'); };
@@ -305,6 +307,7 @@ let ready = false, scores = false, /** Whether a match fills the screen. */ wide
 function open() { if ($('title').hidden) return; unlock(); sfx.page(); wash(() => { $('title').hidden = true; $('lobby').hidden = false; view.stage(null); }); }
 /** How far the opening has come, on the title. */ const progress = async (q: number, s: string) => { $('bar').style.setProperty('--q', String(q)); $('load').textContent = s; await new Promise(r => setTimeout(r, 30)); };
 async function boot() {
+  { const g = $<HTMLSelectElement>('goal'); g.value = String(store.get('goal', LIMIT)); if (!g.value) g.value = String(LIMIT); g.onchange = () => { store.set('goal', goal()); room(); }; }
   /* The web version can be installed like any other game. The single-file copy has no such files beside it. */ if (/github\.io$/.test(location.hostname)) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.webmanifest'; document.head.append(l); }
   { const o = $('wide'), show = () => { o.textContent = `Fill the screen ${wide ? 'on' : 'off'}`; o.hidden = !document.fullscreenEnabled; }; o.onclick = () => { wide = !wide; store.set('wide', wide ? 1 : 2); show(); }; show(); }
   // The book answers the hand: a quill for what is pointed at, a page for what is pressed.

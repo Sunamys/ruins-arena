@@ -2,7 +2,7 @@
 
 A 5v5 arena game for the browser with a watercolor look and a camera behind the player. Three classes (King Arthur, Lilith, an elf, and Magdalene, a human) chase the Holy Grail with guns, abilities, light and heavy melee, and a block. This is a prototype: play against bots, or online with friends and bots in the empty places.
 
-In the arena, both teams are wish seekers after the Holy Grail, which wanders among the stones of Stonehenge and flees from whoever follows it, a little slower than anyone runs. Your team gains progress for everyone near it, faster the closer they are, and both teams can gain at once. First to 100% wins, or whoever has more after fourteen minutes. Kills give no progress; they clear the way to the Grail.
+In the arena, both teams are wish seekers after the Holy Grail, which wanders among the stones of Stonehenge and flees from whoever follows it, a little slower than anyone runs. Your team gains progress for everyone near it, faster the closer they are, and both teams can gain at once. First to 100 points wins, or whoever has more after fourteen minutes. The opening page sets another score to win, from 25 to 300, and the clock follows it. Kills give no progress; they clear the way to the Grail.
 
 ## Run it
 

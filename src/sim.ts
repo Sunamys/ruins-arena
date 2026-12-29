@@ -8,6 +8,8 @@ export const idle = (): Input => ({ mx: 0, my: 0, aim: 0, tx: 0, ty: 0, fire: fa
 /** Every damage number in the game is written as it was at first, times this. The owner had it all cut by 35%, and later by another 20%. */
 export const HARM = 0.52;
 export const W = 2600, H = 2600, DT = 1 / 60, R = 17, LIMIT = 100, MATCH = 840, TEAM_SIZE = 5;
+/** Seconds on the clock of a match played to `goal` points: `MATCH` for the usual hundred, and as much more or less as the goal is. */
+export const clock = (goal: number) => MATCH * goal / LIMIT;
 /** The arena is round: a grassy bank stands `RIM` from the middle. */
 export const RIM = 1240;
 /** One stone, seen from above as a `w` by `d` box around its middle, turned by `a`, and solid from `lo` to `top`. A lintel has `lo` above the ground. `capped` marks an upright with a lintel on it, so nobody stands on its own top. */
@@ -275,6 +277,7 @@ export function roofAt(x: number, y: number, z: number) { let r = Infinity; for 
 
 export class Match {
   units: Unit[] = []; shots: Shot[] = []; fields: Field[] = []; wisp: Wisp = { x: W / 2, y: H / 2, vx: 0, vy: 0, gx: W / 2, gy: H / 2, t: 0, think: 0, dir: 0, owner: -1, calm: 0 }; score: [number, number] = [0, 0]; time = 0; over = false; events: Ev[] = []; seed: number; /** When each fighter was last hurt (or mended) by each other one, for assists. Only the host's copy matters, so it is not sent to guests. */ private harm: number[][] = []; private aid: number[][] = [];
+  /** Points that win. The one who starts the match picks it. */ goal: number = LIMIT;
   constructor(seed = 1) { this.seed = seed; }
   rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
 
@@ -302,7 +305,7 @@ export class Match {
     const order = Math.round(this.time / DT) % 2 ? this.units : [...this.units].reverse(); // take turns going first, so neither team gets an edge
     for (const u of order) { const i = inputs[u.id] ?? u.prev; if (u.out) continue; if (!u.alive) { if ((u.respawn -= DT) <= 0) this.spawn(u); u.prev = { ...i }; continue; } this.tick(u, i); u.prev = { ...i }; }
     this.stepShots(); this.stepFields();  this.stepWisp();
-    if (this.score[0] >= LIMIT || this.score[1] >= LIMIT || this.time >= MATCH) { this.over = true; this.events.push({ type: 'over' }); }
+    if (this.score[0] >= this.goal || this.score[1] >= this.goal || this.time >= clock(this.goal)) { this.over = true; this.events.push({ type: 'over' }); }
   }
   
   
@@ -599,7 +602,7 @@ export class Match {
     o.calm = 0; o.stealth = 0; o.hex = 0; if (!poison) o.sleep = 0; o.hp -= n; 
     if (s.team !== o.team) { (this.harm[o.id] ??= [])[by] = this.time; s.ult = Math.min(100, s.ult + n * 0.045); }
     this.events.push({ type: 'dmg', id: o.id, by, n: Math.max(1, Math.round(n)), x: o.x, y: o.y, melee: melee && !tick, gun, head });
-    if (o.hp <= 0) { o.hp = 0; o.alive = false; o.climb = null; o.respawn = 4.5; o.d++; /* Killing a friend earns nothing, and gives the other side one percent. Other kills score nothing: they only clear the way to the wisp. */ const own = s.team === o.team, side = o.team === 0 ? 1 : 0; if (!own) { s.k++; s.ult = Math.min(100, s.ult + 10); } if (own) this.score[side]++; const late = (t?: number) => t !== undefined && this.time - t <= ASSIST; this.events.push({ type: 'kill', id: o.id, by, head, with: own ? [] : this.units.filter(q => q !== s && q.team === s.team && !q.out && (late(this.harm[o.id]?.[q.id]) || late(this.aid[s.id]?.[q.id]))).map(q => q.id) }); this.harm[o.id] = []; this.aid[o.id] = []; }
+    if (o.hp <= 0) { o.hp = 0; o.alive = false; o.climb = null; o.respawn = 4.5; o.d++; /* Killing a friend earns nothing, and gives the other side one point. Other kills score nothing: they only clear the way to the wisp. */ const own = s.team === o.team, side = o.team === 0 ? 1 : 0; if (!own) { s.k++; s.ult = Math.min(100, s.ult + 10); } if (own) this.score[side]++; const late = (t?: number) => t !== undefined && this.time - t <= ASSIST; this.events.push({ type: 'kill', id: o.id, by, head, with: own ? [] : this.units.filter(q => q !== s && q.team === s.team && !q.out && (late(this.harm[o.id]?.[q.id]) || late(this.aid[s.id]?.[q.id]))).map(q => q.id) }); this.harm[o.id] = []; this.aid[o.id] = []; }
   }
 
   private swing(u: Unit, kind: 'light' | 'heavy') { u.safe = 0; u.hold = u.want = 0; u.jab = kind === 'light' && u.jabT > 0 && u.jab < MELEE.chain - 1 ? u.jab + 1 : 0; u.jabT = 0; u.melee = { kind, phase: 'wind', t: 0, hit: [] }; if (kind === 'light' && (u.air || spins(u))) { u.melee.sky = true; if (!u.air) u.melee.top = true; u.jab = 0; if (u.air) { u.fast = false; u.airT = 0; } } else u.melee.tgt = this.foeAhead(u, 90); u.reload = 0; this.events.push({ type: 'swing', id: u.id, heavy: kind === 'heavy', sky: !!u.melee.sky }); }
@@ -817,7 +820,7 @@ export class Match {
     for (const s of walls) { const e = edgeOf(s, w.x, w.y); let x = w.x - e.x, y = w.y - e.y, d = Math.hypot(x, y); if (d >= WISP.body) continue; const inside = d < 0.01; if (inside) { x = w.x - s.x; y = w.y - s.y; d = Math.hypot(x, y) || 1; } const out = inside ? 6 : WISP.body - d; w.x += x / d * out; w.y += y / d * out; }
     { const d = Math.hypot(w.x - W / 2, w.y - H / 2), far = RIM - 40; if (d > far) { w.x = W / 2 + (w.x - W / 2) * far / d; w.y = H / 2 + (w.y - H / 2) * far / d; } }
     const gain = ([0, 1] as const).map(t => this.units.filter(u => u.team === t).map(u => nearness(u, w)).filter(n => n > 0).sort((a, b) => b - a).reduce((sum, n, i) => sum + n * WISP.help ** i, 0)) as [number, number];
-    for (const t of [0, 1] as const) { this.score[t] = Math.min(LIMIT, this.score[t] + gain[t] * WISP.gain * DT); if (gain[t] > gain[1 - t]! * 1.2 && w.owner !== t && w.calm <= 0) { w.owner = t; w.calm = 1.5; this.events.push({ type: 'wisp', team: t }); } }
+    for (const t of [0, 1] as const) { this.score[t] = Math.min(this.goal, this.score[t] + gain[t] * WISP.gain * DT); if (gain[t] > gain[1 - t]! * 1.2 && w.owner !== t && w.calm <= 0) { w.owner = t; w.calm = 1.5; this.events.push({ type: 'wisp', team: t }); } }
     if (!gain[0] && !gain[1] && w.calm <= 0) w.owner = -1;
   }
 }
