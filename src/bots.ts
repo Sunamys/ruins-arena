@@ -28,6 +28,8 @@ export function follow(u: Unit, f: Int16Array): [number, number] {
   const x = mid(k % GW) - at.x, y = mid(k / GW | 0) - at.y; return [u.team ? -x : x, y];
 }
 
+/** The Lady's pool stays a while: walk round the rim of one that would still take you. */
+function shun(m: Match, u: Unit, i: Input) { const l = Math.hypot(i.mx, i.my); if (l < 0.1) return; for (const f of m.fields) { if (f.kind !== 'lake' || f.team === u.team || (f.hit ?? 0) & 1 << u.id) continue; const x = u.x - f.x, y = u.y - f.y, d = Math.hypot(x, y) || 1, into = -(i.mx * x + i.my * y) / d; if (d < f.r || d > f.r + girth(u) + 45 || into <= 0) continue; const s = Math.sign(x * i.my - y * i.mx) || 1; i.mx = -y / d * s * l; i.my = x / d * s * l; } }
 /** Raised slabs are not on the walking map: turn along one that is in the way, towards its nearer end. */
 export function skirt(m: Match, u: Unit, i: Input) {
   const l = Math.hypot(i.mx, i.my); if (l < 0.1) return; for (const f of m.fields) { if (f.kind !== 'slab' || u.z > SLAB.top - LEDGE) continue; const c = Math.cos(f.a ?? 0), n = Math.sin(f.a ?? 0), x = u.x - f.x, y = u.y - f.y, along = x * c + y * n, off = y * c - x * n, mx = (i.mx * c + i.my * n) / l, my = (i.my * c - i.mx * n) / l, near = SLAB.d / 2 + girth(u) + 34, half = SLAB.w / 2 + girth(u) + 6;
@@ -43,7 +45,7 @@ const clear = (u: Unit, x: number, y: number) => { const d = Math.hypot(x - u.x,
 export class Brain {
   private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private combo = false; private chase: Int16Array | null = null; private out = idle(); private blockRoll = false; private guard = 0; private coverRoll = false; private bait = false; private hop = 0; private sky = 0; private wavy = 0; private ducked = 0; private spring = false; private shade = false; private still = 0; private push = 0; private spot = { x: 0, y: 0 }; private mend = -1; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
   constructor(skill = 0.5) { this.skill = skill; }
-  decide(m: Match, u: Unit): Input { const i = this.plan(m, u); if (m.raid && u.alive) this.heed(m, u, i); else if (!m.raid) { this.heights(m, u, i); this.duck(m, u, i); } skirt(m, u, i); if (u.climb && !u.climb.cut && u.alive) { const c = u.climb; i.melee = m.rnd() < 0.05 + 0.2 * this.skill && m.units.some(o => o.team !== u.team && o.alive && Math.abs(o.z - c.z1) < VAULT.level && Math.hypot(o.x - c.x1, o.y - c.y1) < VAULTS[u.cls].r); } return i; }
+  decide(m: Match, u: Unit): Input { const i = this.plan(m, u); if (m.raid && u.alive) this.heed(m, u, i); else if (!m.raid) { this.heights(m, u, i); this.duck(m, u, i); } skirt(m, u, i); if (this.skill > 0.3) shun(m, u, i); if (u.climb && !u.climb.cut && u.alive) { const c = u.climb; i.melee = m.rnd() < 0.05 + 0.2 * this.skill && m.units.some(o => o.team !== u.team && o.alive && Math.abs(o.z - c.z1) < VAULT.level && Math.hypot(o.x - c.x1, o.y - c.y1) < VAULTS[u.cls].r); } return i; }
   /** An enemy's Final Dawn on its way in: jump it, if this bot is good enough to see it coming. */ private seen = 0; private spry = false;
   private duck(m: Match, u: Unit, i: Input) {
     const f = m.fields.find(q => q.kind === 'dawn' && q.team !== u.team && !((q.hit ?? 0) & 1 << u.id)); if (!f || !u.alive) { this.seen = 0; return; } if (this.seen !== f.x) { this.seen = f.x; this.spry = m.rnd() < 0.15 + this.skill * 0.5; } if (!this.spry || !m.free(u)) return;
@@ -171,7 +173,7 @@ export class Brain {
     // Better bots wavedash sideways under fire: jump and dash together.
     if (!u.air && !u.squat && u.cd.dash <= 0 && this.hop <= 0 && this.wavy <= 0 && !u.melee && !u.cast && u.calm < 1.2 && m.rnd() < 0.02 * (this.skill - 0.3)) this.wavy = 6;
     if (weak && u.cd.dash <= 0 && d < 300 && m.rnd() < 0.03) { i.dash = true; i.mx = -ax; i.my = -ay; }
-    const ok = (s: 'q' | 'e' | 'r') => u.cd[s] <= 0 && u.res >= kit[s].cost && u.gcd <= 0 && !u.cast && u.lock <= 0; const p = m.rnd() < 0.05; if (u.cls === 'orc' && u.cast?.slot === 'r' && this.shade) { i.tx = u.x + ax * 90; i.ty = u.y + ay * 90; }
+    const ok = (s: 'q' | 'e' | 'r') => u.cd[s] <= 0 && u.gcd <= 0 && !u.cast && u.lock <= 0; const p = m.rnd() < 0.05; if (u.cls === 'orc' && u.cast?.slot === 'r' && this.shade) { i.tx = u.x + ax * 90; i.ty = u.y + ay * 90; }
     if (p && u.ult >= 100 && !u.cast && (u.cls === 'orc' ? d < 450 : u.cls === 'elf' ? d < 560 : d > 150 && (m.raid || foes.length > 1))) i.c = true;
     // Excalibur is waiting: draw it when that throws somebody back, or when there is a clear line for the light.
     else if (u.cls === 'orc' && !u.prev.r && m.rnd() < 0.05 && m.waiting(u) && u.root <= 0 && !u.cast) { const f = m.waiting(u)!, gap = Math.hypot(foe.x - f.x, foe.y - f.y); if (gap < CLAIM.r || (gap < 600 && f.t < SLAB.time * 0.45)) i.r = true; }
@@ -192,7 +194,7 @@ export class Brain {
     const slot = u.cls === 'elf' ? 'e' : u.cls === 'human' ? 'r' : null; if (!slot || u.melee || u.volley > 0) return false; const kit = CLASSES[u.cls].kit[slot], at = m.units[this.tame], point = (o: Unit) => { i.aim = Math.atan2(o.y - u.y, o.x - u.x); i.slope = (o.z + 35 - muzzle(u)) / Math.max(12, Math.hypot(o.x - u.x, o.y - u.y)); i.tx = o.x; i.ty = o.y; };
     if (u.cast?.slot === slot && at?.alive) { point(at); return true; } if (u.cast) return false;
     if (this.aiming > 0) { this.aiming -= 1 / 60; if (at?.alive && u.cd[slot] <= 0) { point(at); if (Math.abs(turn(u.aim, i.aim)) < 0.05) { i[slot] = true; this.aiming = 0; } return true; } this.aiming = 0; }
-    if (u.cd[slot] > 0 || u.res < kit.cost || u.gcd > 0 || u.lock > 0 || m.rnd() > 0.06 + 0.1 * this.skill) return false;
+    if (u.cd[slot] > 0 || u.gcd > 0 || u.lock > 0 || m.rnd() > 0.06 + 0.1 * this.skill) return false;
     // Leave alone whoever teammates are on: held demons only stay held while nobody hits them.
     const order = { brute: 0, warlock: 1, priest: 2, imp: 3, boss: 9 }, o = foes.filter(q => q.foe !== 'boss' && q !== foe && q.judge <= 0 && Math.max(q.hex, q.sleep) < 1.2 && q.calm > 0.25 && Math.hypot(q.x - u.x, q.y - u.y) < 540).sort((a, b) => order[a.foe!] - order[b.foe!])[0]; if (!o) return false; this.tame = o.id; this.aiming = 0.5; return true;
   }
@@ -214,5 +216,5 @@ export class Brain {
     const c = this.cover, o = m.units[c.by]!, a = m.units[c.ally]!; c.t += dt; if (!o.alive || !a.alive || o.stun > 0 || c.t > 0.9 || (o.melee?.phase !== 'wind' && o.melee?.phase !== 'strike')) { this.cover = null; return false; }
     const s = spot(o, a), go = s.d > 14 ? 1 / s.d : 0; i.mx = (s.x - u.x) * go; i.my = (s.y - u.y) * go; i.aim = Math.atan2(o.y - u.y, o.x - u.x); i.block = u.stam > 0.12; return true;
   }
-  private heal(m: Match, u: Unit, i: Input) { if (u.cls !== 'human' || u.cd.e > 0 || u.cast || u.res < 45) { if (u.cast) { i.tx = u.cast.tx; i.ty = u.cast.ty; } return; } const o = m.units.filter(q => q.team === u.team && q.alive && q.hp < CLASSES[q.cls].hp * 0.75 && Math.hypot(q.x - u.x, q.y - u.y) < 560 && sees(u, q))[0]; if (o) { this.mend = o.id; i.e = !u.prev.e; i.tx = o.x; i.ty = o.y; } }
+  private heal(m: Match, u: Unit, i: Input) { if (u.cls !== 'human' || u.cd.e > 0 || u.cast) { if (u.cast) { i.tx = u.cast.tx; i.ty = u.cast.ty; } return; } const o = m.units.filter(q => q.team === u.team && q.alive && q.hp < CLASSES[q.cls].hp * 0.75 && Math.hypot(q.x - u.x, q.y - u.y) < 560 && sees(u, q))[0]; if (o) { this.mend = o.id; i.e = !u.prev.e; i.tx = o.x; i.ty = o.y; } }
 }

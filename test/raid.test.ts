@@ -28,10 +28,10 @@ test('each living council member shields the boss, and percentage wounds on him 
   const m = raid(), b = of(m, 'boss'); m.units.forEach(u => { if (u.foe && u !== b) u.alive = false; }); alone(m, [b, 1300, 1000, 0]); Object.assign(b, { bleed: 4, bleedN: 0.1, bleedBy: 0 }); const was = b.hp; go(m, 4.5); assert.ok(was - b.hp > RAID.cap * 0.09 && was - b.hp <= RAID.cap * 0.1 + 5, String(was - b.hp));
 });
 test('crowd control: never the boss, but long and repeatable on the council, and a stray hit only shortens it', () => {
-  const m = raid(), e = m.units[1]!, b = of(m, 'boss'), k = of(m, 'brute'); const sting = (o: Unit) => { alone(m, [e, 1300, 1750, -Math.PI / 2], [o, 1300, 1500, Math.PI / 2]); Object.assign(e, { res: 100, gcd: 0 }); e.cd.e = 0; e.prev = idle(); for (let i = 0; i < 40; i++) m.step(m.units.map(u => ({ ...idle(), aim: u.aim, e: u === e && i === 1 }))); };
+  const m = raid(), e = m.units[1]!, b = of(m, 'boss'), k = of(m, 'brute'); const sting = (o: Unit) => { alone(m, [e, 1300, 1750, -Math.PI / 2], [o, 1300, 1500, Math.PI / 2]); Object.assign(e, { gcd: 0 }); e.cd.e = 0; e.prev = idle(); for (let i = 0; i < 40; i++) m.step(m.units.map(u => ({ ...idle(), aim: u.aim, e: u === e && i === 1 }))); };
   sting(b); assert.equal(b.sleep, 0); assert.ok(b.venom > 0, 'the poison still works on him');
   for (let n = 0; n < 5; n++) { k.sleep = 0; sting(k); assert.ok(k.sleep > VENOM.sleep * FOES.brute.tame - 0.6, `time ${n}: ${k.sleep}`); }
-  assert.ok(e.cd.e > 0 && CLASSES.elf.kit.e.cd <= VENOM.sleep * FOES.warlock.tame, 'one Elf can hold one caster for good'); const s = k.sleep; Object.assign(e, { ammo: 8, fireCd: 0, res: 0, vx: 0, vy: 0 }); go(m, 1); const calm = k.sleep; assert.ok(s - calm < 1.1);
+  assert.ok(e.cd.e > 0 && CLASSES.elf.kit.e.cd <= VENOM.sleep * FOES.warlock.tame, 'one Elf can hold one caster for good'); const s = k.sleep; Object.assign(e, { ammo: 8, fireCd: 0, vx: 0, vy: 0 }); go(m, 1); const calm = k.sleep; assert.ok(s - calm < 1.1);
   for (let i = 0; i < 30; i++) m.step(m.units.map(u => ({ ...idle(), aim: u.aim, fire: u === e && i < 2 }))); assert.ok(k.sleep > 0 && k.sleep < calm - 1.2, `${calm} to ${k.sleep}`);
 });
 test('the quake is jumped or blocked, and does not touch anyone outside its ring', () => {

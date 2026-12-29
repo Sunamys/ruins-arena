@@ -1,5 +1,5 @@
 import { dirge } from './dirge';
-import { anthem, RATE, WIDE } from './music';
+import { anthem, RATE } from './music';
 let ctx: AudioContext | undefined, out: GainNode, bells: GainNode, noise: AudioBuffer, hall: ConvolverNode, muted = false;
 export function unlock() { try { if (!ctx) { ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = gain(); bells = ctx.createGain(); bells.gain.value = gain(); bells.connect(ctx.destination); { const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; c.attack.value = 0.004; c.release.value = 0.16; out.connect(c).connect(ctx.destination); } noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   // A stone hall: three seconds of fading noise that darkens as it dies away.
@@ -65,7 +65,7 @@ export type Tune = 'anthem' | 'raid' | 'fury';
 type Song = 'anthem' | 'raid'; const scores: Partial<Record<Song, Promise<AudioBuffer[]>>> = {};
 let playing: { song: Song; s: AudioBufferSourceNode[]; g: GainNode[] } | null = null, wanted: Tune | null = null, near = true, loud = 0.36;
 /** Mixed once, a bar at a time between frames, then looped. */
-async function compose(c: BaseAudioContext, song: Song) { let last = performance.now(), turn = 9; /* Works in short turns between frames, longer ones where a frame takes long anyway, or a slow computer would wait minutes for its music. */ const rest = async () => { const now = performance.now(); if (now - last < turn) return; await new Promise(f => setTimeout(f)); last = performance.now(); turn = Math.max(9, Math.min(80, (last - now) * 0.4)); }, all = song === 'anthem' ? [await anthem(rest)] : Object.values(await dirge(rest)); return all.map(([l, r]) => { const b = c.createBuffer(2, l.length, song === 'anthem' ? WIDE : RATE); b.copyToChannel(l as Float32Array<ArrayBuffer>, 0); b.copyToChannel(r as Float32Array<ArrayBuffer>, 1); return b; }); }
+async function compose(c: BaseAudioContext, song: Song) { let last = performance.now(), turn = 9; /* Works in short turns between frames, longer ones where a frame takes long anyway, or a slow computer would wait minutes for its music. */ const rest = async () => { const now = performance.now(); if (now - last < turn) return; await new Promise(f => setTimeout(f)); last = performance.now(); turn = Math.max(9, Math.min(80, (last - now) * 0.4)); }, all = song === 'anthem' ? [await anthem(rest)] : Object.values(await dirge(rest)); return all.map(([l, r]) => { const b = c.createBuffer(2, l.length, RATE); b.copyToChannel(l as Float32Array<ArrayBuffer>, 0); b.copyToChannel(r as Float32Array<ArrayBuffer>, 1); return b; }); }
 const level = () => { if (ctx && playing) for (const [n, g] of playing.g.entries()) g.gain.setTargetAtTime(playing.g.length > 1 && n !== +(wanted === 'fury') ? 0 : gain() * 2 * loud * (near ? 1 : 0.45), ctx.currentTime, 0.25); };
 /** How loud the music is next to everything else, 0 to 1. The main volume applies on top. */
 export function setMusic(v: number) { loud = v * v; level(); }
@@ -155,6 +155,8 @@ export const sfx = {
   /** He leaps for the hilt: steel already singing, rising towards the pull. */
   claim(v: number) { if (!ctx || v < 0.02) return; rush(1200, 0.4, 0.4 * v, 0.2); draw(261.6, 0.36 * v, 0.72); draw(392, 0.26 * v, 0.7); sing(523.3, 0.12 * v, 0.7, 0.1); },
   /** Excalibur drawn: stone splitting, a blade ringing out of it, and a great open chord of bells and voices. */
+  /** Arthur storms a wall: a great blade drawn round through the air, struck steel under it, and bells that run up after it. */
+  storm(v: number) { if (!ctx || v < 0.02) return; const t = ctx.currentTime; draw(784, 0.45 * v, 0.16); zip(700, 2600, 0.4, 0.8 * v, 1.2); rush(1300, 0.5, 0.8 * v, 0.12); tone(98, 49, 0.4, 0.9 * v); forge(261.6, 0.7 * v, 1.7, 65.4, 1, 0.9); [392, 523.3, 784].forEach((f, n) => sing(f, 0.17 * v, 1.1, 0.04 + n * 0.02)); [523.3, 659.3, 784, 1046.5, 1318.5].forEach((f, n) => tink(f, 0.32 * v, 1.2, t + 0.05 + n * 0.055, 'orc')); },
   excalibur(v: number) { if (!ctx || v < 0.02) return; const t = ctx.currentTime; tone(65.4, 40, 0.5, 1 * v); rush(1600, 0.45, 0.9 * v, 0.004); forge(130.8, 0.8 * v, 2.2, 49, 1.1, 1); draw(1046.5, 0.4 * v, 0.5); [261.6, 392, 523.3, 784].forEach((f, n) => sing(f, (0.22 - n * 0.025) * v, 1.7, 0.03 + n * 0.03)); [523.3, 784, 1046.5, 1318.5, 1568].forEach((f, n) => tink(f, (0.34 - n * 0.035) * v, 1.3, t + 0.02 + n * 0.045, 'orc')); },
   /** The Round Table: twelve knights set their shields down, one after another, over a held chord. */
   table(v: number) { if (!ctx || v < 0.02) return; for (let n = 0; n < 6; n++) forge([130.8, 196, 130.8, 261.6, 196, 392][n]!, (0.36 + 0.05 * n) * v, 0.6 + 0.12 * n, 49, 0.8, 0.7, n * 0.075); for (const [n, f] of [130.8, 196, 261.6, 392].entries()) sing(f, 0.2 * v, 1.8, 0.2 + n * 0.05); rush(700, 0.6, 0.5 * v, 0.05); },

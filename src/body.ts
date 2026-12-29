@@ -153,7 +153,7 @@ export class Motion {
     let hop = 0; if (m && !this.vault) this.blow(u, idle * ground);
     // Over the edge: Arthur drags his sword low across the top, the Elf spins on one hand with a leg out, and the Human brings her staff down on the stone.
     if (this.vault > 0) { const q = 1 - this.vault / VAULT.time, w = Math.min(1, this.vault * 12), e = ease(q * 1.7), l = (a: number, b: number) => a + (b - a) * e;
-      if (orc) { this.to(w, { px: 5, py: -15, pt: 0.34, pr: 0, ct: 0.3, cw: l(0.95, -0.85), pw: l(0.45, -0.4), ht: -0.2, lx: l(15, 25), ly: -19, lz: l(-wd - 16, 10), aw: l(1.35, -1.15), ae: -1.5, ar: l(1.45, -1.45), gx: -8, gy: -15, gz: wd + 6, fk: 1, f0x: -17, f0y: 5, f0z: -f.hw - 6, f0t: -0.5, f1x: 17, f1y: 5, f1z: f.hw + 6, f1t: 0 }); }
+      if (orc) { this.to(w, { px: 5, py: -15, pt: 0.34, pr: 0, ct: 0.3, cw: l(1.15, -1.05), pw: l(0.75, -0.7), ht: -0.2, lx: l(15, 25), ly: -19, lz: l(-wd - 16, 10), aw: l(1.35, -1.15), ae: -1.5, ar: l(1.45, -1.45), gx: -8, gy: -15, gz: wd + 6, fk: 1, f0x: -17, f0y: 5, f0z: -f.hw - 6, f0t: -0.5, f1x: 17, f1y: 5, f1z: f.hw + 6, f1t: 0 }); }
       else if (elf) this.to(w, { px: -3, py: -25, pt: 0.2, pr: -0.28, ct: 0.3, cw: 0.2, pw: 0, ht: -0.25, two: 0, lx: 8, ly: -29, lz: -wd - 13, gx: -8, gy: 6, gz: wd + 18, gw: -0.7, ge: 0.4, fk: 1, f1x: 47, f1y: 10, f1z: 8, f1t: 0.25, f0x: -4, f0y: 6, f0z: -7, f0t: -0.5 });
       else { const d = ease((q - 0.12) * 5); this.to(w, { px: 2, py: -4 - 12 * d, pt: 0.05 + 0.2 * d, pr: 0, ct: -0.15 + 0.4 * d, cw: 0, pw: 0, ht: 0.1 - 0.25 * d, two: 1, gx: 19, gy: 16 - 24 * d, gz: 6, gw: 0, ge: 1.45, fk: 1, f0x: -14, f0y: 6, f0z: -f.hw - 2, f0t: -0.6, f1x: 13, f1y: 5, f1z: f.hw + 3, f1t: 0 }); }
       quick = hands = 30; }
