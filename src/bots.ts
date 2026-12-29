@@ -1,4 +1,4 @@
-import { NIGHT, KICK, MANTLE, type Stone, LAKE, CLAIM, SLAB, FIXED, VENOM, room, CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, WHEEL, WHIRL, VAULT, VAULTS, W, edgeOf, idle, meleeLunge, meleeReach, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
+import { NIGHT, KICK, MANTLE, type Stone, LAKE, CLAIM, SLAB, FIXED, VENOM, room, CLASSES, FLOW, H, LEDGE, MELEE, BLOCK, R, RIM, STONES, WHEEL, WHIRL, VAULT, VAULTS, W, edgeOf, idle, meleeLunge, meleeReach, meleeWind, muzzle, sees, turn, weakSide, type Input, type Match, type Unit } from './sim.ts';
 /** Bots plan on the ground, in cells this wide. Small enough to find the gaps between turned stones. */
 export const CELL = 20;
 const GW = W / CELL, GH = H / CELL, N = GW * GH, mid = (k: number) => (k + 0.5) * CELL;
@@ -181,7 +181,7 @@ export class Brain {
       const reach = u.cd.dash <= 0 ? (FLOW.dash + FLOW.dashFlow * u.flow) * 0.2 + BLOCK.cover * 0.6 : BLOCK.cover * 1.3;
       for (const o of foes) {
         const w = o.melee; if (w?.phase !== 'wind' || w.tgt === undefined || w.tgt === u.id || w.t < 0.24 - this.skill * 0.14) continue; const a = m.units[w.tgt]!; if (!a.alive || a.block > 0) continue;
-        const s = spot(o, a), left = MELEE[w.kind].wind - w.t; if (s.d > reach || !sees(u, s) || s.d > BLOCK.cover * 0.7 + left * 800) continue;
+        const s = spot(o, a), left = meleeWind(o, w.kind) - w.t; if (s.d > reach || !sees(u, s) || s.d > BLOCK.cover * 0.7 + left * 800) continue;
         // One rescuer is enough: leave it to a teammate who is already there.
         if (m.units.some(q => q !== u && q !== a && q.team === u.team && q.alive && q.block > 0 && Math.hypot(q.x - s.x, q.y - s.y) < BLOCK.cover)) continue;
         this.cover = { by: o.id, ally: a.id, t: 0 }; i.dash = s.d > BLOCK.cover * 0.6 && u.cd.dash <= 0; break;

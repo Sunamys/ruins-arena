@@ -104,7 +104,7 @@ export const AERIAL = {
   human: { name: 'Seraph', text: 'Hold forward. Open two wings of light and glide where you look, straight through everyone in your way: enemies are hurt and friends are healed. Hold to fly on. Flying up takes your second jump; without it you can only glide down.', wind: 0.1, len: 0.5, rec: 0.2, dmg: 34 * HARM, r: 58, below: 95, push: 60, heal: 22, again: 0.9, up: 200, climb: 215, speed: 430, dive: 330, sink: 60, keen: 3.4, time: 1.8 },
 } as const;
 /** Melee by direction, as in Smash Bros.: which way the keys point, seen from where one looks, when a quick blow begins. `n` is none, `f` forward, `s` to a side, `b` back and `d` crouching in the air. What is not listed is the blow each class already had: the plain chain (or the Human's whirl) on the ground without a direction, Pendragon and Seraph forward in the air, and the Heel drop crouching.
- *  The parts are those of Smash's: in the air no direction is the quickest and weakest, back is the strongest and slow, a side throws people up to be followed, and down drives them to the ground.
+ *  The parts are those of Smash's: in the air no direction is the quickest and weakest, back is the strongest and slow, a side is a forward air of Ultimate's turned the way one is going, and down drives people to the ground.
  *  `reach` and `arc` say how far it hits and how wide, about its middle, which `at` turns away from the front: 1 to the side of the keys, 2 behind. `go` is how far it carries its owner on the ground, or how fast at least in the air, and `to` which way, like `at`. `push` throws people away from its owner (below 0: toward them), `lift` up, and `spike` down if they are off the ground. `drop` falls with the blow until it lands. `heal` is for friends it touches. */
 export type Way = 'n' | 'f' | 's' | 'b' | 'd';
 export interface Blow { name: string; text: string; wind: number; len: number; rec: number; dmg: number; reach: number; arc: number; at?: 1 | 2; go?: number; to?: 1 | 2; push: number; lift?: number; spike?: boolean; drop?: number; below?: number; heal?: number }
@@ -116,18 +116,18 @@ export const WAYS: Record<Cls, { ground: Partial<Record<Way, Blow>>; air: Partia
       b: { name: 'Iron gate', text: 'Step back and cut up from below. It throws people into the air.', wind: 0.14, len: 0.15, rec: 0.27, dmg: 42 * HARM, reach: 88, arc: 1, go: 100, to: 2, push: 70, lift: 340 } },
     air: {
       n: { name: 'The rose', text: 'The blade goes once round him. His quickest blow in the air.', wind: 0.07, len: 0.16, rec: 0.18, dmg: 40 * HARM, reach: 80, arc: Math.PI, push: 130 },
-      s: { name: 'Rising cut', text: 'Cut up to one side, and throw people higher.', wind: 0.11, len: 0.14, rec: 0.25, dmg: 46 * HARM, reach: 92, arc: 1.15, at: 1, go: 240, to: 1, push: 60, lift: 350 },
+      s: { name: 'Crown cut', text: 'Turn the way you are going and cut down from overhead. It carries you along and sends people ahead of you.', wind: 0.12, len: 0.14, rec: 0.25, dmg: 48 * HARM, reach: 100, arc: 1.05, at: 1, go: 330, to: 1, push: 280, lift: 170 },
       b: { name: 'Rear guard', text: 'Whip round and cut down whoever is behind. Slow and strong.', wind: 0.16, len: 0.13, rec: 0.32, dmg: 66 * HARM, reach: 98, arc: 0.95, at: 2, push: 430 },
       d: { name: 'Falling sword', text: 'Drop point first. It drives people in the air to the ground.', wind: 0.15, len: 1.3, rec: 0.32, dmg: 62 * HARM, reach: 46, arc: Math.PI, push: 90, spike: true, drop: 880, below: 92 } } },
   elf: {
     ground: {
-      f: { name: 'Piercing heel', text: 'A long side kick that sends people away.', wind: 0.11, len: 0.12, rec: 0.26, dmg: 38 * HARM, reach: 94, arc: 0.5, go: 100, push: 360 },
+      f: { name: 'Piercing heel', text: 'A quick side kick that sends people away.', wind: 0.11, len: 0.12, rec: 0.26, dmg: 38 * HARM, reach: 88, arc: 0.5, go: 36, push: 360 },
       s: { name: 'Crescent kick', text: 'Slip to the side and kick across.', wind: 0.12, len: 0.13, rec: 0.24, dmg: 34 * HARM, reach: 84, arc: 1.3, go: 115, to: 1, push: 130 },
       b: { name: 'Swallow kick', text: 'Flip away backwards and kick them up as you go.', wind: 0.1, len: 0.24, rec: 0.22, dmg: 30 * HARM, reach: 76, arc: 0.8, go: 165, to: 2, push: 40, lift: 380 } },
     air: {
       n: { name: 'Petal', text: 'One quick turn with a leg out. Her quickest blow in the air.', wind: 0.05, len: 0.15, rec: 0.15, dmg: 30 * HARM, reach: 72, arc: Math.PI, push: 100 },
       f: { name: 'Arrow kick', text: 'Fly forward, one leg out straight.', wind: 0.1, len: 0.2, rec: 0.24, dmg: 42 * HARM, reach: 82, arc: 0.6, go: 440, push: 280 },
-      s: { name: 'Willow kick', text: 'Kick up high to one side, and throw people higher.', wind: 0.08, len: 0.14, rec: 0.2, dmg: 34 * HARM, reach: 80, arc: 1.2, at: 1, go: 240, to: 1, push: 50, lift: 370 },
+      s: { name: 'Willow kick', text: 'Turn the way you are going and bring a high heel down. It carries you along and sends people ahead of you.', wind: 0.09, len: 0.14, rec: 0.2, dmg: 36 * HARM, reach: 86, arc: 1.05, at: 1, go: 350, to: 1, push: 260, lift: 180 },
       b: { name: 'Scorpion', text: 'Lash a heel out behind you. Slow and strong.', wind: 0.13, len: 0.12, rec: 0.28, dmg: 54 * HARM, reach: 86, arc: 0.85, at: 2, push: 420 } } },
   human: {
     ground: {
@@ -136,7 +136,7 @@ export const WAYS: Record<Cls, { ground: Partial<Record<Way, Blow>>; air: Partia
       b: { name: 'Turn away', text: 'Step back and drive people off with the staff.', wind: 0.12, len: 0.15, rec: 0.24, dmg: 15 * HARM, reach: 98, arc: 0.9, go: 115, to: 2, push: 300, heal: 9 } },
     air: {
       n: { name: 'Halo', text: 'A ring of light turns round her once. Her quickest blow in the air.', wind: 0.06, len: 0.15, rec: 0.17, dmg: 20 * HARM, reach: 82, arc: Math.PI, push: 130, heal: 9 },
-      s: { name: 'Lifted heart', text: 'Swing the staff up to one side, and throw people higher.', wind: 0.1, len: 0.14, rec: 0.22, dmg: 24 * HARM, reach: 92, arc: 1.2, at: 1, go: 240, to: 1, push: 50, lift: 350, heal: 9 },
+      s: { name: 'Rod and staff', text: 'Turn the way you are going and swing the staff down from overhead. It carries you along and sends people ahead of you.', wind: 0.11, len: 0.14, rec: 0.22, dmg: 24 * HARM, reach: 98, arc: 1.05, at: 1, go: 330, to: 1, push: 260, lift: 170, heal: 9 },
       b: { name: 'Evensong', text: 'Swing the staff round behind you. Slow and strong.', wind: 0.14, len: 0.13, rec: 0.3, dmg: 38 * HARM, reach: 98, arc: 0.95, at: 2, push: 320, heal: 9 },
       d: { name: 'Fallen star', text: 'Drop with the foot of the staff first. It drives people in the air to the ground.', wind: 0.13, len: 1.3, rec: 0.28, dmg: 32 * HARM, reach: 50, arc: Math.PI, push: 90, spike: true, drop: 840, below: 95, heal: 14 } } },
 };
@@ -179,10 +179,14 @@ export const WHEEL = { time: 0.48, r: 112, dmg: 34 * HARM, stun: 1.2, low: 50, h
 export const LIT = { reach: 26, arc: 1.9, heavy: 28, wide: 1.75, sky: 112, ring: 1.35, lift: 330 };
 const lit = (u: Unit) => u.cls === 'orc' && (u.melee ? !!u.melee.lit : u.blade > 0);
 /** How far a melee swing lands right now, with every bonus counted. */
-export const meleeLunge = (u: Unit, kind: 'light' | 'heavy') => MELEE[kind].lunge + (kind === 'heavy' ? SMASH.lunge * (u.melee?.power ?? 0) : 0);
+/** The Elf's quick blows on the ground are jabs: hardly a step, but sooner there than anyone's. */
+export const JAB = { lunge: 32, wind: 0.11 };
+/** How long a swing winds up. */
+export const meleeWind = (u: { cls: Cls }, kind: 'light' | 'heavy') => kind === 'light' && u.cls === 'elf' ? JAB.wind : MELEE[kind].wind;
+export const meleeLunge = (u: Unit, kind: 'light' | 'heavy') => (kind === 'light' && u.cls === 'elf' ? JAB.lunge : MELEE[kind].lunge) + (kind === 'heavy' ? SMASH.lunge * (u.melee?.power ?? 0) : 0);
 export const meleeReach = (u: Unit, kind: 'light' | 'heavy') => Math.max(MELEE[kind].reach, kind === 'heavy' ? WEAPON[u.cls].heavy : WEAPON[u.cls].long) + (lit(u) ? kind === 'heavy' ? LIT.heavy : LIT.reach : 0) + (u.ultT > 0 ? 55 : 0);
 /** What each class swings, measured from the drawn animation: how far the tip gets from the body's middle, and how high it hits. If the art or the swings change, measure again. `heavy`, `tall` and `arc` are for a charged blow: Arthur's are larger than his sword is long, as the owner asked. */
-export const WEAPON = { orc: { long: 85, high: 90, heavy: 110, tall: 112, arc: 1.1 }, elf: { long: 82, high: 78, heavy: 82, tall: 78, arc: 0.8 }, human: { long: 56, high: 62, heavy: 56, tall: 62, arc: 0.8 } };
+export const WEAPON = { orc: { long: 85, high: 90, heavy: 110, tall: 112, arc: 1.1 }, elf: { long: 74, high: 78, heavy: 82, tall: 78, arc: 0.8 }, human: { long: 56, high: 62, heavy: 56, tall: 62, arc: 0.8 } };
 /** How far to each side a swing hits. The third quick strike comes straight down, so it is narrow like a heavy. */
 export const meleeArc = (u: Unit, kind: 'light' | 'heavy') => u.ultT > 0 ? Math.PI : lit(u) ? kind === 'heavy' ? LIT.wide : LIT.arc : kind === 'heavy' ? WEAPON[u.cls].arc : u.jab === MELEE.chain - 1 ? MELEE.heavy.arc : MELEE.light.arc;
 /** Close enough in height for this fighter's swing. */
@@ -665,7 +669,7 @@ export class Match {
     if (blowOf(u)) { this.stepWay(u); return; } if (u.melee!.sky) { this.stepSky(u, i); return; }
     const m = u.melee!, d = MELEE[m.kind]; m.t += DT;
     if (m.phase === 'wind') m.tgt = m.kind === 'heavy' ? this.meant(u)?.id : this.meant(u)?.id ?? m.tgt; // a light stays on whoever it picked, unless they get away
-    if (m.phase === 'wind' && m.t >= d.wind) { if (m.kind === 'heavy' && i.melee && (m.power ?? 0) < 1) { m.t = d.wind; m.power = Math.min(1, (m.power ?? 0) + DT / SMASH.time); } else this.lunge(u); }
+    if (m.phase === 'wind' && m.t >= meleeWind(u, m.kind)) { if (m.kind === 'heavy' && i.melee && (m.power ?? 0) < 1) { m.t = d.wind; m.power = Math.min(1, (m.power ?? 0) + DT / SMASH.time); } else this.lunge(u); }
     else if (m.phase === 'strike') { if (m.kind === 'heavy') this.steer(u, i); this.strike(u); }
     else if (m.phase === 'rec' && m.t >= (m.kind === 'light' && m.hit.length && u.jab < MELEE.chain - 1 ? MELEE.next : recovery(m))) { if (m.kind === 'light' && m.hit.length) u.jabT = MELEE.keep; u.melee = null; }
   }
