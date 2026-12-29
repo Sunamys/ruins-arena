@@ -45,7 +45,7 @@ function say(name: string, vol: number, { rate = 1, loose = 0.03, wait = 0, wet 
 /** The fight steps back, so that what you just did is all you hear. */
 function hush(to: number, hold: number) { if (!ctx) return; const g = world.gain, t = ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(to, t, 0.012); g.setTargetAtTime(1, t + hold, 0.22); }
 /** Notes for your own hits: C major pentatonic, so any run of them is in tune with itself, the kill's chord and the music. */
-const SCALE = [523.3, 587.3, 659.3, 784, 880, 1046.5, 1174.7, 1318.5]; let run = 0, slot = 0, ended = -9, spin = 0, tinged = -9, tings = 0, struck = -9, headed = -9;
+const SCALE = [523.3, 587.3, 659.3, 784, 880, 1046.5, 1174.7, 1318.5]; let run = 0, slot = 0, ended = -9, tinged = -9, tings = 0, struck = -9, headed = -9;
 /** What each weapon's hits ring on: Arthur's iron, Lilith's silver, Magdalene's glass. */ const NOTE: Record<string, [string, number]> = { orc: ['iron', 1], elf: ['silver', 1], human: ['glass', 1] };
 /** The glass note of a hit, which climbs while hits keep coming, then plays around the top. */
 function climb(gun: string, vol: number, w: number, step = 1) { if (!ctx) return; const t = ctx.currentTime; if (t - ended > 1.3) run = 0; ended = t; const top = SCALE.length, n = run < top ? run : top - 3 + [1, 0, 2, 1, 2, 0][(run - top) % 6]!; run += step; slot = Math.max(t, slot + 0.034); if (slot - t > 0.2) { slot -= 0.034; return; } const [name, k] = NOTE[gun]!; say(name, vol * (0.75 + 0.45 * w), { rate: SCALE[n]! / 1046.5 * k, loose: 0.002, wait: slot - t, wet: 0.2, own: true }); }
@@ -76,9 +76,8 @@ export const sfx = {
   },
   /** Your headshot: a ripe pop, and a high fifth of glass over it. */
   head() { if (!ctx) return; const t = ctx.currentTime; if (t - headed < 0.06) return; headed = t; say('pop', 0.85, { wet: 0.14, own: true }); say('glass', 0.34, { rate: 1, loose: 0.001, wait: 0.012, own: true, wet: 0.3 }); say('glass', 0.3, { rate: 1.5, loose: 0.001, wait: 0.055, own: true, wet: 0.35 }); hush(0.65, 0.07); },
-  shot(c: string, v: number, alt = false) {
-    if (alt) { if (c === 'orc') { say('thrust', 0.85 * v, { wet: 0.3 }); say('faith', 0.12 * v, { rate: 1.5, holy: 0.2 }); } else if (c === 'elf') for (let i = 0; i < 3; i++) say('bow', 0.62 * v, { rate: 0.94 + i * 0.1, wait: i * 0.022, loose: 0.01 }); else say('beam', 0.7 * v, { holy: 0.25 }); return; }
-    if (c === 'orc') say('slash', 0.85 * v, { wet: 0.24 }); else if (c === 'elf') say('bow', 0.8 * v, { wet: 0.12 }); else say('ray', 0.5 * v, { n: spin++ % 8, loose: 0.002, wet: 0.1 });
+  shot(c: string, v: number, cut = 0) {
+    if (c === 'orc') say('slash', (cut === 3 ? 1 : 0.72) * v, { rate: [1.1, 1, 1.05, 0.8][cut]!, wet: 0.24 }); else if (c === 'elf') say('bow', 0.8 * v, { wet: 0.12 }); else say('beam', 0.6 * v, { holy: 0.2 });
   },
   /** A bullet turned by a block: a small ting of its steel. */
   ting(v: number) { if (!ctx) return; const t = ctx.currentTime; if (t - tinged > 0.05) { tinged = t; tings = 0; } if (tings > 2) return; say('ting', 0.42 * v / (1 + tings * 0.4), { wait: tings++ * 0.03, loose: 0.004, wet: 0.25 }); },

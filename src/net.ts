@@ -5,11 +5,11 @@ import { Match, TEAM_SIZE, idle, type Cls, type Ev, type Field, type Input, type
 import { Brain } from './bots.ts';
 
 /** Raise this whenever messages or rules change, so an old page cannot join a new one. */
-export const PROTO = 59;
+export const PROTO = 60;
 /** Steps between snapshots (20 a second), and how many recent inputs each packet repeats in case earlier ones were lost. */
 export const EVERY = 3, REPEAT = 5;
-const CLS: Cls[] = ['orc', 'elf', 'human'], SLOT: Slot[] = ['q', 'e', 'r', 'c'], SHOT: Shot['kind'][] = ['gun', 'rime', 'venom', 'star', 'wave'], PHASE = ['wind', 'strike', 'rec'] as const;
-const KEYS = ['fire', 'melee', 'light', 'block', 'dash', 'crouch', 'jump', 'reload', 'q', 'e', 'r', 'c', 'alt'] as const;
+const CLS: Cls[] = ['orc', 'elf', 'human'], SLOT: Slot[] = ['q', 'e', 'r', 'c'], SHOT: Shot['kind'][] = ['gun', 'rime', 'venom', 'star', 'wave', 'slash'], PHASE = ['wind', 'strike', 'rec'] as const;
+const KEYS = ['fire', 'melee', 'light', 'block', 'dash', 'crouch', 'jump', 'reload', 'q', 'e', 'r', 'c'] as const;
 
 // ---- Packing. Positions keep full precision; timers and the like are rounded into two bytes.
 class Out {
@@ -54,7 +54,7 @@ const FIELD: Field['kind'][] = ['dawn', 'slab', 'lake'];
 export function pack(m: Match, tick: number, ack: number): ArrayBuffer {
   const o = new Out(); o.u32(tick); o.u32(ack); o.u32(m.seed); o.f64(m.time); o.u8((m.over ? 1 : 0) | (m.ffa ? 2 : 0) | (m.quick ? 4 : 0)); o.u8(m.score.length); for (const s of m.score) o.f64(s); o.f64(m.goal); { const w = m.wisp; o.i8(w.owner); for (const k of WISPS) o.f64(w[k]); }
   o.u8(m.units.length); for (const u of m.units) putUnit(o, u);
-  const shots = m.shots.slice(-150); o.u8(shots.length); for (const s of shots) { o.f32(s.x); o.f32(s.y); o.f32(s.z); o.f32(s.sl); o.fix(s.vx, 10); o.fix(s.vy, 10); o.fix(s.left, 10); o.fix(s.dmg, 50); o.u8(s.team | SHOT.indexOf(s.kind) << 4 | (s.alt ? 128 : 0)); o.u8(s.by); o.ids(s.hit); }
+  const shots = m.shots.slice(-150); o.u8(shots.length); for (const s of shots) { o.f32(s.x); o.f32(s.y); o.f32(s.z); o.f32(s.sl); o.fix(s.vx, 10); o.fix(s.vy, 10); o.fix(s.left, 10); o.fix(s.dmg, 50); o.u8(s.team | SHOT.indexOf(s.kind) << 4 | (s.alt ? 128 : 0)); o.u8(s.by); o.ids(s.hit); if (s.kind === 'slash') o.u8(s.cut ?? 0); }
   const fields = m.fields.slice(-100); o.u8(fields.length); for (const f of fields) { o.u8(f.team | FIELD.indexOf(f.kind) << 4); o.u8(f.by); o.f32(f.x); o.f32(f.y); o.f32(f.z); o.fix(f.r, 10); o.fix(f.t, 1000); o.fix(f.arm, 1000); o.fix(f.a ?? 0, 1000); o.u16(f.hit ?? 0); }
   return o.done();
 }
@@ -63,7 +63,7 @@ export const stamp = (b: ArrayBuffer) => { const v = new DataView(b); return { t
 export function unpack(b: ArrayBuffer, m: Match) {
   const d = new In(b); d.u32(); d.u32(); m.seed = d.u32(); m.time = d.f64(); { const q = d.u8(); m.over = !!(q & 1); m.ffa = !!(q & 2); m.quick = !!(q & 4); } m.score = Array.from({ length: d.u8() }, () => d.f64()); m.goal = d.f64(); { const w = m.wisp; w.owner = d.i8(); for (const k of WISPS) w[k] = d.f64(); }
   const n = d.u8(); if (n !== m.units.length) throw Error('Different line-up'); for (const u of m.units) getUnit(d, u);
-  m.shots = Array.from({ length: d.u8() }, () => { const s = { x: d.f32(), y: d.f32(), z: d.f32(), sl: d.f32(), vx: d.fix(10), vy: d.fix(10), left: d.fix(10), dmg: d.fix(50) }, q = d.u8(); return { ...s, team: q & 15, kind: SHOT[q >> 4 & 7]!, by: d.u8(), hit: d.ids(), ...(q & 128 ? { alt: true } : {}) }; });
+  m.shots = Array.from({ length: d.u8() }, () => { const s = { x: d.f32(), y: d.f32(), z: d.f32(), sl: d.f32(), vx: d.fix(10), vy: d.fix(10), left: d.fix(10), dmg: d.fix(50) }, q = d.u8(); const kind = SHOT[q >> 4 & 7]!; return { ...s, team: q & 15, kind, by: d.u8(), hit: d.ids(), ...(q & 128 ? { alt: true } : {}), ...(kind === 'slash' ? { cut: d.u8() } : {}) }; });
   m.fields = Array.from({ length: d.u8() }, (): Field => { const q = d.u8(); return { team: q & 15, kind: FIELD[q >> 4] ?? 'fire', by: d.u8(), x: d.f32(), y: d.f32(), z: d.f32(), r: d.fix(10), t: d.fix(1000), arm: d.fix(1000), a: d.fix(1000), hit: d.u16() }; });
 }
 /** The newest inputs, oldest first. `seq` numbers the last one. */

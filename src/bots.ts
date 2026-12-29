@@ -41,6 +41,8 @@ const on = (s: Stone, x: number, y: number) => { const e = edgeOf(s, x, y); retu
 /** Whether a body can walk straight there on the ground. */
 const clear = (u: Unit, x: number, y: number) => { const d = Math.hypot(x - u.x, y - u.y), n = Math.ceil(d / 15); for (let k = 1; k < n; k++) { const px = u.x + (x - u.x) * k / n, py = u.y + (y - u.y) * k / n; if (STONES.some(s => { if (s.lo || s.top <= LEDGE) return false; const e = edgeOf(s, px, py); return Math.hypot(px - e.x, py - e.y) < R + 1; })) return false; } return true; };
 
+/** How far off a bot shoots: as far as the gun carries, but the Human's beam has no end, so she is held to what people can aim at. */
+const SIGHT = { orc: CLASSES.orc.gun.range, elf: CLASSES.elf.gun.range, human: 800 };
 /** Plays with the same inputs a person has: it aims with error, reacts late and misses blocks. */
 export class Brain {
   private think = 0; private side = 1; private err = 0; private react = 0; private melee = 0; private wait = 0.3; private combo = false; private plain = false; private chase: Int16Array | null = null; private blockRoll = false; private guard = 0; private coverRoll = false; private bait = false; private hop = 0; private sky = 0; private wavy = 0; private ducked = 0; private spring = false; private shade = false; private still = 0; private push = 0; private spot = { x: 0, y: 0 }; private mend = -1; private cover: { by: number; ally: number; t: number } | null = null; skill: number;
@@ -67,7 +69,7 @@ export class Brain {
       this.look = 0.4; const hunted = foe.z > u.z + 62 && !foe.air ? STONES.slice(0, FIXED).find(s => !s.capped && Math.abs(foe.z - s.top) < 3 && on(s, foe.x, foe.y)) : undefined;
       const far = u.cls !== 'orc' && d > 230 && d < 700 && u.hp > CLASSES[u.cls].hp * 0.4, ambush = u.cls === 'orc' && d > 260 && d < 520;
       if (hunted && d < 420) this.scale(u, [hunted], 330, true, m);
-      else if (this.rest <= 0) { this.rest = 1.5 + m.rnd() * 2; if ((far && m.rnd() < 0.3 + this.skill * 0.5) || (ambush && m.rnd() < 0.1 + this.skill * 0.25)) this.scale(u, STONES.slice(0, FIXED).filter(s => !s.capped && s.top > 70 && Math.hypot(s.x - foe.x, s.y - foe.y) < CLASSES[u.cls].gun.range * 0.85), 230, false, m); }
+      else if (this.rest <= 0) { this.rest = 1.5 + m.rnd() * 2; if ((far && m.rnd() < 0.3 + this.skill * 0.5) || (ambush && m.rnd() < 0.1 + this.skill * 0.25)) this.scale(u, STONES.slice(0, FIXED).filter(s => !s.capped && s.top > 70 && Math.hypot(s.x - foe.x, s.y - foe.y) < SIGHT[u.cls] * 0.85), 230, false, m); }
     }
     const p = this.perch; if (!p) return; p.t += dt;
     if (!p.up) {
@@ -165,10 +167,8 @@ export class Brain {
     else if (p && u.cls === 'human') { // Mend whoever is worst off, unless someone is close enough to interrupt it. The blade fills a reload, reaches past the gun or slows an Orc on the way in.
       const hurt = ok('e') && (d > 200) ? m.units.filter(o => o.team === u.team && o.alive && D(o) < 560 && (o === u ? weak : o.hp < CLASSES[o.cls].hp * 0.6 || /* long enough held for a Mend to be worth it */ Math.max(o.sleep, o.hex, o.broken > 0 ? 0 : o.stun) > 1.8) && sees(u, o)).sort((a, b) => a.hp - b.hp)[0] ?? null : weak && ok('e') ? u : null;
       if (hurt) { i.e = true; this.mend = hurt.id; i.tx = hurt.x; i.ty = hurt.y; } else if (ok('r') && d < NIGHT - 60 && d > 130 && foe.drN === 0) i.r = true; else if (!guarded && ok('q') && d > 130 && /* It cuts friends too. */ !m.units.some(o => { const l = (o.x - u.x) * ax + (o.y - u.y) * ay; return o !== u && o.team === u.team && o.alive && l > -20 && Math.abs((o.x - u.x) * ay - (o.y - u.y) * ax) < R + 30 + l * 0.05; }) && (u.reload > 0.4 || d > 480 || (foe.cls === 'orc' && foe.slow <= 0 && d < 330))) i.q = true; }
-    if (!u.cast && !i.q && !i.e && !i.r && !i.c && !(guarded && foe.stam > 0.4 && m.rnd() < 0.4 + this.skill * 0.6) && Math.abs(turn(u.aim, to)) < 0.3 && d < Math.max(CLASSES[u.cls].gun.range, u.cls === 'orc' ? CLASSES.orc.gun.alt.range * 0.8 : 0) * 0.95) {
-      // The gun's other fire, where it does better: Arthur's spear from afar, the Elf's three arrows up close, and the Human's beam through two in a line, or through a foe and a hurt friend.
-      const line = u.cls === 'human' && d < 700 && m.units.some(o => { const l = (o.x - u.x) * ax + (o.y - u.y) * ay; return o !== foe && o !== u && (o.team !== u.team || o.hp < CLASSES[o.cls].hp * 0.8) && o.alive && l > 0 && l < 740 && Math.abs((o.x - u.x) * ay - (o.y - u.y) * ax) < R + 8; });
-      if (u.ammo >= CLASSES[u.cls].gun.alt.use && (u.cls === 'orc' ? d > 270 : u.cls === 'elf' ? d < 190 : line)) i.alt = true; else if (d < CLASSES[u.cls].gun.range * 0.95) i.fire = true;
+    if (!u.cast && !i.q && !i.e && !i.r && !i.c && !(guarded && foe.stam > 0.4 && m.rnd() < 0.4 + this.skill * 0.6) && Math.abs(turn(u.aim, to)) < 0.3 && d < SIGHT[u.cls] * 0.95) {
+      i.fire = true;
     }
     return i;
   }

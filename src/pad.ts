@@ -1,6 +1,6 @@
 import type { Action } from './keys';
 /** Which button of a standard gamepad does what. */
-const BUTTONS: readonly (Action | null)[] = ['jump', 'crouch', 'melee', 'c', 'block', 'dash', 'alt', 'fire', 'scores', null, 'crouch', 'info', 'e', 'reload', 'q', 'r'];
+const BUTTONS: readonly (Action | null)[] = ['jump', 'crouch', 'melee', 'c', 'block', 'dash', 'melee', 'fire', 'scores', null, 'crouch', 'info', 'e', 'reload', 'q', 'r'];
 export const PAUSE = 9;
 export interface Pad { /** Left stick: right and forward. */ x: number; y: number; /** Right stick, as a turning speed in radians a second. */ yaw: number; pitch: number; on: Set<Action>; /** Buttons that went down since last time. */ fresh: number[] }
 let before: boolean[] = [];

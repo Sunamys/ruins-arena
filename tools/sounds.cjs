@@ -1,5 +1,5 @@
 // Records the game's own sounds to dist/checks/*.wav and prints peak, loudness and balance: node tools/sounds.cjs orc-gun human-light elf-heavy orc-block ...
-// Kinds: gun (shots and hits), only (shots alone), alt (the other fire), light, heavy, smash, cue, block, crush (a full charge on a block), star (the Elf's ultimate), ting (bullets on a block), head, perfect, faith, mend, night, dawn (Magdalene's), kill (three in a row), assist, crowd. A peak of 1.00 with many clipped samples is too loud.
+// Kinds: gun (shots and hits), only (shots alone), light, heavy, smash, cue, block, crush (a full charge on a block), star (the Elf's ultimate), ting (bullets on a block), head, perfect, faith, mend, night, dawn (Magdalene's), kill (three in a row), assist, crowd. A peak of 1.00 with many clipped samples is too loud.
 const { open, out } = require('./page.cjs'), fs = require('node:fs');
 (async () => {
   // One page and one long recording for them all, five seconds each, because opening the game takes far longer than any sound.
@@ -9,9 +9,8 @@ const { open, out } = require('./page.cjs'), fs = require('node:fs');
       const { me, match: m, view } = game(), c = ctxs[0], o = m.units[5]; m.step = () => {}; m.events = []; Object.assign(o, { x: me.x + 60, y: me.y });
       modes.forEach((mode, turn) => { const [k, a] = mode.split('-');
       const ev = e => view.event({ x: me.x, y: me.y, aim: 0, ...e }, m, me), at = (t, f) => c.suspend(turn * 5 + t).then(() => { me.cls = o.cls = k; f(); c.resume(); }), swing = (u, kind, tgt) => { u.melee = { kind, phase: 'wind', t: 0, hit: [], tgt }; ev({ type: 'swing', id: u.id, heavy: kind === 'heavy' }); };
-      if (a === 'gun') { const [gap, n] = { orc: [0.85, 4], elf: [0.7, 4], human: [0.115, 24] }[k]; for (let i = 0; i < n; i++) at(0.1 + i * gap, () => { ev({ type: 'shot', id: 0 }); for (let j = 0; j < (k === 'orc' ? 7 : 1); j++) ev({ type: 'dmg', id: 5, by: 0, n: k === 'elf' ? 41 : 9, melee: false, gun: true }); }); }
-      if (a === 'only') for (let i = 0; i < (k === 'human' ? 12 : 1); i++) at(0.1 + i * 0.115, () => ev({ type: 'shot', id: 0 }));
-      if (a === 'alt') at(0.1, () => ev({ type: 'shot', id: 0, alt: true }));
+      if (a === 'gun') { const [gap, n] = { orc: [0.5, 4], elf: [0.7, 4], human: [0.55, 6] }[k]; for (let i = 0; i < n; i++) at(0.1 + i * gap, () => { ev({ type: 'shot', id: 0, ...(k === 'orc' ? { cut: i % 4 } : {}) }); ev({ type: 'dmg', id: 5, by: 0, n: k === 'elf' ? 41 : 9, melee: false, gun: true }); }); }
+      if (a === 'only') for (let i = 0; i < (k === 'human' ? 5 : 1); i++) at(0.1 + i * 0.5, () => ev({ type: 'shot', id: 0 }));
       if (a === 'head') [0.1, 0.8, 1.5].forEach(t => at(t, () => ev({ type: 'dmg', id: 5, by: 0, n: 40, melee: false, gun: true, head: true })));
       if (a === 'light') [0, 1, 2].forEach(j => { at(0.1 + j * 0.4, () => { me.jab = j; swing(me, 'light'); }); at(0.3 + j * 0.4, () => ev({ type: 'dmg', id: 5, by: 0, n: 42, melee: true, gun: false })); });
       if (a === 'heavy') { at(0.1, () => swing(me, 'heavy')); at(0.65, () => ev({ type: 'dmg', id: 5, by: 0, n: 95, melee: true, gun: false })); }
