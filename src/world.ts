@@ -82,19 +82,19 @@ export function hull(rings: Ring[], z = 0, seg = 14, fine = 3, folds = 0): T.Buf
   for (let r = 0; r < n - 1; r++) for (let i = 0; i < seg; i++) { const a = r * (seg + 1) + i, b = a + seg + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const m = g.attributes.normal!; for (let r = 0; r < n; r++) { const a = r * (seg + 1), b = a + seg, v = new T.Vector3().fromBufferAttribute(m, a).add(new T.Vector3().fromBufferAttribute(m, b)).normalize(); m.setXYZ(a, v.x, v.y, v.z); m.setXYZ(b, v.x, v.y, v.z); } return g;
 }
-/** `reach` gives a point `d` along the grip of what Arthur holds in his left hand and `x` toward its edge. */
+/** `reach` gives a point `d` along the grip of Arthur's sword and `x` toward its edge. */
 const lean = -0.36, reach = (d: number, x = 0): [number, number, number] => [Math.sin(-lean) * d + Math.cos(lean) * x, Math.cos(lean) * d + Math.sin(lean) * x, 0];
 type Add = (to: T.Object3D, g: T.BufferGeometry, m: T.Material, x?: number, y?: number, z?: number, r?: [number, number, number], s?: [number, number, number]) => unknown;
-/** Clarent, his sword of peace, which takes Excalibur's light: a broad fullered blade, a gold guard whose arms end in dragons' heads, a wired grip and a wheel for a pommel. */
+/** Excalibur, his one weapon, held in the right hand, with room on the grip for the left: a broad fullered blade, a gold guard whose arms end in dragons' heads, a wired grip and a wheel for a pommel. */
 export function forgeSword(to: T.Object3D, add: Add, m: { steel: T.Material; bright: T.Material; gold: T.Material; grip: T.Material; gem: T.Material }) {
   const put = (g: T.BufferGeometry, k: T.Material, d: number, x = 0, z = 0, r: [number, number, number] = [0, 0, 0], s: [number, number, number] = [1, 1, 1]) => { const [a, b] = reach(d, x); add(to, g, k, a, b, z, [r[0], r[1], r[2] + lean], s); };
   /** A blade with a true edge: a flat diamond in section, hollowed down the middle, drawn to a point. */
   const at: number[] = [], uv: number[] = [], ix: number[] = [], rows: [number, number, number][] = [[0, 4.3, 0.95], [6, 4.1, 0.95], [34, 3.5, 0.85], [50, 2.9, 0.7], [57, 1.7, 0.5], [62, 0.05, 0.05]]; rows.forEach(([y, w, t], r) => [[-w, 0], [-w * 0.36, t], [0, t * 0.45], [w * 0.36, t], [w, 0], [w * 0.36, -t], [0, -t * 0.45], [-w * 0.36, -t], [-w, 0]].forEach(([x, z], i) => { at.push(x!, y, z!); uv.push(i / 8, y / 34); if (r && i < 8) { const a = (r - 1) * 9 + i, b = a + 9; ix.push(a, a + 1, b, a + 1, b + 1, b); } }));
   { let g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(at, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g = g.toNonIndexed(); g.computeVertexNormals(); put(g, m.steel, 7); }
   for (const z of [-0.62, 0.62]) put(new T.BoxGeometry(0.9, 30, 0.12), m.gold, 26, 0, z); // letters of gold down the hollow
-  put(hull([[-6, 1.5, 1.35], [-3, 1.75, 1.55], [2, 1.5, 1.35], [5.6, 1.7, 1.5]], 0, 12, 3), m.grip, 0); for (let k = 0; k < 6; k++) put(new T.TorusGeometry(1.68, 0.2, 5, 14), m.gold, -5 + k * 2, 0, 0, [Math.PI / 2 + 0.2, 0, 0], [1, 0.9, 1]);
+  put(hull([[-10, 1.45, 1.3], [-5, 1.75, 1.55], [2, 1.5, 1.35], [5.6, 1.7, 1.5]], 0, 12, 3), m.grip, 0); for (let k = 0; k < 8; k++) put(new T.TorusGeometry(1.68, 0.2, 5, 14), m.gold, -9 + k * 2, 0, 0, [Math.PI / 2 + 0.2, 0, 0], [1, 0.9, 1]);
   put(hull([[-1.6, 1.7, 1.9], [0, 3, 2.1], [1.4, 1.6, 1.4]], 0, 14, 3), m.gold, 6.4); for (const d of [-1, 1]) { const c = new T.CatmullRomCurve3([[0, 0], [5, -0.5], [9.4, 0.8], [11.6, 3.4]].map(([x, y]) => new T.Vector3(x! * d, y!, 0))), g = new T.TubeGeometry(c, 16, 1, 8), p = g.attributes.position!, v = new T.Vector3(); for (let i = 0; i < p.count; i++) { const t = Math.floor(i / 9) / 16, o = c.getPointAt(t), w = 1.5 - 0.55 * t + 0.75 * Math.exp(-(((t - 0.84) / 0.1) ** 2)) - (t > 0.94 ? 0.6 : 0); v.fromBufferAttribute(p, i).sub(o).multiplyScalar(w); p.setXYZ(i, o.x + v.x, o.y + v.y, o.z + v.z * 0.85); } g.computeVertexNormals(); put(g, m.gold, 6.6); }
-  put(new T.CylinderGeometry(3, 3, 1.7, 22), m.gold, -8.6, 0, 0, [Math.PI / 2, 0, 0]); for (const z of [-0.9, 0.9]) put(new T.SphereGeometry(1.5, 12, 8), m.gem, -8.6, 0, z, [0, 0, 0], [1, 1, 0.45]);
+  put(new T.CylinderGeometry(3, 3, 1.7, 22), m.gold, -12.4, 0, 0, [Math.PI / 2, 0, 0]); for (const z of [-0.9, 0.9]) put(new T.SphereGeometry(1.5, 12, 8), m.gem, -12.4, 0, z, [0, 0, 0], [1, 1, 0.45]);
 }
 export const ARC = 3.35;
 /** Cuts a cloak and hangs it on the three strings of cloth joints. Every cloak in the game is made here, after the Elf's: whole cloth, narrow between the shoulder blades, soft folds that open towards the hem, a gold edge (`edging`), and the same weight (`drape` in `src/body.ts`). Only Arthur's (`lord`) is heavier. */
@@ -111,7 +111,7 @@ export function tailor(bones: Bones, o: { top: number; len: number; wd: number; 
 export function buildFigure(cls: Cls, team: 0 | 1): Figure {
   const mats: T.MeshToonMaterial[] = [], paint = (t: (typeof INKS)['hide'], sd: number, rep = 1, along?: number) => { const x = tex(cloth(t, sd, along)); x.repeat.set(rep, rep); const m = toon(x); mats.push(m); return m; };
   /** The Human goes in a clean white robe with a few fine gold chains. */ const robed = cls === 'human', coat = robed ? INKS.silk : cls === 'orc' ? INKS.navy : cls === 'elf' ? INKS.silk : INKS.dye[team], dye = paint(coat, 11 + team, 2), hide = paint(INKS.hide, 21, 1), steel = paint(INKS.steel, 31, 1, 0.5), straw = paint(INKS.straw, 41, 2, 0.2), dark = toon(null, { color: '#2a2030' }); mats.push(dark); const glow = new T.MeshBasicMaterial({ color: cls === 'human' ? '#fff0b0' : cls === 'elf' ? '#c9f2e4' : '#ffc64a' });
-  // Arthur's sword and lance are silver edged with gold.
+  // Arthur's sword is silver edged with gold.
   const lord = cls === 'orc', plate = lord ? paint(INKS.silver, 33, 1, 0.5) : steel, trim = lord ? paint(INKS.gold, 43, 1, 0.2) : straw, /** The Elf goes to war in leaves of gold. */ fair = cls === 'elf', gilt = fair ? paint(INKS.gold, 44, 2, 0.3) : hide, vein = fair ? paint(INKS.brass, 45, 1) : straw;
   /** Belts, boots and straps. */ const leather = lord ? paint(INKS.belt, 34, 1) : hide;
   const race = cls, skin = paint(lord ? INKS.king : INKS[race], 61, 1), flat = (color: string) => { const m = toon(null, { color }); mats.push(m); return m; };
@@ -285,14 +285,7 @@ export function buildFigure(cls: Cls, team: 0 | 1): Figure {
     bones.edge.position.set(...reach(50));
   }
   const rod = (to: T.Object3D, m: T.Material, pts: number[][], r: number) => add(to, new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(([x, y, z]) => new T.Vector3(x, y, z))), 18, r, 7), m);
-  if (race === 'orc') {
-    // Rhongomyniad, his lance: white ash wound with gold, a silver guard for the hand, and a long head that light lives in.
-    const ash = paint(INKS.silk, 91, 1, Math.PI / 2), along = -Math.PI / 2, lay = (g: T.BufferGeometry, m: T.Material) => add(gun, g, m, 0, 0, 0, [0, 0, along]);
-    lay(hull([[-27, 0.4, 0.4], [-26, 2, 2], [-16, 2.4, 2.4], [-7, 1.9, 1.9], [6, 1.9, 1.9]], 0, 14, 3), ash); lay(hull([[13, 3.4, 3.4], [22, 3.2, 3.2], [44, 2.5, 2.5], [57, 2, 2]], 0, 16, 3), ash); add(gun, new T.CylinderGeometry(2.1, 2.1, 12, 12), leather, 0, 0, 0, X); for (const x of [-26, -6.5, 6.5]) add(gun, new T.TorusGeometry(2.3, 0.7, 6, 16), trim, x, 0, 0, [0, Math.PI / 2, 0]);
-    { const g = hull([[4, 2.4, 2.4], [6, 6.4, 6.4], [8.4, 9.4, 9.4], [9.4, 9.7, 9.7], [10.4, 8.6, 8.6], [14, 5, 5], [19, 3.5, 3.5]], 0, 26, 3); lay(g, plate); add(gun, new T.TorusGeometry(9.6, 0.8, 6, 30), trim, 9.2, 0, 0, [0, Math.PI / 2, 0]); for (let k = 0; k < 6; k++) { const q = k * 1.047; rod(gun, trim, [[9.8, Math.cos(q) * 9, Math.sin(q) * 9], [12, Math.cos(q + 0.2) * 7.2, Math.sin(q + 0.2) * 7.2], [16, Math.cos(q + 0.5) * 4.6, Math.sin(q + 0.5) * 4.6], [19.5, Math.cos(q + 0.8) * 3.6, Math.sin(q + 0.8) * 3.6]], 0.45); } }
-    rod(gun, trim, Array.from({ length: 34 }, (_, k) => { const t = k / 33, q = t * 17, r = 3.35 - 1.2 * t; return [19 + t * 37, Math.cos(q) * r, Math.sin(q) * r]; }), 0.55);
-    lay(hull([[55, 2, 2], [57, 3.5, 3.5], [59, 3.3, 3.3], [60.5, 2, 2]], 0, 16, 3), trim); { const g = new T.OctahedronGeometry(4.2); add(gun, g, plate, 71, 0, 0, [0, 0, 0], [3.1, 1, 0.42]); add(gun, new T.OctahedronGeometry(4.2), plate, 71, 0, 0, [0, 0, 0], [3.1, 0.42, 1]); add(gun, new T.OctahedronGeometry(2.5), glow, 69, 0, 0, [Math.PI / 4, 0, 0], [3.4, 0.9, 0.9]); }
-  } else if (race === 'elf') {
+  if (race === 'elf') {
     // Moonwood bow: a tall double curve of pale wood, sheathed in gold leaves, its tips curled over like ferns. The string and the arrow ride on `barrels`, so they can be drawn and loosed.
     const wood = paint(INKS.wood, 92, 1, 0.1), white = flat('#f7f3e2'), gold = fair ? gilt : paint(INKS.brass, 44, 1), bx = 20;
     add(gun, hull([[8, 1.4, 1.4], [6, 2.3, 2.1], [0, 2, 1.9], [-6, 2.3, 2.1], [-8, 1.4, 1.4]], 0, 12, 3), hide, bx, 0, -1.5); add(gun, new T.OctahedronGeometry(2.6), glow, bx + 3.4, 11, -1.5, [0, 0, 0.1], [0.7, 1.5, 0.8]); add(gun, new T.OctahedronGeometry(2.6), glow, bx + 3.4, -11, -1.5, [0, 0, -0.1], [0.7, 1.5, 0.8]);
@@ -300,7 +293,7 @@ export function buildFigure(cls: Cls, team: 0 | 1): Figure {
       for (const [x, v, q, l] of [[1.6, 17, -0.05, 2.6], [-1.6, 27, 0.5, 2.4], [-8, 36, 0.7, 2.1], [-14, 45, 0.1, 1.7]] as const) add(gun, new T.OctahedronGeometry(2.4), gold, bx + x + 1, y(v), -1.5, [0, 0, d * q], [0.7, l, 1.15]);
       const tip = [6, 47 * d, -1.5] as const, s0 = new T.CylinderGeometry(0.32, 0.32, 47, 5, 8), o = V3(tip), n0 = o.length(); s0.translate(0, 23.5, 0); s0.scale(1, n0 / 47, 1); s0.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), o.clone().normalize())); const line = add(gun, s0, white), home = bones.gun.position.y; line.userData.hold = (_: number, v: number): Hold => { const k = Math.min(1, Math.abs(v - home) / 47); return ([[bones.gun, k], [bones.barrels, 1 - k]] as Hold).filter(q => q[1] > 0.002); }; }
     add(barrels, new T.CylinderGeometry(0.55, 0.55, 40, 6), wood, 20, 0, -1, X); add(barrels, new T.OctahedronGeometry(1.9), gold, 42, 0, -1, [0, 0, 0], [2.6, 0.5, 1]); for (const q of [0, 2.09, 4.19]) add(barrels, new T.BoxGeometry(8, 3, 0.35), white, 5.5, Math.cos(q) * 1.7, -1 + Math.sin(q) * 1.7, [q, 0, 0]);
-  } else {
+  } else if (gob) {
 // Shepherd's Light: a pastoral staff. It lies along x with its head in front, so it stands upright when she rests and points when she casts. A gold crook curls round a crucifix, and the light comes from there.
     const wood = paint(INKS.wood, 92, 1, 0.1), gold = paint(INKS.gold, 95, 1), ivory = paint(INKS.bone, 96, 1); add(gun, new T.CylinderGeometry(1.5, 1.25, 69, 10), wood, -5.5, 0, 0, X); add(gun, new T.ConeGeometry(1.7, 7, 10), gold, -42, 0, 0, [0, 0, Math.PI / 2]); add(gun, new T.CylinderGeometry(1.9, 1.9, 13, 12), hide, 0, 0, 0, X); for (const x of [-37, -7.5, 7.5, 22]) add(gun, new T.TorusGeometry(1.75, 0.6, 6, 14), gold, x, 0, 0, [0, Math.PI / 2, 0]);
     // Its head is turned to face the way she does, so the crucifix is seen from behind and in front.
