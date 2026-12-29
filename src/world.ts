@@ -24,7 +24,7 @@ export function grail(): T.Group {
 }
 export function hew(s: Stone, k: number): T.BufferGeometry {
   const h = s.top - s.lo, flat = s.kind === 'fallen', long = s.kind === 'lintel' || flat, g = new T.BoxGeometry(s.w, h, s.d, long ? 9 : 5, long ? 4 : 9, 4), p = g.attributes.position!, uv = g.attributes.uv!, n = p.count, col = new Float32Array(n * 3), f = (a: number, b: number, c: number) => Math.sin(a * 0.071 + k * 1.7) * Math.cos(b * 0.047 + k * 2.3) + 0.6 * Math.sin(b * 0.093 + c * 0.11 + k) + 0.4 * Math.sin(a * 0.19 - b * 0.13 + c * 0.17 + k * 3.1);
-  const tint = new T.Color(s.kind === 'basalt' ? ['#fff0ea', '#f4dcd6', '#e6d3d8'][k % 3]! : s.kind === 'blue' ? ['#a3b3b8', '#93a8a6', '#b0b4bd'][k % 3]! : ['#fff6e4', '#f1e6d2', '#ece6dc', '#fbeccb'][k % 4]!), moss = new T.Color(s.kind === 'basalt' ? '#c8512c' : '#8fa06a'), c = new T.Color(), sides = [[s.d, h], [s.d, h], [s.w, s.d], [s.w, s.d], [s.w, h], [s.w, h]] as const, per = [5, 5, 5, 5, 5, 5];
+  const tint = new T.Color(s.kind === 'basalt' ? ['#fff0ea', '#f4dcd6', '#e6d3d8'][k % 3]! : s.kind === 'blue' ? ['#a3b3b8', '#93a8a6', '#b0b4bd'][k % 3]! : ['#fdf6ea', '#ecebec', '#e6e9f2', '#fbeed4'][k % 4]!), moss = new T.Color(s.kind === 'basalt' ? '#c8512c' : '#8fa06a'), c = new T.Color(), sides = [[s.d, h], [s.d, h], [s.w, s.d], [s.w, s.d], [s.w, h], [s.w, h]] as const, per = [5, 5, 5, 5, 5, 5];
   { const [a, b, d] = long ? [9, 4, 4] : [5, 9, 4]; per[0] = per[1] = (d + 1) * (b + 1); per[2] = per[3] = (a + 1) * (d + 1); per[4] = per[5] = (a + 1) * (b + 1); }
   let v = 0; for (let q = 0; q < 6; q++) for (let i = 0; i < per[q]!; i++, v++) uv.setXY(v, uv.getX(v) * sides[q]![0] / 256 + k * 0.37, uv.getY(v) * sides[q]![1] / 256 + k * 0.23);
   for (let i = 0; i < n; i++) {
@@ -43,7 +43,7 @@ export function hew(s: Stone, k: number): T.BufferGeometry {
 export interface World { /** Turn the flat trees toward the camera. */ face: (c: T.Vector3) => void; ground: HTMLCanvasElement; /** What its stones are made of. */ stone: T.Material; /** Darken the sky: how far the black sun is out, 0 to 1, and how hard it burns. */ omen?: (out: number, burn: number, t: number) => void }
 export function buildWorld(scene: T.Object3D): World {
   const ground = paintGround(), gt = tex(ground.c, false), gm = new T.Mesh(new T.PlaneGeometry(W + M * 2, H + M * 2), new T.MeshLambertMaterial({ map: gt })); gm.rotation.x = -Math.PI / 2; gm.position.set(W / 2, 0, H / 2); gm.receiveShadow = true; scene.add(gm);
-  const outer = new T.Mesh(new T.CircleGeometry(5200, 40), new T.MeshLambertMaterial({ color: '#8fae72' })); outer.rotation.x = -Math.PI / 2; outer.position.set(W / 2, -3, H / 2); scene.add(outer);
+  const outer = new T.Mesh(new T.CircleGeometry(5200, 40), new T.MeshLambertMaterial({ color: '#a3b178' })); outer.rotation.x = -Math.PI / 2; outer.position.set(W / 2, -3, H / 2); scene.add(outer);
   const dome = new T.Mesh(new T.CylinderGeometry(4200, 4200, 2700, 48, 1, true), new T.MeshBasicMaterial({ map: tex(sky()), side: T.BackSide, fog: false })); dome.position.set(W / 2, 1010, H / 2); scene.add(dome);
   const lid = new T.Mesh(new T.CircleGeometry(4205, 48), new T.MeshBasicMaterial({ map: tex(zenith(), false), fog: false })); lid.rotation.x = Math.PI / 2; lid.position.set(W / 2, 2355, H / 2); scene.add(lid);
   let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
@@ -59,7 +59,7 @@ export function buildWorld(scene: T.Object3D): World {
   const face = (c: T.Vector3) => { if (Math.hypot(c.x - lastX, c.z - lastZ) < 12) return; lastX = c.x; lastZ = c.z; for (const { m, list } of groups) { list.forEach(([x, z, s], i) => m.setMatrixAt(i, mat.compose(p.set(x, 0, z), q.setFromAxisAngle(up, Math.atan2(c.x - x, c.z - z)), sc.set(s, s, s)))); m.instanceMatrix.needsUpdate = true; } };
   const tg = new T.PlaneGeometry(40, 28); tg.translate(0, 13, 0); const N = 3400, tm = new T.InstancedMesh(tg, new T.MeshBasicMaterial({ map: tex(tuft(), false), alphaTest: 0.4, side: T.DoubleSide, color: '#eef0da' }), N); let k = 0; const sow = (x: number, z: number, s: number) => { if (k < N) tm.setMatrixAt(k++, mat.compose(p.set(x, 0, z), q.setFromAxisAngle(up, rnd() * 6.283), sc.set(s, s, s))); }, free = (x: number, z: number, m: number) => STONES.every(o => { if (o.lo) return true; const e = edgeOf(o, x, z); return Math.hypot(e.x - x, e.y - z) > m; });
   for (const o of STONES) if (!o.lo) for (let i = (o.w + o.d) / 9 | 0; i > 0; i--) { const e = edgeOf(o, o.x + (rnd() - 0.5) * 400, o.y + (rnd() - 0.5) * 400), a = Math.atan2(e.y - o.y, e.x - o.x), x = e.x + Math.cos(a) * 5, z = e.y + Math.sin(a) * 5; if (free(x, z, 1)) sow(x, z, 0.6 + rnd() * 0.45); } // long grass where nobody can mow or tread
-  for (let i = 0; i < 9000; i++) { const r = Math.sqrt(rnd()) * (RIM - 8), a = rnd() * 6.283, x = W / 2 + Math.cos(a) * r, z = H / 2 + Math.sin(a) * r; if (free(x, z, 4)) sow(x, z, 0.5 + rnd() * 0.5); } tm.count = k; scene.add(tm);
+  for (let i = 0; i < 3600; i++) { const r = Math.sqrt(rnd()) * (RIM - 8), a = rnd() * 6.283, x = W / 2 + Math.cos(a) * r, z = H / 2 + Math.sin(a) * r; if (free(x, z, 4)) sow(x, z, 0.5 + rnd() * 0.5); } tm.count = k; scene.add(tm);
   return { stone, face, ground: ground.c };
 }
 

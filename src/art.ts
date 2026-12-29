@@ -17,17 +17,19 @@ export function cloth(tones: Tones, sd: number, along = down, hem: boolean | 'ra
 }
 /** Weathered stone, 256 world units square: washes, long upright strokes, pits, cracks and lichen. */
 export function rock(): HTMLCanvasElement {
-  reseed(72); const s = sheet(256, 256, 0, 0, 2), g = s.g, all = path([[-9, -9], [265, -9], [265, 265], [-9, 265]]), tones = ['#6a6a78', '#989694', '#c0bbae', '#e0d8c2', '#f8f0da'].map(hex); g.fillStyle = css(tones[2]!); g.fillRect(0, 0, 256, 256);
+  reseed(72); const s = sheet(256, 256, 0, 0, 2), g = s.g, all = path([[-9, -9], [265, -9], [265, 265], [-9, 265]]), tones = ['#66789c', '#96a2b4', '#c3c5c0', '#e6dcbc', '#fff0c8'].map(hex); g.fillStyle = css(tones[2]!); g.fillRect(0, 0, 256, 256);
   const around = (x: number, y: number, f: (x: number, y: number) => void) => { for (const a of [-256, 0, 256]) for (const b of [-256, 0, 256]) if (x + a > -70 && x + a < 326 && y + b > -70 && y + b < 326) f(x + a, y + b); };
   for (let i = 0; i < 34; i++) { const c = tones[[1, 3, 2, 4, 1][i % 5]!]!, r = 26 + rnd() * 34; around(rnd() * 256, rnd() * 256, (x, y) => wash(g, ellipse(x, y, r * 0.75, r), c, 0.4, 7, 0.42)); }
-  brush(s, all, [-10, -10, 276, 286], { n: 2600, len: 30, w: 6, a: 0.42, tones, flow: x => down + Math.sin(x * 0.06) * 0.3, light: (x, y) => 0.55 + Math.sin(x * 0.0736) * 0.16 + Math.sin(y * 0.049 + x * 0.0245) * 0.12, vary: 0.24 });
+  // Broad pools of blue and violet shade beside warm, bare paper, with the hard edge a wash leaves where it dries.
+  for (let i = 0; i < 20; i++) { const c = hex(['#6f84b4', '#f3d490', '#93a0c6', '#a6b6b4', '#7b8db4'][i % 5]!), r = 20 + rnd() * 30, x0 = rnd() * 256, y0 = rnd() * 256, sd = 4000 + i; around(x0, y0, (x, y) => { reseed(sd); wash(g, ellipse(x, y, r * 0.7, r * 1.35), c, 0.46, 3, 0.2); }); reseed(5000 + i); }
+  brush(s, all, [-10, -10, 276, 286], { n: 900, len: 38, w: 11, a: 0.3, tones, flow: x => down + Math.sin(x * 0.06) * 0.3, light: (x, y) => 0.55 + Math.sin(x * 0.0736) * 0.16 + Math.sin(y * 0.049 + x * 0.0245) * 0.12, vary: 0.24 });
   for (let i = 0; i < 9; i++) { let x = rnd() * 256, y = rnd() * 200, a = down + gauss() * 0.4; for (let k = 0; k < 6; k++) { stroke(g, x, y, a, 17, 3.4, css(tones[0]!, 0.5)); x += Math.cos(a) * 14; y += Math.sin(a) * 14; a += gauss() * 0.4; } }
   for (let i = 0; i < 60; i++) wash(g, ellipse(rnd() * 256, rnd() * 256, 1 + rnd() ** 3 * 3.5, 1.4 + rnd() ** 3 * 5), tones[rnd() * 2 | 0]!, 0.3, 3, 0.45);
-  for (let i = 0; i < 46; i++) { const c = hex(['#c9b45c', '#8fa468', '#e9dfb4', '#7e9561'][i % 4]!), r = 4 + rnd() * 11; around(rnd() * 256, rnd() * 256, (x, y) => wash(g, ellipse(x, y, r, r * 0.8), c, 0.5, 5, 0.5)); } settle(s, 0.5); return s.c;
+  for (let i = 0; i < 16; i++) { const c = hex(['#d3b660', '#93a273', '#efe0b0', '#869a78'][i % 4]!), r = 4 + rnd() * 9; around(rnd() * 256, rnd() * 256, (x, y) => wash(g, ellipse(x, y, r, r * 0.8), c, 0.5, 5, 0.5)); } settle(s, 0.5); return s.c;
 }
 /** Close-cropped downland turf for the bank and the barrows, 256 units square. */
 export function turf(): HTMLCanvasElement {
-  reseed(74); const s = sheet(256, 256, 0, 0, 2), g = s.g, t = ['#4f7a55', '#7f9d59', '#b9bf72', '#e6d99a'].map(hex); g.fillStyle = '#9fb067'; g.fillRect(0, 0, 256, 256);
+  reseed(74); const s = sheet(256, 256, 0, 0, 2), g = s.g, t = ['#5d8a78', '#93a865', '#cdc169', '#ecd98a'].map(hex); g.fillStyle = '#b0b768'; g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 24; i++) wash(g, ellipse(rnd() * 256, rnd() * 256, 40, 30), t[i % 4]!, 0.3, 6, 0.4); for (let i = 0; i < 1500; i++) stroke(g, rnd() * 256, rnd() * 262, -down + gauss() * 0.6, 9 + rnd() * 11, 3, css(mix(t[rnd() * 3 | 0]!, t[3]!, rnd() * 0.5), 0.5), gauss() * 0.3); settle(s, 0.45); return s.c;
 }
 /** A whole tree on transparent paper, 260 by 380 units. */
@@ -36,24 +38,33 @@ export function tree(kind: number): HTMLCanvasElement {
   const lumps: [number, number, number][] = []; for (let i = 0; i < 15; i++) lumps.push([gauss() * 58, -235 + gauss() * 62, 40 + rnd() * 22]); lumps.sort((a, b) => a[1] - b[1]).reverse();
   for (const [x, y, r] of lumps) { const o = smooth(ellipse(x, y, r, r * 0.8, 10)); g.fillStyle = css(t[0]!, 0.97); g.fill(path(o)); for (let i = 0; i < r * 7; i++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * r, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d * 0.82, l = Math.max(0, Math.min(0.99, 0.5 - (py - y) / r * 0.42 - (px - x) / r * 0.24 + gauss() * 0.2)) * 3, k = l | 0; stroke(g, px, py, 0.9 + gauss(), 8 + rnd() * 9, 6.5, css(mix(t[k]!, t[k + 1]!, l - k), 0.72)); } } settle(s, 0.45); return s.c;
 }
-export function tuft(): HTMLCanvasElement { reseed(88); const s = sheet(48, 34, 24, 33, 3); for (let i = 0; i < 34; i++) stroke(s.g, gauss() * 9, 1, -down + gauss() * 0.5, 14 + rnd() * 17, 3.6, css(mix(hex('#4d7850'), hex('#dcd98a'), rnd()), 0.95), gauss() * 0.25); return s.c; }
+export function tuft(): HTMLCanvasElement { reseed(88); const s = sheet(48, 34, 24, 33, 3); for (let i = 0; i < 34; i++) stroke(s.g, gauss() * 9, 1, -down + gauss() * 0.5, 14 + rnd() * 17, 3.6, css(mix(hex('#6b937a'), hex('#e4d480'), rnd()), 0.95), gauss() * 0.25); return s.c; }
 /** The sky straight overhead: a disc that meets the top of `sky` in the same blue. */
 export function zenith(): HTMLCanvasElement {
-  reseed(334); const s = sheet(1024, 1024, 512, 512, 1), g = s.g; g.fillStyle = '#6aa9b8'; g.fillRect(-512, -512, 1024, 1024);
-  for (let i = 0; i < 26; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 360; wash(g, ellipse(Math.cos(a) * r, Math.sin(a) * r, 40 + rnd() * 70, 14 + rnd() * 24), hex(['#5b9db1', '#7fb8c0', '#fff6de', '#5b9db1', '#93c4c6'][i % 5]!), i % 5 === 2 ? 0.34 : 0.4, 8, 0.42); } settle(s, 0.35); return s.c;
+  reseed(334); const s = sheet(1024, 1024, 512, 512, 1), g = s.g; g.fillStyle = HIGH; g.fillRect(-512, -512, 1024, 1024);
+  for (let i = 0; i < 26; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 350; wash(g, ellipse(Math.cos(a) * r, Math.sin(a) * r, 60 + rnd() * 90, 18 + rnd() * 30), hex(['#b0cbd2', '#d3dfdf', '#f8f2e4', '#bccbd9', '#d8d3de'][i % 5]!), 0.36, 8, 0.42); } settle(s, 0.35); return s.c;
 }
-/** Morning sky and far woods, wrapped around the arena. */
+/** The blue where the two parts of the sky meet. */
+export const HIGH = '#c4d5d6';
+/** Where the sun stands on the painted sky, along its width. It must agree with `SUN` in `view.ts`. */
+const EAST = 666;
+/** Dawn over the far downs, after a watercolor the owner made: thin washes from blue to cream, gold where the sun comes up, and streaks of bare paper for clouds. It wraps around the arena. */
 export function sky(): HTMLCanvasElement {
-  reseed(333); const s = sheet(1024, 384, 0, 0, 2), g = s.g, q = g.createLinearGradient(0, 0, 0, 384); q.addColorStop(0, '#6aa9b8'); q.addColorStop(0.45, '#b5d6c6'); q.addColorStop(0.75, '#fbe9b9'); q.addColorStop(1, '#eccf97'); g.fillStyle = q; g.fillRect(0, 0, 1024, 384);
-  for (let i = 0; i < 34; i++) { const x = rnd() * 1024, y = 40 + rnd() * 190; for (const d of [-1024, 0, 1024]) { reseed(1000 + i); wash(g, ellipse(x + d, y, 60 + (i % 5) * 22, 13 + (i % 4) * 7), hex(i % 4 ? '#fff6de' : '#e9b99a'), 0.5, 9, 0.4); } }
-  for (const [y, c, h] of [[292, '#a9c6b6', 22], [318, '#7fae99', 28], [346, '#5b9080', 30]] as const) { const o: Pt[] = []; for (let x = 0; x <= 1024; x += 16) o.push([x, y - (0.5 + 0.5 * Math.sin(x / 1024 * 6.283 * 5 + y)) * h - (x % 1024 ? rnd() : 0.5) * 11]); o.push([1024, 390], [0, 390]); g.fillStyle = c; g.fill(path(o)); } settle(s, 0.35); return s.c;
+  reseed(333); const s = sheet(1024, 384, 0, 0, 2), g = s.g, q = g.createLinearGradient(0, 0, 0, 384); q.addColorStop(0, HIGH); q.addColorStop(0.24, '#e4e5d8'); q.addColorStop(0.44, '#f7ecd3'); q.addColorStop(0.76, '#f7e8bf'); q.addColorStop(0.88, '#f3d491'); q.addColorStop(1, '#e8c478'); g.fillStyle = q; g.fillRect(0, 0, 1024, 384);
+  const round = (sd: number, f: (d: number) => void) => { for (const d of [-1024, 0, 1024]) { reseed(sd); f(d); } };
+  for (let i = 0; i < 30; i++) { const x = rnd() * 1024, y = 60 + rnd() * 190; round(1000 + i, d => wash(g, ellipse(x + d, y, 90 + (i % 5) * 26, 12 + (i % 4) * 7), hex(['#cfdad8', '#e2d8e2', '#fbe8c4', '#c6d5da', '#f6d9bb'][i % 5]!), 0.42, 7, 0.36)); }
+  for (const [r, h, c, a] of [[250, 104, '#fae3a4', 0.55], [165, 78, '#f8d06a', 0.55], [92, 52, '#f6b93f', 0.6], [30, 25, '#fff6d0', 0.9]] as const) wash(g, ellipse(EAST, 282, r, h, 14), hex(c), a, 12, 0.22);
+  for (let i = 0; i < 15; i++) { const x = rnd() * 1024, y = 90 + rnd() * 160; round(2000 + i, d => { wash(g, ellipse(x + d, y, 26 + (i % 4) * 11, 4 + i % 3 * 2.4, 12), hex('#fffdf6'), 0.85, 5, 0.3); wash(g, ellipse(x + d + 30, y + 8, 18 + (i % 3) * 8, 3, 10), hex('#fffdf6'), 0.7, 4, 0.3); }); }
+  for (const [y, c, h] of [[298, '#b9bfc0', 18], [320, '#93a39f', 22], [340, '#73917f', 20]] as const) { const o: Pt[] = []; for (let x = 0; x <= 1024; x += 16) o.push([x, y - (0.5 + 0.5 * Math.sin(x / 1024 * 6.283 * 5 + y)) * h - (x % 1024 ? rnd() : 0.5) * 7]); o.push([1024, 390], [0, 390]); g.fillStyle = c; g.globalAlpha = 0.88; g.fill(path(o)); g.globalAlpha = 1; } settle(s, 0.35); return s.c;
 }
 /** The downland inside the bank, painted once. */
 export const M = 200;
 export function paintGround(): Sheet {
-  reseed(909); const under = sheet(W + M * 2, H + M * 2, M, M, 1.35), g = under.g, T = ['#4f7a55', '#7f9d59', '#b9bf72', '#e6d99a'].map(hex);
-  g.fillStyle = '#a9b56d'; g.fillRect(-M, -M, W + M * 2, H + M * 2);
+  reseed(909); const under = sheet(W + M * 2, H + M * 2, M, M, 1.35), g = under.g, T = ['#5d8a78', '#93a865', '#cdc169', '#ecd98a'].map(hex);
+  g.fillStyle = '#b7bb68'; g.fillRect(-M, -M, W + M * 2, H + M * 2);
   for (let i = 0; i < 165; i++) wash(g, ellipse(rnd() * W, rnd() * H, 90 + rnd() * 190, 60 + rnd() * 120), [hex('#d9d38c'), hex('#7fa264'), hex('#c6c77c'), hex('#6b9672'), hex('#e3c98b')][i % 5]!, 0.36, 8, 0.4);
+  // Long loaded strokes lie across the plain: gold where the sun falls, blue-green in the hollows, and here and there bare paper.
+  for (let i = 0; i < 300; i++) { const x = rnd() * W, y = rnd() * H, a = 0.35 + Math.sin(x / 700 + y / 900) * 0.5 + gauss() * 0.16, l = 70 + rnd() * 170, w = 13 + rnd() * 30, c = Math.cos(a), n = Math.sin(a); wash(g, ellipse(0, 0, l, w, 12).map(([u, v]) => [x + u * c - v * n, y + u * n + v * c] as Pt), hex(['#e2c74e', '#739a84', '#d3c665', '#86a57e', '#e6b944', '#a3a552', '#5f8d80', '#cbd08a', '#f6efd6'][i % 9]!), i % 9 === 8 ? 0.4 : 0.5, 4, 0.2); }
   const X = W / 2, Y = H / 2, chalk = hex('#efe6c8'), at = (deg: number, r: number): Pt => [X + Math.sin(deg * Math.PI / 180) * r, Y - Math.cos(deg * Math.PI / 180) * r];
   // The Avenue comes in from the Heel Stone between two low banks.
   for (const d of [-1, 1]) for (let r = 850; r < 1400; r += 34) { wash(g, ellipse(X + d * 172, Y - r, 20, 30), hex('#5f8558'), 0.4, 6, 0.35); wash(g, ellipse(X + d * 148, Y - r, 14, 28), hex('#dcd592'), 0.42, 6, 0.35); }
@@ -62,10 +73,10 @@ export function paintGround(): Sheet {
   walk(Array.from({ length: 31 }, (_, i) => at(i * 12, 930)), 46); walk([at(0, 1300), at(0, 780), at(0, 200)], 58); for (const d of [-1, 1]) { walk([at(d * 63, 1080), at(d * 60, 930), at(d * 60, 700), at(d * 40, 360), at(0, 60)], 54); walk([at(d * 139, 980), at(d * 156, 760), at(d * 160, 520)], 48); }
   // The Aubrey Holes: a ring of 56 chalk marks just inside the bank.
   for (let i = 0; i < 56; i++) { const [x, y] = at((i + 0.5) * 360 / 56, 1165); wash(g, ellipse(x, y, 17, 17), chalk, 0.85, 8, 0.16); wash(g, ellipse(x + 3, y + 3, 9, 9), hex('#c9c3a4'), 0.4, 5, 0.3); }
-  for (let i = 0; i < 21000; i++) { const x = rnd() * W, y = rnd() * H; stroke(g, x, y, -down + gauss() * 0.7, 8 + rnd() * 10, 2.6, css(mix(T[rnd() * 3 | 0]!, T[3]!, rnd() * 0.5), 0.42), gauss() * 0.3); }
+  for (let i = 0; i < 7000; i++) { const x = rnd() * W, y = rnd() * H; stroke(g, x, y, -down + gauss() * 0.7, 8 + rnd() * 10, 2.6, css(mix(T[rnd() * 3 | 0]!, T[3]!, rnd() * 0.5), 0.42), gauss() * 0.3); }
   for (let i = 0; i < 340; i++) { const x = rnd() * W, y = rnd() * H, c = [hex('#fff5dc'), hex('#efa389'), hex('#f3cd62'), hex('#b7a9d4')][i % 4]!; for (let j = 0; j < 5; j++) stroke(g, x, y, j * 1.26, 6, 5, css(c, 0.85)); }
   // Bare trodden earth and shade at the foot of every stone.
-  for (const q of STONES) { if (q.lo) continue; const c = Math.cos(q.a), n = Math.sin(q.a), foot = (m: number, dx: number, dy: number): Pt[] => [[-1, -1], [0, -1.12], [1, -1], [1.08, 0], [1, 1], [0, 1.12], [-1, 1], [-1.08, 0]].map(([a, b]) => { const u = a! * (q.w / 2 + m), v = b! * (q.d / 2 + m); return [q.x + u * c - v * n + dx, q.y + u * n + v * c + dy]; }); wash(g, foot(26, 0, 0), hex('#cdb98a'), 0.5, 8, 0.16); wash(g, foot(12, 6, 6), hex('#4c6650'), 0.55, 9, 0.1); }
+  for (const q of STONES) { if (q.lo) continue; const c = Math.cos(q.a), n = Math.sin(q.a), foot = (m: number, dx: number, dy: number): Pt[] => [[-1, -1], [0, -1.12], [1, -1], [1.08, 0], [1, 1], [0, 1.12], [-1, 1], [-1.08, 0]].map(([a, b]) => { const u = a! * (q.w / 2 + m), v = b! * (q.d / 2 + m); return [q.x + u * c - v * n + dx, q.y + u * n + v * c + dy]; }); wash(g, foot(26, 0, 0), hex('#cdb98a'), 0.5, 8, 0.16); wash(g, foot(12, 6, 6), hex('#4f6a78'), 0.5, 9, 0.1); }
   settle(under, 0.42); return under;
 }
 

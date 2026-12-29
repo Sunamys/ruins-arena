@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { HIDE, Rig } from './camera';
 import { hilt, CUTS, cutSize, blowOf, veer, WAYS, type Blow, type Way, BODY, GREAT, CLAIM, LIT, meleeArc, meleeReach, waveSize, LAKE, DAWN, SLAB, slabTop, def, CLASSES, H, WHIRL, BLOCK, VAULT, VAULTS, climbTime, R, SIZE, STEEP, STONES, W, WISP, nearness, bloom, floorAt, great, guard, heads, muzzle, tall, ray, sees, strikes, turn, type Cls, type Ev, type Match, type Unit } from './sim';
-import { M } from './art';
+import { HIGH, M } from './art';
 import { drawn, stand, Motion, SWEEPING, bystander } from './body';
 import { compass, strip } from './easel';
 import { wet } from './wet';
@@ -193,6 +193,8 @@ const SUNBREAK = 2.4, daylight = (rays: boolean) => new T.ShaderMaterial({ trans
     /* They fan out from a gap high up on the left. */ vec2 p = vec2(q.x - 0.5 + (q.y * 0.34), 1.55 - q.y); float w = p.x / p.y * 1.55, d = abs(w) / (0.36 * open); a = smoothstep(1.0, 0.25, d) * (0.3 + 0.7 * smoothstep(0.3, 0.75, n(vec2(w * 17.0 + seed, seed)))) * smoothstep(1.0, 0.35, q.y) * smoothstep(0.0, 0.06, q.y) * 0.3;` : `
     vec2 p = (q - 0.5) * 2.0; float r = length(p) / open + (n(p * 2.6 + seed) - 0.5) * 0.5; a = smoothstep(0.9, 0.2, r) * (0.75 + 0.25 * n(p * 6.0 + seed)) * 0.42;`}
     gl_FragColor = vec4(1.0, 0.84, 0.5, a * on); }` });
+/** Where the low morning sun stands, from whoever the picture is about. The gold in the painted sky (`EAST` in `art.ts`) is on the same side. */
+const SUN = [-690, 760, -505] as const;
 export class View {
   private funnel = twister(); private wind = wet({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide }); private wakes: Wake[] = []; private spots: { m: T.Mesh; t: number }[] = []; private slabs: Relic[] = []; private flatten = new T.PlaneGeometry(2, 2);
   /** Blood dripping from a wound: drops fall from the body and leave small spots of red paint behind. */
@@ -261,7 +263,7 @@ export class View {
       pos.needsUpdate = col.needsUpdate = true; return true; });
   }
   calm = false; paint = true; /** Drops in steps when the graphics card cannot keep up. */ scale = 1; private slow = 0; private t = 0; private shake = 0; private hurtT = 0; private dist = 235; private hero: Unit | null = null; private r: T.WebGLRenderer; private scene = new T.Scene(); cam = new T.PerspectiveCamera(66, 1, 5, 9000); private rt: T.WebGLRenderTarget; private post: T.ShaderMaterial; private quad: T.Mesh; private flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  private sun = new T.DirectionalLight('#fff0cc', 2.5); private world!: World; private dragon!: Dragon; private air = new T.HemisphereLight('#fff6e0', '#7f9a86', 1.75); private poses: Pose[] = []; private charged: number[] = []; private thief!: (u: Unit) => boolean; private puffs: Puff[] = []; private spare: T.Sprite[] = []; private soft: Record<string, T.Texture> = {}; private notes: Note[] = []; private rings: { m: T.Mesh; r: number; t: number }[] = []; private bolts: T.Mesh[] = []; private orbs: T.Sprite[] = []; private lances: { m: ReturnType<typeof lanceMesh>; t: number }[] = []; private wisp = { x: 0, y: 0, on: false, tail: [] as { x: number; y: number }[], s: [] as T.Sprite[], cup: null as T.Group | null, ring: null as T.Mesh | null }; private fields: T.Group[] = []; private from: { a: number; t: number }[] = [];
+  private sun = new T.DirectionalLight('#ffe0a4', 3); private world!: World; private dragon!: Dragon; private air = new T.HemisphereLight('#eef0f6', '#97a6d2', 2.15); private poses: Pose[] = []; private charged: number[] = []; private thief!: (u: Unit) => boolean; private puffs: Puff[] = []; private spare: T.Sprite[] = []; private soft: Record<string, T.Texture> = {}; private notes: Note[] = []; private rings: { m: T.Mesh; r: number; t: number }[] = []; private bolts: T.Mesh[] = []; private orbs: T.Sprite[] = []; private lances: { m: ReturnType<typeof lanceMesh>; t: number }[] = []; private wisp = { x: 0, y: 0, on: false, tail: [] as { x: number; y: number }[], s: [] as T.Sprite[], cup: null as T.Group | null, ring: null as T.Mesh | null }; private fields: T.Group[] = []; private from: { a: number; t: number }[] = [];
   private lift = 0; private scars: { m: T.Mesh; t: number; life: number; r: number }[] = []; 
   /** The camera on its own: circling the stones behind the title, flying in at the start of a match, or round the winner at its end. */ staged: 'title' | 'intro' | 'end' | null = null; private stageT = 0; private star: Unit | null = null;
   private soak = [0, 1].map(() => new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: false })); private glow = new T.ShaderMaterial(GLOW); /** The camera leans in for an instant when a blow of yours lands, and your marks round the crosshair say so. */ private punch = 0; private sure = { t: 9, big: false, kill: false };
@@ -281,7 +283,7 @@ export class View {
   constructor(c: HTMLCanvasElement, overlay: HTMLCanvasElement) {
     this.c = c; this.o = overlay; this.g = overlay.getContext('2d')!; this.r = new T.WebGLRenderer({ canvas: c, antialias: false, powerPreference: 'high-performance' }); this.r.shadowMap.enabled = true; this.r.shadowMap.type = T.PCFShadowMap;
     this.rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 }); this.post = new T.ShaderMaterial({ ...POST, depthTest: false, depthWrite: false }); this.quad = new T.Mesh(new T.PlaneGeometry(2, 2), this.post); this.quad.frustumCulled = false;
-    this.scene.background = new T.Color('#6aa9b8'); this.scene.fog = new T.Fog('#dfe3bd', 900, 4300); this.scene.add(this.air, this.sun, this.sun.target); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); const s = this.sun.shadow.camera; s.left = s.bottom = -760; s.right = s.top = 760; s.far = 2600; this.sun.shadow.bias = -0.0012; this.sun.shadow.normalBias = 1.2;
+    this.scene.background = new T.Color(HIGH); this.scene.fog = new T.Fog('#eee0b9', 800, 4300); this.scene.add(this.air, this.sun, this.sun.target); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); const s = this.sun.shadow.camera; s.left = s.bottom = -760; s.right = s.top = 760; s.far = 2600; this.sun.shadow.bias = -0.0012; this.sun.shadow.normalBias = 1.2;
     const flat = (g: T.BufferGeometry, y: number, a: number) => { const m = new T.Mesh(g, wet({ color: '#fff', transparent: true, opacity: a, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = y; this.scene.add(m); return m; };
     this.wisp.ring = flat(new T.RingGeometry(WISP.reach - 5, WISP.reach, 96), 1.1, 0.4);
     this.world = buildWorld(this.scene); this.map = this.radar(this.world); this.dragon = buildDragon(); this.scene.add(this.dragon.g);
@@ -418,7 +420,7 @@ export class View {
     const wide = (cw < ch ? 82 : 66) + (this.calm || !me.alive ? 0 : Math.min(13, Math.max(0, Math.hypot(me.vx, me.vy) - 250) * 0.028)); if (Math.abs(wide - this.cam.fov) > 0.02) { this.cam.fov += (wide - this.cam.fov) * (1 - Math.exp(-7 * dt)); this.cam.updateProjectionMatrix(); } if (this.punch > 0.01 && !this.calm) { this.cam.fov -= this.punch * 60 * dt * 0.9; this.punch *= Math.exp(-16 * dt); this.cam.updateProjectionMatrix(); }
     const cp = Math.cos(l.pitch), sp = Math.sin(l.pitch); this.dist = this.rig.dist; this.shake *= Math.exp(-11 * dt); this.hurtT *= Math.exp(-3 * dt); const sh = this.calm ? 0 : this.shake * 0.55;
     this.cam.position.set(this.rig.cx, this.rig.cy, this.rig.cz); const eye = this.cam.position.clone().add(new T.Vector3(dx * cp, sp, dy * cp).multiplyScalar(500)); this.cam.position.y += Math.cos(this.t * 61) * sh; this.cam.position.x += Math.sin(this.t * 73) * sh; this.cam.lookAt(eye); this.cam.updateMatrixWorld(); if (this.staged) this.film(m, dt); this.world.face(this.cam.position);
-    { /* The shadows are drawn round whoever the picture is about. */ const s = this.staged === 'title' ? { x: W / 2, y: H / 2 } : this.staged === 'end' && this.star ? this.star : p; this.sun.position.set(s.x - 520, 1050, s.y - 380); this.sun.target.position.set(s.x, 0, s.y); }
+    { /* The shadows are drawn round whoever the picture is about. */ const s = this.staged === 'title' ? { x: W / 2, y: H / 2 } : this.staged === 'end' && this.star ? this.star : p; this.sun.position.set(s.x + SUN[0], SUN[1], s.y + SUN[2]); this.sun.target.position.set(s.x, 0, s.y); }
     this.drawWisp(m, dt, pos);
     m.units.forEach(u => { const q = pos(u); this.lift = q.z; this.unit(u, q, me, dt); this.lift = 0; }); this.stepGround(dt);
     this.dragon.fly(this.t); this.drawShots(m, me, dt); this.drawSlabs(m); this.drawStorms(dt); this.drawSlashes(dt); this.drawWaves(m); this.drawLakes(m); this.drawDawns(m, me); this.drawGrace(m, dt, pos); this.drawBreaks(dt); this.drawNight(m, dt, pos);
