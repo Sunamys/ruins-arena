@@ -144,7 +144,7 @@ Build first. The browser scripts write to `dist/checks/`.
 ## Known gaps and ideas
 
 - The owner asked for the Orc to be weakened (health 560 to 510, the leap's damage 68 to 56 before `HARM`), and Arthur kept those numbers.
-- Kills per death in 24 bot matches to 100 (about 600 s each): the Human 1.79, the Elf 0.83, Arthur 0.84 (the Elf had 0.94 before she lost her three arrows). If she is too strong, look at how fast Final Dawn charges and at its `toll` first. A free for all to 100 takes bots about 11 to 14 minutes, and the Human does best in it.
+- Kills per death in 24 bot matches to 100 (about 600 s each): the Human 1.72, the Elf 0.93, Arthur 0.76. The Elf's bow was made quicker and a little stronger to make up for her three arrows, as the owner agreed. If she is too strong, look at how fast Final Dawn charges and at its `toll` first. A free for all to 100 takes bots about 11 to 14 minutes, and the Human does best in it.
 - Bots climb stones and lintels to chase people or to shoot from (`heights` in `src/bots.ts`), and spend about 9% of a match up there. They hold a spot for five seconds about four times a match, nearly always on top of a stone.
 - On a slow machine `tools/online.cjs` can run out of time before the lobby fills.
 - Speed on a real graphics card is untested with 10 fighters.
