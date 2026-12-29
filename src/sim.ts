@@ -55,7 +55,7 @@ export interface ClassDef { name: string; role: string; hp: number; speed: numbe
 export const CLASSES: Record<Cls, ClassDef> = {
   orc: { name: 'Arthur', role: 'King who leads the charge and holds the line', hp: 510, speed: 260,
     gun: { name: 'Excalibur', dmg: 10.6 * HARM, n: 7, cd: 0.85, range: 440, speed: 1150, spread: 0.14, mag: 6, reload: 1.6, fade: { near: 240, least: 0.45 }, alt: { name: 'Spear of light', text: 'The whole light of the blade in one long thrust. It flies far and true, and loses no force on the way.', dmg: 62 * HARM, n: 1, use: 2, cd: 1.15, range: 900, speed: 1500, spread: 0.008, size: 3 } },
-    kit: { q: { name: 'Hengroen', text: 'Call your horse out of the mist and charge, sword held out before you. Look to steer, jump to leap. Everyone in your way is thrown ahead of you, and knocked down if they hit a stone or the bank, if you catch them in the air, or if they fall off something. A block stops you.', cd: 13, cast: 0 }, e: { name: 'Lady of the Lake', text: 'A pool wells up where you aim, and a moment later her hand rises from it. It drags every enemy there to the middle and holds them, and pulls anyone above it out of the air. The pool stays for 5 seconds and takes whoever steps in later, once each. A block stops it.', cd: 12, cast: 0.25 }, r: { name: 'Sword in the Stone', text: 'The stone that once held Excalibur rises where you aim, mossy and old, with the sword’s own light standing in it. It stops shots, can be stood on, and lasts 12 seconds. It throws up everyone close to it, friends too, and knocks down enemies a little further out. Look down to raise it under yourself. Press again to leap to it and draw the light into your blade: the stone bursts, a great blade of light flies where you look, and for 7 seconds your swings throw light.', cd: 16, cast: 0.3 }, c: { name: 'Round Table', text: 'Ultimate. For 8 seconds, call your knights to stand in a ring round you: a wide, domed block that holds twice as much. Friends inside take no harm and slowly recover. Your melee hits all around you.', cd: 0, cast: 0.5 } } },
+    kit: { q: { name: 'Hengroen', text: 'Call your horse out of the mist and charge, sword held out before you. Look to steer, jump to leap. Everyone in your way is thrown ahead of you, and knocked down if they hit a stone or the bank, if you catch them in the air, or if they fall off something. A block stops you.', cd: 13, cast: 0 }, e: { name: 'Lady of the Lake', text: 'A pool wells up where you aim, and a moment later her hand rises from it. It drags every enemy there to the middle and holds them, and pulls anyone above it out of the air. The pool stays for 5 seconds and takes whoever steps in later, once each. A block stops it.', cd: 12, cast: 0.25 }, r: { name: 'Sword in the Stone', text: 'The stone that once held Excalibur rises where you aim, mossy and old, with the sword’s own light standing in it. It stops shots, can be stood on, and lasts 12 seconds. It throws up everyone close to it, friends too, and knocks down enemies a little further out. Look down to raise it under yourself. Press again to leap to it and draw the light into your blade: the stone bursts, a great blade of light flies where you look, and for 7 seconds all your melee changes: quick cuts sweep wide, a charged one is a level slash from your side that goes through everyone, Pendragon spins, and every swing throws light.', cd: 16, cast: 0.3 }, c: { name: 'Round Table', text: 'Ultimate. For 8 seconds, call your knights to stand in a ring round you: a wide, domed block that holds twice as much. Friends inside take no harm and slowly recover. Your melee hits all around you.', cd: 0, cast: 0.5 } } },
   elf: { name: 'Lilith', role: 'Hunter who picks when to fight', hp: 380, speed: 301,
     gun: { name: 'Moonwood bow', dmg: 70.5 * HARM, n: 1, cd: 0.7, range: 980, speed: 2500, spread: 0.012, mag: 8, reload: 1.7, alt: { name: 'Threefold arrow', text: 'Three arrows side by side. Up close all of them can hit one enemy, and further off they spread out.', dmg: 40.5 * HARM, n: 3, use: 2, cd: 0.95, range: 620, speed: 2200, spread: 0.075, size: 0 } },
     kit: { q: { name: 'Vanish', text: 'Go unseen for 4 seconds. Melee from hiding hits 60% harder.', cd: 16, cast: 0 }, e: { name: 'Venom shot', text: 'Poisons the target for 8 seconds, steals some of their speed and cuts their healing by a quarter. No block can stop it. It also puts them to sleep, long enough for a fully charged melee, unless they are blocking; any other damage wakes them.', cd: 9, cast: 0 }, r: { name: 'Moonwheel', text: 'Go up on your hands and spin, kicking and stunning everyone around you. Crouch or block to avoid it. In the air it is a spinning kick: it hurts everyone it touches, and stuns those it catches near the head.', cd: 14, cast: 0.3 }, c: { name: 'Starfall', text: 'Ultimate. Loose a second of rapid bolts that pierce everyone in line and are easier to land than bullets. A block stops them, at half the usual wear. Nothing else hurts one target so much so fast. Raising your block ends it early.', cd: 0, cast: 0.4 } } },
@@ -120,6 +120,8 @@ export const RIDE = { time: 0.85, speed: 780, keen: 1.9, jump: 560 };
 const CLOSED = 1 << 15; export const LAKE = { range: 620, r: 105, wait: 0.5, high: 190, dmg: 34 * HARM, root: 1.1, down: 0.9, drag: 6, time: 5.5 };
 /** Drawing Excalibur, the second press of the Sword in the Stone. He is carried to the stone from up to `range` away, `fly` seconds, and pulls for `draw`. Then the stone bursts: enemies within `r` take `dmg` and are thrown out at `push` and up at `lift`, and the `great` blade of light goes where he looks, through everyone. For `time` seconds after, each swing of his sword throws a small one (`cut`, or `heavy` damage from a full heavy). A block stops them all. */
 export const CLAIM = { range: 1000, fly: 0.42, draw: 0.36, r: 220, dmg: 40 * HARM, push: 520, lift: 330, time: 7, great: { dmg: 44 * HARM, speed: 1150, range: 1100, size: 62 }, cut: { dmg: 13 * HARM, heavy: 30 * HARM, speed: 980, range: 340, size: 30 } };
+/** How wide a blade of light is. One off a charged slash is as wide as the slash. */
+export const waveSize = (s: { alt?: boolean; dmg: number }) => s.alt ? CLAIM.great.size : CLAIM.cut.size * (1 + 0.9 * Math.max(0, Math.min(1, (s.dmg - CLAIM.cut.dmg) / (CLAIM.cut.heavy - CLAIM.cut.dmg))));
 /** What the Round Table gives each second to everyone who stands at it: health, and a share of a full block. */
 export const TABLE = { mend: 13, block: 0.12 };
 /** The mossy boulder Excalibur stands in (a pillar before the owner changed it), raised up to `range` away: `w` by `d`, `top` high, up in `rise` seconds, down in `sink`, and gone after `time`. Everyone within `close` of where it breaks the ground is knocked up at `bump`, and whoever it carries up is thrown off the top at `toss`. Further out, as far as `near`, enemies are knocked down for `down` seconds instead, and friends still only leave the ground. Only enemies take `dmg`, and only their block stops it. The Orc who raised it keeps his feet. A fully charged heavy knocks it down early. */
@@ -127,13 +129,16 @@ export const SLAB = { range: 320, w: 132, d: 116, top: 104, rise: 0.42, let: 0.4
 /** The Elf's Moonwheel. It spins for `time` seconds and meets everyone within `r` once. On the ground she stands on her hands, and her legs pass from `low` to `high` above it: over anyone crouched or sliding. In the air, where it starts after `quick` and lifts her a little, they pass `leg` above her feet, give or take `thick`; it only stuns someone whose head is within `head` of them. */
 export const WHEEL = { time: 0.48, r: 112, dmg: 34 * HARM, stun: 1.2, low: 50, high: 86, leg: 32, thick: 26, head: 30, quick: 0.1, lift: 190, push: 130, walk: 0.5 };
 
+/** Arthur's melee while the light of Excalibur is on his blade (`melee.lit`, settled as a swing begins, so it never changes halfway). Quick strikes sweep one-handed, `reach` further and `arc` to each side, all three of them. The heavy waits with the sword at his side and lets go one level slash that carries on through everyone, half round him. Pendragon turns about himself with the blade held out, and cuts everyone within `sky`. The blow over the edge goes twice round the stone, `ring` times as far, and throws people up at `lift`. */
+export const LIT = { reach: 26, arc: 1.9, heavy: 28, wide: 1.75, sky: 112, ring: 1.35, lift: 330 };
+const lit = (u: Unit) => u.cls === 'orc' && (u.melee ? !!u.melee.lit : u.blade > 0);
 /** How far a melee swing lands right now, with every bonus counted. */
 export const meleeLunge = (u: Unit, kind: 'light' | 'heavy') => MELEE[kind].lunge + (kind === 'heavy' ? SMASH.lunge * (u.melee?.power ?? 0) : 0);
-export const meleeReach = (u: Unit, kind: 'light' | 'heavy') => Math.max(MELEE[kind].reach, WEAPON[u.cls].long) + (u.ultT > 0 ? 55 : 0);
-/** What each class swings, measured from the drawn animation: how far the tip gets from the body's middle, and how high it hits. If the art or the swings change, measure again. */
-export const WEAPON = { orc: { long: 85, high: 90 }, elf: { long: 82, high: 78 }, human: { long: 56, high: 62 } };
+export const meleeReach = (u: Unit, kind: 'light' | 'heavy') => Math.max(MELEE[kind].reach, kind === 'heavy' ? WEAPON[u.cls].heavy : WEAPON[u.cls].long) + (lit(u) ? kind === 'heavy' ? LIT.heavy : LIT.reach : 0) + (u.ultT > 0 ? 55 : 0);
+/** What each class swings, measured from the drawn animation: how far the tip gets from the body's middle, and how high it hits. If the art or the swings change, measure again. `heavy`, `tall` and `arc` are for a charged blow: Arthur's are larger than his sword is long, as the owner asked. */
+export const WEAPON = { orc: { long: 85, high: 90, heavy: 110, tall: 112, arc: 1.1 }, elf: { long: 82, high: 78, heavy: 82, tall: 78, arc: 0.8 }, human: { long: 56, high: 62, heavy: 56, tall: 62, arc: 0.8 } };
 /** How far to each side a swing hits. The third quick strike comes straight down, so it is narrow like a heavy. */
-export const meleeArc = (u: Unit, kind: 'light' | 'heavy') => u.ultT > 0 ? Math.PI : kind === 'heavy' || u.jab === MELEE.chain - 1 ? MELEE.heavy.arc : MELEE.light.arc;
+export const meleeArc = (u: Unit, kind: 'light' | 'heavy') => u.ultT > 0 ? Math.PI : lit(u) ? kind === 'heavy' ? LIT.wide : LIT.arc : kind === 'heavy' ? WEAPON[u.cls].arc : u.jab === MELEE.chain - 1 ? MELEE.heavy.arc : MELEE.light.arc;
 /** Close enough in height for this fighter's swing. */
 /** Hanging in the air while an air attack charges. */
 /** Whose air attack can be held to charge it. */
@@ -143,15 +148,17 @@ export const spins = (u: Unit) => u.cls === 'human';
 /** The Human on her wings. */
 export const soars = (u: Unit) => u.cls === 'human' && !!u.melee?.sky && !u.melee.top;
 export const hangs = (u: Unit) => winds(u) && !!u.melee?.sky && !u.melee.top && u.melee.phase === 'wind' && u.air;
-const inSwing = (u: Unit, o: Unit) => { const lift = u.melee?.kind === 'heavy' ? Math.max(-1, Math.min(1, u.tilt)) * SMASH.lift : 0; return o.z - u.z < WEAPON[u.cls].high + Math.max(0, lift) && u.z - o.z < (u.melee?.sky ? AERIAL[u.cls].below : 62) + Math.max(0, -lift); };
+const inSwing = (u: Unit, o: Unit) => { const lift = u.melee?.kind === 'heavy' ? Math.max(-1, Math.min(1, u.tilt)) * SMASH.lift : 0; return o.z - u.z < (u.melee?.kind === 'heavy' ? WEAPON[u.cls].tall : WEAPON[u.cls].high) + Math.max(0, lift) && u.z - o.z < (u.melee?.sky ? AERIAL[u.cls].below : 62) + Math.max(0, -lift); };
 /** Crouch halves speed and steadies aim. Crouching out of a dash above `from` slides: it keeps the speed, sheds `drag` a second, steers a little, and ends below `to`. */
-export const SLIDE = { from: 365, to: 214, drag: 850, steer: 1.7, walk: 0.5, late: 0.7 };
+export const SLIDE = { from: 365, to: 214, drag: 520, steer: 2.1, walk: 0.5, late: 0.7 };
 /** How wide shots spread right now: worse on the move, tighter when low. */
 export const bloom = (u: Unit) => (1 + Math.hypot(u.vx, u.vy) / 380 * (u.slide > 0 ? 0.35 : 1)) * (u.low ? 0.75 : 1);
 /** Jumping, after Smash Bros. Melee: a short squat, then a short hop if the key is already up or a full hop if it is held. One more jump in the air. Crouch while falling to drop fast. */
 /** Drag in the air, sideways only: it grows with the square of the speed, so a running jump feels it a little and a flight out of a dash a lot. Jumps stay as high as they were, and falls have a top speed of their own. */
-export const DRAG = 0.0009;
-export const JUMP = { squat: 0.067, full: 560, short: 350, again: 500, gravity: 1500, fall: 620, fast: 950, drift: 1200, /** How fast someone who holds no direction loses speed in the air. */ rest: 400 };
+export const DRAG = 0.0003;
+export const JUMP = { squat: 0.067, full: 560, short: 350, again: 500, gravity: 1500, fall: 620, fast: 950, drift: 1200, /** How fast someone who holds no direction loses speed in the air. */ rest: 90, /** How sharply the keys bend a flight, in radians a second, without costing speed; and for `fresh` seconds after a dash jump. */ bend: 2.7, keen: 3.6, fresh: 0.25 };
+/** A jump during a ground dash, or up to `late` seconds after it, is a dash jump, as in Deadlock: it takes the whole speed of the dash along, and `more` of it. */
+export const DASHJUMP = { late: 0.12, more: 1.08 };
 /** Wavedash, as in Melee: dash within `height` of the ground while in the air and you angle into it, then skid with your hands and aim free. The press has to come after the jump: from the last `early` seconds of the squat until the feet are above `height`. Any higher and it is an air dash. It costs no cooldown. Crouching at any point in the skid, or up to `late` seconds after it, carries on into a slide at no less than `slide` speed. */
 export const WAVE = { height: 48, early: 0.05, drag: 1200, to: 230, late: 0.18, slide: 420 };
 /** Wall jump: press jump in the air within `near` of a wall. You go where the keys point, at `out` speed and at least `clear` away from the wall, or up it when they point `into` it. It does not use up the double jump, but the same wall works only once until you land or kick off another. */
@@ -197,11 +204,13 @@ export const great = (u: Unit) => u.ultT > 0 && u.block > 0 && u.ward <= 0 ? GRE
 export const shelter = (u: Unit) => u.block > 0 && u.ward <= 0 ? great(u) || BLOCK.cover * guard(u) + 10 : 0;
 /** Perfect block: raise it no more than `window` seconds before a hit lands. That hit costs nothing, and for `time` seconds the block stays up by itself, loses no charge, and leaves the hands free once the key is let go. It must have been down for `rest` seconds first, so tapping it over and over does not work. The small shield of a climb counts too: a hit within `window` of the climb starting is a perfect block. */
 export const PERFECT = { window: 0.12, time: 0.8, rest: 0.4, /** Bots react like clockwork, so only this share of theirs can be perfect. */ bots: 0.2 };
-/** Momentum: builds while running, fills at once on a dash, and lengthens the next dash. `start`, `stop` and `spill` are how quickly feet on the ground take up speed, lose it, and shed what is over a run (`carry` of it with momentum). The owner had all of it lowered, so that people start, turn and stop sharply. */
-export const FLOW = { build: 1.7, fade: 1.8, speed: 0.2, dash: 470, dashFlow: 110, dashCd: 4, start: 1900, stop: 2600, spill: 3000, carry: 1500 };
+/** Momentum: builds while running, fills at once on a dash, and lengthens the next dash. `start`, `stop` and `spill` are how quickly feet on the ground take up speed, lose it, and shed what is over a run (`carry` of it with momentum). The owner first had all of it lowered, and then asked for Deadlock's: feet still answer quickly, but speed above a run is kept: it wears off slowly on the ground while people keep running, hardly at all in the air, and not at all from a landing to the next jump. */
+export const FLOW = { build: 1.7, fade: 1.8, speed: 0.2, dash: 470, dashFlow: 110, dashCd: 4, start: 1650, stop: 1900, spill: 1900, carry: 620 };
 /** Air dash: any dash pressed higher than the wavedash's window. It is the ground dash in the air: the same speed, distance and cooldown, held level for `time` seconds, then back to running speed. The `free` class's costs no cooldown and works during one, once until they land, climb or wall jump. */
 /** An air dash. The `free` class's has its own short cooldown, `cd`, apart from the ground dash. */
-export const AIRDASH = { time: 0.2, cd: 1, free: 'elf' as Cls };
+export const AIRDASH = { /** What is left of its speed afterwards, in running speeds. */ keep: 1.35, time: 0.2, cd: 1, free: 'elf' as Cls };
+/** Seconds since the end of the last dash on the ground, from its cooldown. */
+const dashed = (u: Unit) => u.cd.dash > 0 ? FLOW.dashCd - u.cd.dash - 0.2 : 9;
 /** Every ability that goes off, ultimates included, gives its user back this much health and block charge. */
 export const RESTORE = { hp: 12, block: 24 };
 export const MEND = 200;
@@ -219,7 +228,7 @@ export interface Unit {
   hp: number; ult: number; calm: number; alive: boolean; respawn: number; safe: number;
   cd: Record<'q' | 'e' | 'r' | 'dash' | 'air' | 'block', number>; gcd: number;
   cast: { slot: Slot; t: number; dur: number; tx: number; ty: number } | null;
-  melee: { kind: 'light' | 'heavy'; phase: 'wind' | 'strike' | 'rec'; t: number; hit: number[]; tgt?: number; dir?: number; v?: number; len?: number; /** How far a heavy is charged, 0 to 1. */ power?: number; /** An air attack (`AERIAL`). */ sky?: boolean; /** The Human's whirl, which starts on the ground. It is stepped like an air attack, so `sky` is set too. */ top?: boolean } | null; hold: number; /** Which quick strike of a chain this is (0 to 2), how long the chain stays open, and a press waiting its turn. */ jab: number; jabT: number; want: number; /** Melee was pressed during a swing and is still held. */ pend: boolean;
+  melee: { kind: 'light' | 'heavy'; phase: 'wind' | 'strike' | 'rec'; t: number; hit: number[]; tgt?: number; dir?: number; v?: number; len?: number; /** How far a heavy is charged, 0 to 1. */ power?: number; /** An air attack (`AERIAL`). */ sky?: boolean; /** The Human's whirl, which starts on the ground. It is stepped like an air attack, so `sky` is set too. */ top?: boolean; /** Arthur's, with Excalibur's light on the blade (`LIT`). */ lit?: boolean } | null; hold: number; /** Which quick strike of a chain this is (0 to 2), how long the chain stays open, and a press waiting its turn. */ jab: number; jabT: number; want: number; /** Melee was pressed during a swing and is still held. */ pend: boolean;
   /** Arthur is on his way to Excalibur, or pulling it out: how long is left. */ claim: number; /** How long Excalibur's light stays on his sword. */ blade: number;
   block: number; pOn: boolean; pT: number; stam: number; flow: number; low: boolean; slide: number; stun: number; root: number; slow: number; hex: number; /** Seconds left of the Elf's ultimate. */ volley: number; /** Asleep, until hurt by anything but poison. */ sleep: number; stealth: number; trip: number; ultT: number; /** Seconds left of the Moonwheel, and a bit for everyone it has met. */ spin: number; spun: number; rush: number; rushDir: number; dashT: number; airT: number;
   /** Thrown by a Charge: seconds left of flying out of control. */ flung: number;
@@ -435,10 +444,10 @@ export class Match {
   private leap(u: Unit, i: Input, free: boolean, edge: (k: keyof Input) => boolean) {
     const can = free && u.root <= 0 && u.rush <= 0 && (!u.melee || (u.melee.kind === 'heavy' && u.melee.phase === 'wind')), up = (v: number, again: boolean) => { u.vz = v; u.air = true; u.fast = false; u.slide = u.airT = u.ride = 0; this.events.push({ type: 'jump', id: u.id, again }); };
     if (u.rush > 0 && !u.air && free && edge('jump')) { up(RIDE.jump, false); return; }
-    if (u.squat > 0) { u.squat = Math.max(0, u.squat - DT); if (!can) u.squat = 0; else if (!u.squat) up(i.jump ? JUMP.full : JUMP.short, false); return; }
+    if (u.squat > 0) { u.squat = Math.max(0, u.squat - DT); if (!can) u.squat = 0; else if (!u.squat) { const v = Math.hypot(u.vx, u.vy); if (v > def(u).speed && dashed(u) < DASHJUMP.late + JUMP.squat) { const k = Math.max(1, (FLOW.dash + FLOW.dashFlow) * DASHJUMP.more / v); u.vx *= k; u.vy *= k; } up(i.jump ? JUMP.full : JUMP.short, false); } return; }
     if (edge('jump') && can) { if (!u.air) u.squat = JUMP.squat;
       else if (!u.melee && (this.mantle(u, i) || this.kick(u, i))) u.slide = 0;
-      else if (u.jumps > 0) { u.jumps--; const l = Math.hypot(i.mx, i.my); if (l > 0.1) { const v = Math.max(Math.hypot(u.vx, u.vy) * 0.9, def(u).speed * 0.8); u.vx = i.mx / l * v; u.vy = i.my / l * v; } up(JUMP.again, true); } }
+      else if (u.jumps > 0) { u.jumps--; const l = Math.hypot(i.mx, i.my); if (l > 0.1) { const v = Math.max(Math.hypot(u.vx, u.vy) * /* A second jump the way one is going keeps it all, and one back the other way about half. */ (0.775 + 0.225 * (i.mx * u.vx + i.my * u.vy) / (l * (Math.hypot(u.vx, u.vy) || 1))), def(u).speed * 0.8); u.vx = i.mx / l * v; u.vy = i.my / l * v; } up(JUMP.again, true); } }
     // Up the wall and still holding into it: climb on by itself.
     else if (can && !u.melee && u.air && (u.kicked >= 0 || u.jumps === 0) && u.ride <= 0 && !u.cast && u.hold <= 0 && this.mantle(u, i, -0.5)) u.slide = 0;
     if (u.air && edge('crouch') && free && u.vz < 150 && !u.fast) { u.airT = 0; u.fast = true; u.vz = -JUMP.fast; }
@@ -466,7 +475,7 @@ export class Match {
     { const ox = W / 2 - u.x, oy = H / 2 - u.y, r = Math.hypot(ox, oy), d = RIM - r; if (u.kicked !== EDGE && u.z < KICK.rim && d < (w?.d ?? R + KICK.near)) { id = EDGE; nx = ox / r; ny = oy / r; } }
     if (id < 0) return false; const l = Math.hypot(i.mx, i.my), dx = l > 0.1 ? i.mx / l : nx, dy = l > 0.1 ? i.my / l : ny, into = dx * nx + dy * ny;
     if (into < -KICK.into) { const t = (u.vy * nx - u.vx * ny) * 0.4; u.vx = -ny * t; u.vy = nx * t; }
-    else { const v = Math.max(KICK.out, u.vx * dx + u.vy * dy), more = Math.max(0, KICK.clear - into * v); u.vx = dx * v + nx * more; u.vy = dy * v + ny * more; }
+    else { const v = Math.max(KICK.out, u.vx * dx + u.vy * dy, 0.85 * Math.hypot(u.vx, u.vy)), more = Math.max(0, KICK.clear - into * v); u.vx = dx * v + nx * more; u.vy = dy * v + ny * more; }
     u.vz = KICK.up; u.fast = u.rode = false; u.skim = u.airT = u.ride = 0; u.off = WALLWAVE.window; u.kicked = id; this.events.push({ type: 'kick', id: u.id, nx, ny }); return true;
   }
   /** Start a wavedash along a wall. False if there is no wall to skid on, or the keys point away from it. */
@@ -525,7 +534,7 @@ export class Match {
     this.shoot(u, 'wave', 0, CLAIM.great.speed, CLAIM.great.range, CLAIM.great.dmg, 0, true);
   }
   /** While the light of Excalibur is on his sword, every swing throws some of it. */
-  private flash(u: Unit, power: number) { if (u.cls !== 'orc' || u.blade <= 0) return; const c = CLAIM.cut; this.shoot(u, 'wave', 0, c.speed, c.range * (1 + 0.6 * power), c.dmg + (c.heavy - c.dmg) * power); }
+  private flash(u: Unit, power: number) { if (!u.melee?.lit) return; const c = CLAIM.cut; this.shoot(u, 'wave', 0, c.speed, c.range * (1 + 0.6 * power), c.dmg + (c.heavy - c.dmg) * power); }
   /** Enemy closest to the cursor, in range and in sight. */
   private pick(u: Unit, x: number, y: number) { return this.units.filter(o => o.team !== u.team && o.alive && o.stealth <= 0 && dist(o, { x, y }) < 130 && dist(o, u) < NIGHT && sees(u, o)).sort((a, b) => dist(a, { x, y }) - dist(b, { x, y }))[0]; }
 
@@ -566,11 +575,11 @@ export class Match {
   
   /** The blow over the edge: it clears the top of the stone `u` is climbing. */
   private vault(u: Unit, c: { x1: number; y1: number; z1: number }) {
-    const v = VAULTS[u.cls]; u.safe = 0; u.stealth = 0; if (u.cls === 'elf') u.cd.dash = u.cd.air = 0; this.events.push({ type: 'vault', id: u.id, x: c.x1, y: c.y1, z: c.z1 });
-    for (const o of this.units) { if (o === u || !o.alive || o.out || o.safe > 0 || o.climb || Math.abs(o.z - c.z1) > VAULT.level || Math.hypot(o.x - c.x1, o.y - c.y1) > v.r + R) continue;
+    const v = VAULTS[u.cls], bright = u.cls === 'orc' && u.blade > 0, far = v.r * (bright ? LIT.ring : 1); u.safe = 0; u.stealth = 0; if (u.cls === 'elf') u.cd.dash = u.cd.air = 0; this.events.push({ type: 'vault', id: u.id, x: c.x1, y: c.y1, z: c.z1 });
+    for (const o of this.units) { if (o === u || !o.alive || o.out || o.safe > 0 || o.climb || Math.abs(o.z - c.z1) > VAULT.level || Math.hypot(o.x - c.x1, o.y - c.y1) > far + R) continue;
       if (o.team === u.team) { const n = Math.min(this.cure(o, v.heal), def(o).hp - o.hp); if (n >= 0.5) { o.hp += n; u.healed += n; (this.aid[o.id] ??= [])[u.id] = this.time; this.events.push({ type: 'heal', id: o.id, n: Math.round(n), beam: true }); } continue; }
       if (this.stops(o, u, v.dmg)) continue; this.hurt(o, u.id, v.dmg, true); if (!o.alive) continue; if (u.cls === 'orc') this.wound(o, u, BLEED.light);
-      if (o.rush > 0) continue; const a = Math.atan2(o.y - u.y, o.x - u.x); o.flung = RAM.time; o.vx = Math.cos(a) * v.push; o.vy = Math.sin(a) * v.push; o.vz = v.lift; o.air = true; o.fast = false; o.hold = 0; o.squat = o.slide = o.wave = o.ride = o.airT = o.dashT = o.skim = o.rush = 0; }
+      if (o.rush > 0) continue; const a = Math.atan2(o.y - u.y, o.x - u.x); o.flung = RAM.time; o.vx = Math.cos(a) * v.push; o.vy = Math.sin(a) * v.push; o.vz = bright ? LIT.lift : v.lift; o.air = true; o.fast = false; o.hold = 0; o.squat = o.slide = o.wave = o.ride = o.airT = o.dashT = o.skim = o.rush = 0; }
   }
   /** The Moonwheel meets everyone in reach of her legs, each once. */
   private wheel(u: Unit) {
@@ -605,7 +614,7 @@ export class Match {
     if (o.hp <= 0) { o.hp = 0; o.alive = false; o.climb = null; o.respawn = 4.5; o.d++; /* Killing a friend earns nothing, and gives the other side one point. Other kills score nothing: they only clear the way to the wisp. */ const own = s.team === o.team, side = o.team === 0 ? 1 : 0; if (!own) { s.k++; s.ult = Math.min(100, s.ult + 10); } if (own) this.score[side]++; const late = (t?: number) => t !== undefined && this.time - t <= ASSIST; this.events.push({ type: 'kill', id: o.id, by, head, with: own ? [] : this.units.filter(q => q !== s && q.team === s.team && !q.out && (late(this.harm[o.id]?.[q.id]) || late(this.aid[s.id]?.[q.id]))).map(q => q.id) }); this.harm[o.id] = []; this.aid[o.id] = []; }
   }
 
-  private swing(u: Unit, kind: 'light' | 'heavy') { u.safe = 0; u.hold = u.want = 0; u.jab = kind === 'light' && u.jabT > 0 && u.jab < MELEE.chain - 1 ? u.jab + 1 : 0; u.jabT = 0; u.melee = { kind, phase: 'wind', t: 0, hit: [] }; if (kind === 'light' && (u.air || spins(u))) { u.melee.sky = true; if (!u.air) u.melee.top = true; u.jab = 0; if (u.air) { u.fast = false; u.airT = 0; } } else u.melee.tgt = this.foeAhead(u, 90); u.reload = 0; this.events.push({ type: 'swing', id: u.id, heavy: kind === 'heavy', sky: !!u.melee.sky }); }
+  private swing(u: Unit, kind: 'light' | 'heavy') { u.safe = 0; u.hold = u.want = 0; u.jab = kind === 'light' && u.jabT > 0 && u.jab < MELEE.chain - 1 ? u.jab + 1 : 0; u.jabT = 0; u.melee = { kind, phase: 'wind', t: 0, hit: [], ...(u.cls === 'orc' && u.blade > 0 ? { lit: true } : {}) }; if (kind === 'light' && (u.air || spins(u))) { u.melee.sky = true; if (!u.air) u.melee.top = true; u.jab = 0; if (u.air) { u.fast = false; u.airT = 0; } } else u.melee.tgt = this.foeAhead(u, 90); u.reload = 0; this.events.push({ type: 'swing', id: u.id, heavy: kind === 'heavy', sky: !!u.melee.sky }); }
   private stepMelee(u: Unit, i: Input) {
     if (u.melee!.sky) { this.stepSky(u, i); return; }
     const m = u.melee!, d = MELEE[m.kind]; m.t += DT;
@@ -630,7 +639,7 @@ export class Match {
     if (u.cls === 'orc') {
       // His weight carries him on through whoever he cuts. Once down, he skids to a stop.
       const g = AERIAL.orc, p = m.power ?? 0, e = Math.max(-1.2, Math.min(0.6, Math.atan(u.tilt))); if (u.air) { u.fast = e < -0.3; u.vz = Math.min(g.lift, m.v! * Math.tan(e)); } else m.v! *= 0.9;
-      this.skyHit(u, g.r, g.dmg, g.push); if (u.melee && m.phase === 'strike' && m.t >= g.len + g.more * p) { end(); u.vx *= 0.35; u.vy *= 0.35; if (u.air) u.vz *= 0.4; }
+      this.skyHit(u, m.lit ? LIT.sky : g.r, g.dmg, g.push); if (u.melee && m.phase === 'strike' && m.t >= g.len + g.more * p) { end(); u.vx *= 0.35; u.vy *= 0.35; if (u.air) u.vz *= 0.4; }
     } else if (u.cls === 'elf') {
       const g = AERIAL.elf, drift = u.root > 0 ? 0 : g.drift; u.fast = true; u.vz = -g.down; u.vx = i.mx * drift; u.vy = i.my * drift;
       if (this.skyHit(u, g.r, g.dmg, g.push)) { if (m.phase === 'strike') end(); u.air = true; u.fast = false; u.vz = g.up; return; }
@@ -707,11 +716,11 @@ export class Match {
     for (const o of near) {
       m.hit.push(o.id); const back = m.kind === 'heavy' ? 420 + SMASH.push * (m.power ?? 0) : 150, a = Math.atan2(o.y - u.y, o.x - u.x), hid = u.stealth > 0; o.vx += Math.cos(a) * back; o.vy += Math.sin(a) * back; this.hurt(o, u.id, (d.dmg + SMASH.dmg * (m.power ?? 0)) * (hid ? 1.6 : 1), true); if (m.power === 1 && o.air && o.alive && o.safe <= 0) this.slam(o);
        if (u.cls === 'orc') this.wound(o, u, m.kind === 'heavy' ? BLEED.heavy + BLEED.full * (m.power ?? 0) : BLEED.light);
-      // A heavy carries on only as far as the first body it struck stood, unless that finished them.
-      if (m.kind === 'heavy' && m.v && o.alive && Math.abs(turn(dir, a)) < 1.2) m.len = Math.min(m.len!, m.t + Math.max(0, dist(o, u) - MELEE.stop) / m.v);
+      // A heavy carries on only as far as the first body it struck stood, unless that finished them. Excalibur's level slash goes on through.
+      if (m.kind === 'heavy' && !m.lit && m.v && o.alive && Math.abs(turn(dir, a)) < 1.2) m.len = Math.min(m.len!, m.t + Math.max(0, dist(o, u) - MELEE.stop) / m.v);
     }
     if (m.kind === 'light' && tgt && m.v && dist(tgt, u) <= MELEE.stop) { m.v = 0; u.vx *= 0.3; u.vy *= 0.3; }
-    if (m.t >= (m.len ?? 0.08) - 0.001) { m.phase = 'rec'; m.t = 0; m.v = 0; u.vx *= 0.35; u.vy *= 0.35; u.stealth = 0; }
+    if (m.t >= (m.len ?? 0.08) - 0.001) { m.phase = 'rec'; m.t = 0; m.v = 0; const left = u.air ? 0.6 : 0.35; u.vx *= left; u.vy *= left; u.stealth = 0; }
   }
   /** A heavy in flight follows its owner's look: it bends a little to the side, and in the air it dives or climbs. It pays no attention to where anyone else is. */
   private steer(u: Unit, i: Input) {
@@ -743,16 +752,16 @@ export class Match {
     else if (u.wave > 0) { const v = pace - WAVE.drag * DT, k = v / (pace || 1); u.vx *= k; u.vy *= k; u.flow = 1; }
     else if (u.slide > 0) { const a = Math.atan2(u.vy, u.vx), t = l > 0.1 ? turn(a, Math.atan2(dy, dx)) : 0, b = a + Math.max(-SLIDE.steer * DT, Math.min(SLIDE.steer * DT, t)), v = Math.hypot(u.vx, u.vy) - SLIDE.drag * DT; u.vx = Math.cos(b) * v; u.vy = Math.sin(b) * v; u.slide += DT; u.flow = 1; }
     else if (u.air && u.ride > 0) this.skid(u, free, pace);
-    else if (u.air && u.airT > 0) { if (pace > 300) { const k = 1 - 300 * DT / pace; u.vx *= k; u.vy *= k; } const top = c.speed * (1 + FLOW.speed); if (u.airT <= DT * 1.01 && pace > top) { u.vx *= top / pace; u.vy *= top / pace; } }
+    else if (u.air && u.airT > 0) { if (pace > 300) { const k = 1 - 300 * DT / pace; u.vx *= k; u.vy *= k; } const top = c.speed * AIRDASH.keep; if (u.airT <= DT * 1.01 && pace > top) { u.vx *= top / pace; u.vy *= top / pace; } }
     else if (u.air) { // In the air you steer, and keep the speed you left the ground with but for a little drag.
-      const thin = 1 - DRAG * pace * DT; u.vx *= thin; u.vy *= thin; const sp = free && l > 0.1 ? Math.max(c.speed * (1 + FLOW.speed * u.flow) * (u.slow > 0 ? 0.5 : 1), pace * thin) : 0, ex = dx * sp - u.vx, ey = dy * sp - u.vy, k = Math.min(1, (sp ? JUMP.drift : JUMP.rest) * DT / (Math.hypot(ex, ey) || 1)); u.vx += ex * k; u.vy += ey * k; }
+      const thin = 1 - DRAG * pace * DT; u.vx *= thin; u.vy *= thin; const sp = free && l > 0.1 ? Math.max(c.speed * (1 + FLOW.speed * u.flow) * (u.slow > 0 ? 0.5 : 1), pace * thin) : 0, bend = sp ? turn(Math.atan2(u.vy, u.vx), Math.atan2(dy, dx)) : 0; if (sp && pace > c.speed * 0.9 && Math.abs(bend) < 1.9) { /* The keys turn a flight and leave its speed alone. */ const keen = (dashed(u) < DASHJUMP.late + JUMP.squat + JUMP.fresh ? JUMP.keen : JUMP.bend) * DT, a = Math.atan2(u.vy, u.vx) + Math.max(-keen, Math.min(keen, bend)), v = Math.min(sp, pace * thin + JUMP.drift * DT); u.vx = Math.cos(a) * v; u.vy = Math.sin(a) * v; } else { const ex = dx * sp - u.vx, ey = dy * sp - u.vy, k = Math.min(1, (sp ? JUMP.drift : JUMP.rest) * DT / (Math.hypot(ex, ey) || 1)); u.vx += ex * k; u.vy += ey * k; } }
     else {
       let sp = free && u.root <= 0 && l > 0.1 ? c.speed : 0; const along = dx * Math.cos(u.aim) + dy * Math.sin(u.aim);
       sp *= 0.84 + 0.16 * along; // walking backwards is slower
       if (u.low) sp *= SLIDE.walk; const running = free && !u.low && sp > 0 && along > -0.3 && !u.cast && !u.melee && !u.pOn && u.slow <= 0; u.flow = running ? Math.min(1, u.flow + DT / FLOW.build) : Math.max(0, u.flow - DT * FLOW.fade); if (u.fireCd > 0) u.flow = Math.max(0, u.flow - DT * 0.9); sp *= 1 + FLOW.speed * u.flow;
       if (u.slow > 0) sp *= 0.5; if (u.venom > 0) sp *= 1 - VENOM.steal; if (this.thief(u)) sp *= 1 + VENOM.steal; if (u.cast) sp *= 0.35; if (u.volley > 0) sp *= STAR.walk; if (u.spin > 0) sp *= WHEEL.walk; if (u.pOn) sp *= 0.5; if (u.melee) sp *= u.melee.kind === 'light' ? 0.7 : u.melee.phase === 'wind' ? SMASH.walk : 0.35; if (u.stealth > 0) sp *= 1.2; if (u.ultT > 0) sp *= 1.25; if (u.fireCd > 0 && c.gun.cd < 0.2) sp *= 0.85;
       const v = Math.hypot(u.vx, u.vy), // A raised block plants the feet: the dash stops where it ends, or early if you pull back against it.
-        rate = u.pOn && v > sp + 30 && (u.dashT <= 0 || dx * u.vx + dy * u.vy < -0.3 * v) ? BLOCK.brake : u.dashT > 0 ? 300 : v > sp + 30 ? (sp && u.flow > 0.3 ? FLOW.carry : FLOW.spill) : sp ? FLOW.start : FLOW.stop, tx = dx * sp, ty = dy * sp, ex = tx - u.vx, ey = ty - u.vy, e = Math.hypot(ex, ey), k = Math.min(1, rate * DT / (e || 1)); u.vx += ex * k; u.vy += ey * k;
+        rate = u.pOn && v > sp + 30 && (u.dashT <= 0 || dx * u.vx + dy * u.vy < -0.3 * v) ? BLOCK.brake : u.dashT > 0 ? 300 : v > sp + 30 && sp && free && !u.pOn && (u.squat > 0 || u.land > 0) ? 0 : v > sp + 30 ? (sp && u.flow > 0.3 ? FLOW.carry : FLOW.spill) : sp ? FLOW.start : FLOW.stop, tx = dx * sp, ty = dy * sp, ex = tx - u.vx, ey = ty - u.vy, e = Math.hypot(ex, ey), k = Math.min(1, rate * DT / (e || 1)); u.vx += ex * k; u.vy += ey * k;
     }
     const px = u.x, py = u.y; u.x += u.vx * DT; u.y += u.vy * DT;
     /* On her wings the Human goes through people. */ if (!soars(u) || u.melee!.phase !== 'strike') for (const o of this.units) if (o !== u && o.alive && Math.abs(o.z - u.z) < 90 && !(soars(o) && o.melee!.phase === 'strike')) { const d = dist(o, u) || 1, g = R + R - 6 - d; if (g > 0) { u.x += (u.x - o.x) / d * g * 0.3; u.y += (u.y - o.y) / d * g * 0.3; } }
@@ -774,7 +783,7 @@ export class Match {
   }
   private stepShots() {
     next: for (const s of this.shots) {
-      const v = Math.hypot(s.vx, s.vy), dx = s.vx / v, dy = s.vy / v, go = Math.min(v * DT, s.left), wall = s.kind === 'rime' ? Math.hypot(s.x - W / 2, s.y - H / 2) > RIM + 20 ? 0 : go : Math.min(ray(s.x, s.y, dx, dy, go, 0, s.z, s.sl), s.sl < 0 ? Math.max(0, -s.z / s.sl) : go), other = s.alt ? CLASSES[this.units[s.by]!.cls].gun.alt : null, size = s.kind === 'gun' ? other?.size ?? 0 : s.kind === 'star' ? STAR.size : s.kind === 'wave' ? (s.alt ? CLAIM.great : CLAIM.cut).size : FAITH.thin;
+      const v = Math.hypot(s.vx, s.vy), dx = s.vx / v, dy = s.vy / v, go = Math.min(v * DT, s.left), wall = s.kind === 'rime' ? Math.hypot(s.x - W / 2, s.y - H / 2) > RIM + 20 ? 0 : go : Math.min(ray(s.x, s.y, dx, dy, go, 0, s.z, s.sl), s.sl < 0 ? Math.max(0, -s.z / s.sl) : go), other = s.alt ? CLASSES[this.units[s.by]!.cls].gun.alt : null, size = s.kind === 'gun' ? other?.size ?? 0 : s.kind === 'star' ? STAR.size : s.kind === 'wave' ? waveSize(s) : FAITH.thin;
       const hits = this.units.filter(o => o.alive && (o.team !== s.team || (s.kind === 'rime' && o.id !== s.by)) && !s.hit.includes(o.id)).map(o => ({ o, t: this.meets(s, o, dx, dy, wall, size) })).filter(h => h.t >= 0).sort((a, b) => a.t - b.t);
       let stop = wall < go - 0.001;
       const came = (o: Unit) => ({ x: o.x - dx * 100, y: o.y - dy * 100 });
