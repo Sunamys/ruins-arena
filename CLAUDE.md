@@ -6,6 +6,15 @@ A third-person 5v5 PvP arena game against bots or online with friends, for the b
 
 This repository, `ruins-arena-next`, was copied from `Sunamys/ruins-arena` at commit 5316bc4 for a new round of edits. The original is the live game. Until the owner says otherwise, work here must not touch it: do not push to `ruins-arena`, and skip steps 5 and 6 of "After every change", because that play link and the game note belong to the original. This copy has its own web version for playing with friends, https://sunamys.github.io/ruins-arena-next/, which the owner asked for. This copy has its own private play link, https://claude.ai/artifact/1dpvW2ybS31cDyxxhVkL6N, made of `dist/index.html`: update that one after every change. The owner also asked for this repository to be updated (committed and pushed) at the end of every task, without being asked again.
 
+## Where things stand (29 December 2026)
+
+Everything asked for so far is done, pushed and live; nothing is half built. Read this file first, then `README.md`. The last round: the raid removed, damage down 20%, Arthur with Excalibur alone, a nearer camera, every sound and the match song made anew, the big-studio staging, longer matches with a score to win, and abilities that no hit interrupts.
+
+- **Waiting for the owner's ear and eye:** the song and all the new sounds (nobody has heard them, only measured), the camera's distance (set by eye, because Deadlock's numbers could not be found), and speed on a real graphics card.
+- **To update the play link:** `publish_files` of the `claude-artifacts` server, slug `05244f18-3426-4361-90c8-78334411c39b`, `index.html` from `dist/index.html`, with the version that `list_files` gives as `base_version`. Call it updated, not published: it is private.
+- Work may be asked for while other work is running. Finish both, and answer for all of it at the end.
+- They/them for the owner, who prefers short, plain answers.
+
 ## What the owner wants
 
 - **The look comes first:** watercolor, like the first edition base set Pokémon cards. They love the brush effect over the whole picture (the painterly filter in `src/view.ts`). Never remove it, and check new art through it. The owner wants one consistent watercolor painting style for everything in the game. If a request seems to ask for another style, confirm it with them before building it.
@@ -96,7 +105,7 @@ This repository, `ruins-arena-next`, was copied from `Sunamys/ruins-arena` at co
 Build first. The browser scripts write to `dist/checks/`.
 
 - `node tools/look.cjs classes` and `node tools/look.cjs map`: pictures.
-- `node tools/keys.cjs`: volume, melee, ability and pause with real key presses.
+- `node tools/keys.cjs`: volume, melee, ability and pause with real key presses. It takes about two minutes, and `tools/online.cjs` three: run them in the background, and do not build meanwhile.
 - `node tools/arthur.cjs ride,lake,stone,claim`: pictures of Arthur's abilities, one after another (also `near`, `blade`, `great`, `own`, `table`, `leap`, `shot`, `spear`, and `leaf` for Lilith's leaves). Two or three at a time take about a minute.
 - `node tools/moves.cjs run heavy elf`: strips of a movement, frame by frame. `node tools/clip.cjs elf`: how much hair, cloak and weapon go through the body. `node tools/dragon.cjs`: the dragon.
 - `node tools/online.cjs`: a host and two guests in real browser pages: lobby, teams, joining late, leaving, rematch.
@@ -117,7 +126,7 @@ Build first. The browser scripts write to `dist/checks/`.
 - The map is a list of turned boxes, `STONES` in `sim.ts`, mirrored left to right: `put` places one and its reflection. Team 1 is the mirror image of team 0, so anything a bot does to one side (`hand` in `bots.ts`) must flip for team 1, or one team wins more. Bots walk on a 20-unit grid (`CELL`); keep gaps about 70 wide.
 - Lintels make a second floor. Anything that checks distance usually needs to check height too (`level2`, `floorAt`, `roofAt`, `ray`).
 - A raised slab is a `Field` of kind `slab`. `stand` puts it after the map's own stones in `STONES` (the first `FIXED` of them) on every step, so walls, floors, sight and climbing need no special cases. The bots' walking map leaves slabs out; `skirt` steers them round.
-- There is one map, `STONES`. The owner had the second mode, a demon raid with its own map, bosses and music, removed: it is in the history before this change if it is ever wanted back.
+- There is one map, `STONES`. The owner had the second mode, a demon raid with its own map, bosses and music, removed in 69764ba: it is in the history before that if it is ever wanted back.
 - Ability slots are called `q`, `e`, `r` and `c` in code, but they start on the **1, 2, 3 and 4** keys. Q is melee and R is reload. Players can change every key (`src/keys.ts`), so never write a key name into the page: use `data-k` or `data-ks` and `relabel()` fills it in.
 - `Input.light` is a melee that swings at once. Only bots use it; people tap `melee`.
 - `SIZE` in `sim.ts` sets a class's height for both the hitbox and the drawing.
@@ -127,10 +136,8 @@ Build first. The browser scripts write to `dist/checks/`.
 
 ## Known gaps and ideas
 
-- The owner asked for the Orc to be weakened (health 560 to 510, the leap's damage 68 to 56 before `HARM`), and Arthur kept those numbers. Check his balance: he has new tools in the lake and Excalibur.
-
-- Six bot matches after the wisp and the damage changes took about six and a half minutes each: kills per death 1.6 for the Human, 0.88 for the Orc and 0.83 for the Elf.
-- Since Final Dawn, the Human leads in bot matches (about 1.3 kills per death; she had 0.48), over the Orc (about 0.97) and the Elf (about 0.87). If she is too strong, look at how fast it charges and at its `toll` first.
+- The owner asked for the Orc to be weakened (health 560 to 510, the leap's damage 68 to 56 before `HARM`), and Arthur kept those numbers.
+- Kills per death in 24 bot matches to 100 (about 650 s each): the Human 1.6, the Elf 0.97, Arthur 0.80. If she is too strong, look at how fast Final Dawn charges and at its `toll` first; Arthur could use some help.
 - Bots climb stones and lintels to chase people or to shoot from (`heights` in `src/bots.ts`), and spend about 9% of a match up there. They hold a spot for five seconds about four times a match, nearly always on top of a stone.
 - On a slow machine `tools/online.cjs` can run out of time before the lobby fills.
 - Speed on a real graphics card is untested with 10 fighters.
