@@ -360,4 +360,4 @@ export class Motion {
   }
 }
 /** Someone standing about, for portraits and tests. */
-export const bystander = (cls: Cls, o: Partial<Unit> = {}): Unit => ({ cls, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, tilt: 0, air: false, jumps: 1, squat: 0, land: 0, climb: null, ward: 0, perf: 0, wave: 0, ride: 0, broken: 0, cast: null, melee: null, jab: 0, block: 0, pOn: false, low: false, slide: 0, stun: 0, root: 0, hex: 0, volley: 0, sleep: 0, trip: 0, ultT: 0, spin: 0, spun: 0, rush: 0, rushDir: 0, dashT: 0, airT: 0, flung: 0, reload: 0, fireCd: 0, ...o }) as unknown as Unit;
+export const bystander = (cls: Cls, o: Partial<Unit> = {}): Unit => ({ cls, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, aim: 0, tilt: 0, air: false, jumps: 1, squat: 0, land: 0, climb: null, ward: 0, perf: 0, wave: 0, ride: 0, broken: 0, cast: null, melee: null, jab: 0, bpOn: false, low: false, slide: 0, stun: 0, root: 0, hex: 0, volley: 0, sleep: 0, trip: 0, ultT: 0, spin: 0, spun: 0, rush: 0, rushDir: 0, dashT: 0, airT: 0, flung: 0, reload: 0, fireCd: 0, ...o }) as unknown as Unit;

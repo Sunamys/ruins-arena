@@ -346,7 +346,6 @@ export class View {
       
       
       case 'cc': /* What holds the player is already written large across the screen. */ if (u !== me || e.kind === 'Immune' || e.kind === 'Slowed') this.word(u, me, e.kind, '#5b3b8c'); break;
-      case 'interrupt': this.word(u, me, 'Interrupted', '#a13a1a'); sfx.broke(); break;
       case 'cast': if (u.cls === 'orc' && e.slot !== 'r') { if (e.slot === 'q') sfx.horse(v); else if (e.slot === 'e') sfx.lake(v * 0.5, false); else sfx.table(v); } else if (u.cls !== 'orc') sfx.cast(v); if (u.cls === 'human' && e.slot === 'r') sfx.night(v); if (u.cls === 'human' && e.slot === 'q') sfx.edge(v); if (e.slot === 'c') { if (u.cls === 'human') sfx.dawn(Math.max(0.5, v)); else sfx.big(v); this.ring(u.x, u.y, 230, TEAM[u.team]); this.shake = Math.max(this.shake, 6 * v); } if (u.cls === 'elf' && e.slot === 'q') this.burst(u.x, u.y, 50, 16, 120, ['#e9e2cc', '#9aa3a0'], 20); break;
       case 'sweep': { if (p) p.sweep = SPIN; sfx.sweep(v); if (u === me) this.shake = Math.max(this.shake, 3); break; }
       case 'crash': sfx.crash(v); this.lift = u.z; for (let i = 0; i < 16; i++) { const q = Math.random() * 2 - 1, h = e.nx || e.ny ? 20 + Math.random() * 70 : 5; this.puff(u.x - e.nx * 22, u.y - e.ny * 22, h, i % 3 ? '#cfc2a2' : '#9a917f', 11, { vx: (e.nx || Math.cos(i)) * (60 + Math.random() * 120) - e.ny * q * 200, vz: (e.ny || Math.sin(i)) * (60 + Math.random() * 120) + e.nx * q * 200, vy: 20 + q * 60, a: 0.55, life: 0.5 }); } this.shake = Math.max(this.shake, (u === me ? 9 : 5) * v); break;

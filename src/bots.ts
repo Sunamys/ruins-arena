@@ -155,7 +155,7 @@ export class Brain {
     // Better bots wavedash sideways under fire: jump and dash together.
     if (!u.air && !u.squat && u.cd.dash <= 0 && this.hop <= 0 && this.wavy <= 0 && !u.melee && !u.cast && u.calm < 1.2 && m.rnd() < 0.02 * (this.skill - 0.3)) this.wavy = 6;
     if (weak && u.cd.dash <= 0 && d < 300 && m.rnd() < 0.03) { i.dash = true; i.mx = -ax; i.my = -ay; }
-    const ok = (s: 'q' | 'e' | 'r') => u.cd[s] <= 0 && u.gcd <= 0 && !u.cast && u.lock <= 0; const p = m.rnd() < 0.05; if (u.cls === 'orc' && u.cast?.slot === 'r' && this.shade) { i.tx = u.x + ax * 90; i.ty = u.y + ay * 90; }
+    const ok = (s: 'q' | 'e' | 'r') => u.cd[s] <= 0 && u.gcd <= 0 && !u.cast; const p = m.rnd() < 0.05; if (u.cls === 'orc' && u.cast?.slot === 'r' && this.shade) { i.tx = u.x + ax * 90; i.ty = u.y + ay * 90; }
     if (p && u.ult >= 100 && !u.cast && (u.cls === 'orc' ? d < 450 : u.cls === 'elf' ? d < 560 : d > 150 && (foes.length > 1))) i.c = true;
     // Excalibur is waiting: draw it when that throws somebody back, or when there is a clear line for the light.
     else if (u.cls === 'orc' && !u.prev.r && m.rnd() < 0.05 && m.waiting(u) && u.root <= 0 && !u.cast) { const f = m.waiting(u)!, gap = Math.hypot(foe.x - f.x, foe.y - f.y); if (gap < CLAIM.r || (gap < 600 && f.t < SLAB.time * 0.45)) i.r = true; }
